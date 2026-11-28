@@ -107,14 +107,13 @@ export class StickerService {
   private static readonly MAX_VIDEO_STICKER_BYTES = 450 * 1024;
   /**
    * The native editor caps sound at 10s (5s for animated), but the wire
-   * format accepts longer: the reference implementation played 24s on a
-   * phone. Visuals are capped lower than audio: encoding a full minute two
-   * or three times made the command slow enough to miss sends.
+   * format accepts longer and phones played 60s in testing. The animation
+   * covers the whole track: it is shortened only when the size budget leaves
+   * no other choice.
    */
-  private static readonly AUDIO_STICKER_MAX_SECONDS = 30;
-  /** Longest visual attempted; WhatsApp loops it while the audio keeps playing. */
-  private static readonly AUDIO_STICKER_VISUAL_MAX_SECONDS = 20;
-  private static readonly AUDIO_STICKER_MAX_BYTES = 1024 * 1024;
+  private static readonly AUDIO_STICKER_MAX_SECONDS = 60;
+  /** Sticker plus audio, as measured by WhatsApp for the combined message. */
+  private static readonly AUDIO_STICKER_MAX_BYTES = 500_000;
   /** Room for the pack EXIF, which `addExif` appends after the budget check. */
   private static readonly EXIF_RESERVE_BYTES = 2048;
   /** Hard limit per spawned process, so a hung one cannot hold a shared slot. */
@@ -192,11 +191,7 @@ export class StickerService {
       // The visual follows the real track, not the whole-second metadata:
       // a 1.2s clip would otherwise animate for 2s and look looped.
       const sticker = isVideo
-        ? await this.fitAudioVisual(
-            opts.visual,
-            Math.min(duration, StickerService.AUDIO_STICKER_VISUAL_MAX_SECONDS),
-            budget,
-          )
+        ? await this.fitAudioVisual(opts.visual, duration, budget)
         : await this.imageToStickerWithinBudget(opts.visual, budget);
 
       if (

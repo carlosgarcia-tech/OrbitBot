@@ -28,6 +28,7 @@ import { InstagramCommand } from '@/commands/media/download/InstagramCommand.js'
 import { FacebookCommand } from '@/commands/media/download/FacebookCommand.js';
 import { TwitterCommand } from '@/commands/media/download/TwitterCommand.js';
 import { StickerCommand } from '@/commands/media/StickerCommand.js';
+import { AudioStickerCommand } from '@/commands/media/AudioStickerCommand.js';
 
 const MONEY_COMMANDS = [BlackjackCommand, CoinflipCommand, DiceCommand, RouletteCommand];
 const DOWNLOADS = [
@@ -83,5 +84,9 @@ describe('command concurrency lanes', () => {
     const sticker = new StickerCommand();
     expect(sticker.parallelizable).toBe(true);
     expect(sticker.heavy).toBe(true);
+  });
+
+  it('keeps the audio sticker in the heavy lane', () => {
+    expect(laneForCommand(new AudioStickerCommand())).toBe('heavy');
   });
 });

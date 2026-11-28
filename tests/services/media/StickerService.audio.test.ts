@@ -12,9 +12,11 @@ import { mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSync, symlinkS
 import { tmpdir } from 'os';
 import { join } from 'path';
 import sharp from 'sharp';
-import { StickerService } from '@/services/media/StickerService.js';
+import { StickerService, audioBitrateForSeconds } from '@/services/media/StickerService.js';
 
 const TEMP_DIR = './data/temp';
+/** WhatsApp's combined limit for a sticker message. */
+const MAX_BYTES = 500_000;
 
 let dir: string;
 let withAudio: Buffer;
@@ -29,6 +31,8 @@ let tinyAudio: Buffer;
 let barelyAudio: Buffer;
 let shortVideo: Buffer;
 let solidVideo: Buffer;
+let minuteVideo: Buffer;
+let noisyImage: Buffer;
 
 /** Runs ffmpeg and throws with stderr when it fails. */
 function ff(args: string[]): void {
@@ -199,6 +203,39 @@ beforeAll(() => {
     shortVideoPath,
   ]);
 
+  const minuteVideoPath = join(dir, 'minute-video.mp4');
+  ff([
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc=duration=61:size=160x160:rate=8',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=440:duration=61',
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    '-c:a',
+    'aac',
+    '-shortest',
+    minuteVideoPath,
+  ]);
+
+  const noisyImagePath = join(dir, 'noisy.png');
+  ff([
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc2=duration=1:size=512x512',
+    '-vf',
+    'noise=alls=60:allf=t',
+    '-frames:v',
+    '1',
+    noisyImagePath,
+  ]);
+
   const solidVideoPath = join(dir, 'solid-video.mp4');
   // A fixed picture collapses to a static webp: no frame changes to animate.
   ff([
@@ -225,6 +262,8 @@ beforeAll(() => {
   barelyAudio = readFileSync(barelyPath);
   shortVideo = readFileSync(shortVideoPath);
   solidVideo = readFileSync(solidVideoPath);
+  minuteVideo = readFileSync(minuteVideoPath);
+  noisyImage = readFileSync(noisyImagePath);
 }, 60_000);
 
 afterAll(() => {
@@ -253,18 +292,27 @@ describe('StickerService.createAudioSticker', () => {
     expect(parts.waveform).toHaveLength(64);
   }, 30_000);
 
-  it('keeps more than 15s of visual for a long clip', async () => {
+  it('keeps the whole visual for a long clip', async () => {
     const parts = await service.createAudioSticker({ visual: longVideo });
 
     expect(parts.isAnimated).toBe(true);
-    expect(await stickerSeconds(parts.sticker)).toBeGreaterThan(15);
+    expect(await stickerSeconds(parts.sticker)).toBeGreaterThan(24);
   }, 60_000);
+
+  it('animates a full minute when the source is that long', async () => {
+    const parts = await service.createAudioSticker({ visual: minuteVideo });
+
+    expect(parts.isAnimated).toBe(true);
+    expect(parts.seconds).toBe(60);
+    expect(await stickerSeconds(parts.sticker)).toBeGreaterThan(55);
+    expect(parts.sticker.length + parts.audio.length).toBeLessThanOrEqual(MAX_BYTES);
+  }, 180_000);
 
   it('fits a heavy 9s video instead of failing', async () => {
     const parts = await service.createAudioSticker({ visual: heavyVideo });
 
     expect(parts.isAnimated).toBe(true);
-    expect(parts.sticker.length + parts.audio.length).toBeLessThanOrEqual(1024 * 1024);
+    expect(parts.sticker.length + parts.audio.length).toBeLessThanOrEqual(MAX_BYTES);
     expect(parts.seconds).toBeGreaterThanOrEqual(1);
   }, 90_000);
 
@@ -318,13 +366,21 @@ describe('StickerService.createAudioSticker', () => {
     expect(parts.audio.length).toBeGreaterThan(0);
   }, 30_000);
 
-  it('caps audio at 30 seconds by default', async () => {
+  it('caps audio at 60 seconds by default', async () => {
     const parts = await service.createAudioSticker({ visual: image, audio: longAudio });
 
     const audioPath = join(dir, 'probe-long.ogg');
     writeFileSync(audioPath, parts.audio);
-    expect(duration(audioPath)).toBeLessThanOrEqual(30.2);
+    expect(duration(audioPath)).toBeLessThanOrEqual(60.2);
+    expect(parts.seconds).toBe(60);
   }, 30_000);
+
+  it('fits a detailed image under the budget with a minute of audio', async () => {
+    const parts = await service.createAudioSticker({ visual: noisyImage, audio: longAudio });
+
+    expect(parts.isAnimated).toBe(false);
+    expect(parts.sticker.length + parts.audio.length).toBeLessThanOrEqual(MAX_BYTES);
+  }, 60_000);
 
   it('honours a custom maxSeconds', async () => {
     const parts = await service.createAudioSticker({
@@ -348,14 +404,14 @@ describe('StickerService.createAudioSticker', () => {
     expect(audioTempFiles()).toEqual(before);
   }, 30_000);
 
-  it('keeps sticker plus audio under 1 MB', async () => {
+  it('keeps sticker plus audio under 500 KB', async () => {
     for (const opts of [
       { visual: withAudio },
       { visual: image, audio: shortAudio },
       { visual: silent, audio: mp3Audio },
     ]) {
       const parts = await service.createAudioSticker(opts);
-      expect(parts.sticker.length + parts.audio.length).toBeLessThan(1024 * 1024);
+      expect(parts.sticker.length + parts.audio.length).toBeLessThanOrEqual(MAX_BYTES);
     }
   }, 60_000);
 
@@ -389,4 +445,19 @@ describe('StickerService.createAudioSticker', () => {
     expect(parts.width).toBe(320);
     expect(parts.height).toBe(320);
   }, 60_000);
+});
+
+describe('audioBitrateForSeconds', () => {
+  it('lowers the bitrate as the clip gets longer', () => {
+    expect(audioBitrateForSeconds(5)).toBe('32k');
+    expect(audioBitrateForSeconds(15)).toBe('32k');
+    expect(audioBitrateForSeconds(30)).toBe('24k');
+    expect(audioBitrateForSeconds(45)).toBe('16k');
+    expect(audioBitrateForSeconds(60)).toBe('12k');
+  });
+
+  it('assumes the worst case when the length is unknown', () => {
+    expect(audioBitrateForSeconds(0)).toBe('12k');
+    expect(audioBitrateForSeconds(Number.NaN)).toBe('12k');
+  });
 });
