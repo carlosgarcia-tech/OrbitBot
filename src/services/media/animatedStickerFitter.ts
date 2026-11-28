@@ -1,0 +1,186 @@
+/**
+ * animatedStickerFitter.ts
+ *
+ * Picks the best animated-sticker quality that fits a byte budget without
+ * touching the filesystem or spawning a process. The caller supplies the
+ * encoder, so the search can be tested without ffmpeg and reused by any
+ * future encoder.
+ *
+ * The ladder is ordered from heaviest to lightest. A binary search finds the
+ * heaviest rung that fits, which keeps the number of full-length encodes at
+ * four even though the ladder has thirteen rungs. Only when even the
+ * lightest rung is too big does the clip get shortened, as a last resort.
+ *
+ * @author **Carlos G**
+ */
+
+/** One quality step: canvas side, frame rate and WebP quality. */
+export interface StickerProfile {
+  size: number;
+  fps: number;
+  quality: number;
+}
+
+/** Ordered from heaviest to lightest. */
+export const STICKER_LADDER: readonly StickerProfile[] = [
+  { size: 320, fps: 10, quality: 30 },
+  { size: 320, fps: 10, quality: 15 },
+  { size: 320, fps: 8, quality: 15 },
+  { size: 320, fps: 8, quality: 5 },
+  { size: 320, fps: 6, quality: 10 },
+  { size: 320, fps: 5, quality: 10 },
+  { size: 320, fps: 4, quality: 10 },
+  { size: 320, fps: 4, quality: 5 },
+  { size: 320, fps: 3, quality: 10 },
+  { size: 320, fps: 2, quality: 20 },
+  { size: 320, fps: 2, quality: 10 },
+  { size: 256, fps: 2, quality: 10 },
+  { size: 224, fps: 2, quality: 5 },
+];
+
+/**
+ * Encodes the clip at one rung.
+ *
+ * @param profile Quality to use.
+ * @param seconds Length to encode; shorter than the source when shortening.
+ * @returns The encoded webp buffer.
+ */
+export type EncodeSticker = (profile: StickerProfile, seconds: number) => Promise<Buffer>;
+
+/** Result of a successful fit. */
+export interface FittedSticker {
+  /** Encoded webp, already within the byte budget. */
+  sticker: Buffer;
+  /** Rung that produced it. */
+  profile: StickerProfile;
+  /** Length actually encoded; below the requested length only when shortened. */
+  seconds: number;
+}
+
+/** Shortened stickers never drop below two seconds unless the source is shorter. */
+const MIN_SECONDS = 2;
+/** Shortening asks for a little less than the linear estimate, to avoid a retry. */
+const SHORTEN_MARGIN = 0.9;
+/** At most three shortening encodes after the full-length attempts. */
+const MAX_SHORTEN_ATTEMPTS = 3;
+
+/**
+ * Per-frame delays in ms that add up to exactly `totalMs`.
+ *
+ * Repeating the rounded frame duration drifts (333 ms at 3 fps gives
+ * 59.94 s for a minute), so each delay is the difference between rounded
+ * frame end times. The last frame always ends at `totalMs`. Short clips can
+ * yield a zero delay for an extra frame; callers must drop those frames.
+ *
+ * @param count Number of frames.
+ * @param fps Frames per second used to extract them.
+ * @param totalMs Exact animation length in milliseconds.
+ * @returns One delay per frame, in order.
+ */
+export function frameDurations(count: number, fps: number, totalMs: number): number[] {
+  const ends = Array.from({ length: count }, (_, index) =>
+    Math.min(Math.round(((index + 1) * 1000) / fps), totalMs),
+  );
+  if (count > 0) ends[count - 1] = totalMs;
+  return ends.map((end, index) => end - (ends[index - 1] ?? 0));
+}
+
+/**
+ * Finds the best rung that fits `maxBytes`, shortening only as a last resort.
+ *
+ * @param encode Encoder for one rung; its result is measured, not trusted.
+ * @param seconds Full length to try first.
+ * @param maxBytes Byte budget for the sticker.
+ * @returns The encoded sticker with the rung and length that produced it.
+ * @throws `AUDIO_STICKER_TOO_BIG` when no rung fits and shortening cannot
+ *   fit it either, or would have to lengthen a sub-two-second clip.
+ */
+export async function fitAnimatedSticker(
+  encode: EncodeSticker,
+  seconds: number,
+  maxBytes: number,
+): Promise<FittedSticker> {
+  const encoded = new Map<string, Buffer>();
+  const encodeAt = async (index: number, length: number): Promise<Buffer> => {
+    const key = `${index}:${length}`;
+    const existing = encoded.get(key);
+    if (existing) return existing;
+    const buffer = await encode(ladderProfile(index), length);
+    encoded.set(key, buffer);
+    return buffer;
+  };
+
+  let low = 0;
+  let high = STICKER_LADDER.length - 1;
+  let fittingIndex = -1;
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2);
+    const buffer = await encodeAt(middle, seconds);
+    if (buffer.length <= maxBytes) {
+      fittingIndex = middle;
+      high = middle - 1;
+    } else {
+      low = middle + 1;
+    }
+  }
+
+  if (fittingIndex >= 0) {
+    return {
+      sticker: await encodeAt(fittingIndex, seconds),
+      profile: ladderProfile(fittingIndex),
+      seconds,
+    };
+  }
+
+  return await shortenUntilItFits(encodeAt, seconds, maxBytes);
+}
+
+/**
+ * Rung at `index`, narrowed for callers that already validated the index.
+ *
+ * @param index Position in `STICKER_LADDER`.
+ * @returns The profile at that position.
+ * @throws When the index is outside the ladder, which would be a bug.
+ */
+function ladderProfile(index: number): StickerProfile {
+  const profile = STICKER_LADDER[index];
+  if (!profile) throw new Error(`STICKER_LADDER is missing rung ${index}`);
+  return profile;
+}
+
+/**
+ * Tries the lightest rung at progressively shorter lengths.
+ *
+ * @param encodeAt Cached encoder, keyed by rung and length.
+ * @param seconds Original length.
+ * @param maxBytes Byte budget.
+ * @returns A sticker that fits.
+ * @throws `AUDIO_STICKER_TOO_BIG` when the attempts are exhausted or the
+ *   next length would not be shorter (sub-two-second clips).
+ */
+async function shortenUntilItFits(
+  encodeAt: (index: number, length: number) => Promise<Buffer>,
+  seconds: number,
+  maxBytes: number,
+): Promise<FittedSticker> {
+  const index = STICKER_LADDER.length - 1;
+  const profile = ladderProfile(index);
+  let length = seconds;
+  let sticker = await encodeAt(index, length);
+
+  for (let attempt = 0; attempt < MAX_SHORTEN_ATTEMPTS; attempt++) {
+    if (sticker.length <= maxBytes) {
+      return { sticker, profile, seconds: length };
+    }
+    const estimated =
+      sticker.length > 0 ? Math.floor((length * maxBytes * SHORTEN_MARGIN) / sticker.length) : 0;
+    // Never turn a short clip into a longer one: min(2, seconds).
+    const next = Math.max(Math.min(MIN_SECONDS, seconds), estimated);
+    if (next >= length) break;
+    length = next;
+    sticker = await encodeAt(index, length);
+  }
+
+  if (sticker.length <= maxBytes) return { sticker, profile, seconds: length };
+  throw new Error('AUDIO_STICKER_TOO_BIG');
+}
