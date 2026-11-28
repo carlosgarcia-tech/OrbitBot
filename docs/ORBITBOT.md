@@ -33,6 +33,7 @@ npm run dev          → tsx watch src/index.ts   (sin supervisor, banner en ind
 | Comando | Aliases | Qué hace | Archivo |
 |---|---|---|---|
 | `sticker` | `s` | Convierte imagen/video citado (o directo) en sticker webp | `src/commands/media/StickerCommand.ts` |
+| `saudio` | `sa`, `stickeraudio` | Sticker **con audio**: video con sonido, o imagen/video citado + nota de voz (hasta 60 s, sticker+audio ≤500 KB) | `src/commands/media/AudioStickerCommand.ts` |
 | `take` | `tomar`, `robarsticker` | Roba un sticker citado y cambia pack/author (`pack\|author`) | `src/commands/media/sticker/TakeCommand.ts` |
 | `qc` | — | Sticker de cita con avatar y texto (máx 40 chars, `@user` menciona) | `src/commands/media/sticker/QcCommand.ts` |
 | `patsticker` | `patmeme` | Meme de Patrick con texto (fondos `pat1..4.jpg`) | `src/commands/media/sticker/PatCommand.ts` |
@@ -69,6 +70,24 @@ Detalles clave:
 - **`!patsticker` / `!nota`**: componen texto sobre assets locales con `ImageProcessor.compositeText` (cadena de fallbacks: ffmpeg `drawtext` → resvg+Jimp → canvas → imagen sin texto).
 - **Packs externos** (`telegramsticker`, etc.): piden la URL del media a la API Delirius y envían `sticker: { url }` directamente — WhatsApp descarga el contenido, sin reconvertir en el bot.
 - ⚠️ Todo depende de **ffmpeg binario** en el host; si no existe, la conversión de video falla sin fallback (solo imagen tiene fallback a Jimp).
+
+### 2.3 Stickers con audio (`!saudio`)
+
+El webp y el ogg/opus viajan en el mismo mensaje (campo 134 del proto, `StickerMessage.audioMessage` = 26), así que los dos comparten un presupuesto de **500 000 B** y el audio se codifica primero para saber cuánto deja al visual.
+
+```
+visual (video o imagen) + audio (del video o citado)
+  → ffmpeg Opus mono, 16 kHz de entrada, bitrate según duración real
+  → video: ffmpeg extrae frames (escalón de calidad) + img2webp los ensambla
+           con delays exactos; si no cabe, baja de escalón o acorta (búsqueda binaria)
+  → imagen: 512×512; si no cabe, se recomprime a q80/q60/q40
+  → addExif (pack/author) y envío nativo (o sticker + nota de voz como fallback)
+```
+
+- Duración máxima **60 s** (`AUDIO_STICKER_MAX_SECONDS`); la animación cubre toda la pista salvo que el peso obligue a recortarla.
+- `img2webp` es dependencia de sistema nueva (`webp` en Debian, `libwebp-tools` en Fedora, `libwebp` en Arch/Termux); si falta, el comando responde `IMG2WEBP_MISSING`.
+- Cada intento de codificación toma un hueco del semáforo compartido (`src/utils/processSlots.ts`), así una descarga no espera a que termine toda la escalera.
+- Se ejecuta en el carril **heavy** por el coste de ffmpeg.
 
 ---
 
