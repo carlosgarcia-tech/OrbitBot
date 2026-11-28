@@ -13,11 +13,27 @@
  * @author **Carlos G**
  */
 
-import { writeFileSync, readFileSync, unlinkSync, existsSync, mkdirSync } from 'fs';
-import { join } from 'path';
+import {
+  writeFileSync,
+  readFileSync,
+  unlinkSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+} from 'fs';
+import { join, resolve } from 'path';
 import { spawn } from 'child_process';
 import { randomUUID } from 'crypto';
+import sharp from 'sharp';
 import { logError, logger } from '@/utils/logger.js';
+import { processSlots } from '@/utils/processSlots.js';
+import { runProcess } from '@/utils/runProcess.js';
+import {
+  fitAnimatedSticker,
+  frameDurations,
+  type StickerProfile,
+} from './animatedStickerFitter.js';
 
 export interface AudioStickerOptions {
   /** Image or video that will be the sticker. */
@@ -39,6 +55,27 @@ export interface AudioStickerParts {
   width: number;
   height: number;
   isAnimated: boolean;
+}
+
+/** Quality settings tried, in order, when a still sticker is over budget. */
+const STATIC_RECOMPRESS_QUALITIES = [80, 60, 40] as const;
+
+/**
+ * Opus bitrate for an audio sticker, by real duration.
+ *
+ * Longer clips get fewer bits so the audio leaves room for the animation
+ * under the sticker budget; short clips keep full quality. Unknown durations
+ * fall back to the longest case, because under-budget is worse than muffled.
+ *
+ * @param seconds Input duration in seconds; `0` means unknown.
+ * @returns The libopus `-b:a` value.
+ */
+export function audioBitrateForSeconds(seconds: number): string {
+  if (!(seconds > 0)) return '12k';
+  if (seconds <= 15) return '32k';
+  if (seconds <= 30) return '24k';
+  if (seconds <= 45) return '16k';
+  return '12k';
 }
 
 interface FileTypeResult {
@@ -78,6 +115,10 @@ export class StickerService {
   /** Longest visual attempted; WhatsApp loops it while the audio keeps playing. */
   private static readonly AUDIO_STICKER_VISUAL_MAX_SECONDS = 20;
   private static readonly AUDIO_STICKER_MAX_BYTES = 1024 * 1024;
+  /** Room for the pack EXIF, which `addExif` appends after the budget check. */
+  private static readonly EXIF_RESERVE_BYTES = 2048;
+  /** Hard limit per spawned process, so a hung one cannot hold a shared slot. */
+  private static readonly PROCESS_TIMEOUT_MS = 60_000;
 
   constructor() {
     if (!existsSync(StickerService.TEMP_DIR)) {
@@ -114,6 +155,9 @@ export class StickerService {
    * The track comes from `opts.audio` when supplied, otherwise from the
    * video itself. A silent source throws `NO_AUDIO` so the command can tell
    * the user what is missing instead of sending a sticker with no sound.
+   *
+   * The visual gets whatever the audio leaves of the shared byte budget, so
+   * the two pieces always fit together with room for the pack EXIF.
    */
   async createAudioSticker(opts: AudioStickerOptions): Promise<AudioStickerParts> {
     const maxSeconds = opts.maxSeconds ?? StickerService.AUDIO_STICKER_MAX_SECONDS;
@@ -130,36 +174,238 @@ export class StickerService {
       else throw new Error('NO_AUDIO');
 
       if (!(await this.hasAudioTrack(src))) throw new Error('NO_AUDIO');
-      await this.ffmpegOpusProcess(src, out, maxSeconds);
+
+      // The bitrate follows the source length, so a long clip spends its
+      // bytes on the animation instead of the track.
+      const sourceSeconds = await this.probeDuration(src);
+      const audioBitrate = audioBitrateForSeconds(
+        sourceSeconds > 0 ? Math.min(sourceSeconds, maxSeconds) : maxSeconds,
+      );
+      await this.ffmpegOpusProcess(src, out, maxSeconds, audioBitrate);
       const audio = readFileSync(out);
       const { seconds, duration, waveform } = await this.readAudioExtras(out, maxSeconds);
+
+      const budget =
+        StickerService.AUDIO_STICKER_MAX_BYTES - audio.length - StickerService.EXIF_RESERVE_BYTES;
+      if (budget <= 0) throw new Error('AUDIO_STICKER_TOO_BIG');
 
       // The visual follows the real track, not the whole-second metadata:
       // a 1.2s clip would otherwise animate for 2s and look looped.
       const sticker = isVideo
-        ? await this.videoToSticker(
+        ? await this.fitAudioVisual(
             opts.visual,
             Math.min(duration, StickerService.AUDIO_STICKER_VISUAL_MAX_SECONDS),
-            StickerService.AUDIO_STICKER_MAX_BYTES - audio.length,
+            budget,
           )
-        : await this.imageToSticker(opts.visual);
-      const isAnimated = sticker.includes('ANIM');
+        : await this.imageToStickerWithinBudget(opts.visual, budget);
 
-      if (sticker.length + audio.length > StickerService.AUDIO_STICKER_MAX_BYTES) {
+      if (
+        sticker.length + audio.length >
+        StickerService.AUDIO_STICKER_MAX_BYTES - StickerService.EXIF_RESERVE_BYTES
+      ) {
         throw new Error('AUDIO_STICKER_TOO_BIG');
       }
+
+      const { width, height } = await this.stickerDimensions(sticker);
       return {
         sticker,
         audio,
         seconds,
         waveform,
-        width: isAnimated ? 320 : 512,
-        height: isAnimated ? 320 : 512,
-        isAnimated,
+        width,
+        height,
+        isAnimated: sticker.includes('ANIM'),
       };
     } finally {
       this.cleanup(src, out);
     }
+  }
+
+  /**
+   * Encodes the visual at the best ladder rung that fits `maxBytes`.
+   *
+   * The visual is written to disk once because ffmpeg reads inputs from
+   * files; the temp file is removed whatever the outcome.
+   *
+   * @param visual Original image or video bytes.
+   * @param seconds Length the animation should cover.
+   * @param maxBytes Byte budget left by the audio.
+   * @returns The fitted webp sticker.
+   * @throws `AUDIO_STICKER_TOO_BIG` when no rung fits.
+   */
+  private async fitAudioVisual(visual: Buffer, seconds: number, maxBytes: number): Promise<Buffer> {
+    const type = await this.getFileType(visual);
+    const input = join(StickerService.TEMP_DIR, `as-visual-${randomUUID()}.${type?.ext || 'mp4'}`);
+    try {
+      writeFileSync(input, visual);
+      const fitted = await fitAnimatedSticker(
+        (profile, length) => this.encodeAnimatedSticker(input, profile, length),
+        seconds,
+        maxBytes,
+      );
+      return fitted.sticker;
+    } finally {
+      this.cleanup(input);
+    }
+  }
+
+  /**
+   * Encodes one quality rung with ffmpeg + img2webp.
+   *
+   * A process slot is held for this rung only, so downloads queued behind a
+   * long `!saudio` can run between attempts instead of waiting for the whole
+   * search. The rung's temp directory is removed on success and on error.
+   *
+   * @param input Visual file on disk.
+   * @param profile Canvas side, frame rate and quality.
+   * @param seconds Length to encode.
+   * @returns The encoded webp buffer.
+   * @throws `IMG2WEBP_MISSING` when the system binary is not installed.
+   */
+  private async encodeAnimatedSticker(
+    input: string,
+    profile: StickerProfile,
+    seconds: number,
+  ): Promise<Buffer> {
+    return await processSlots.run(async () => {
+      const dir = join(StickerService.TEMP_DIR, `as-frames-${randomUUID()}`);
+      mkdirSync(dir, { recursive: true });
+      try {
+        const frames = await this.extractFrames(input, profile, seconds, dir);
+        const output = resolve(dir, 'sticker.webp');
+        await this.assembleFrames(dir, frames, profile, seconds, output);
+        return readFileSync(output);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  }
+
+  /**
+   * Step 1: extracts one PNG per frame at the rung's size and rate.
+   *
+   * @param input Visual file on disk.
+   * @param profile Canvas side and frame rate.
+   * @param seconds Length to extract.
+   * @param dir Directory that receives `%05d.png` files.
+   * @returns Sorted frame file names, relative to `dir`.
+   * @throws When ffmpeg produces no frames at all.
+   */
+  private async extractFrames(
+    input: string,
+    profile: StickerProfile,
+    seconds: number,
+    dir: string,
+  ): Promise<string[]> {
+    const fit = await this.squareFitFilter(input, profile.size);
+    await runProcess(
+      'ffmpeg',
+      [
+        '-y',
+        '-t',
+        String(seconds),
+        '-i',
+        input,
+        '-vf',
+        `fps=${profile.fps},${fit},hqdn3d=8:6:12:9,gblur=sigma=0.5,setsar=1`,
+        join(dir, '%05d.png'),
+      ],
+      { timeoutMs: StickerService.PROCESS_TIMEOUT_MS },
+    );
+
+    const frames = readdirSync(dir)
+      .filter(name => name.endsWith('.png'))
+      .sort();
+    if (frames.length === 0) throw new Error('AUDIO_STICKER_ENCODE_FAILED');
+    return frames;
+  }
+
+  /**
+   * Step 2: assembles the frames with img2webp and exact per-frame delays.
+   *
+   * Delays come from `frameDurations`, whose sum is exactly the requested
+   * length; a very short clip can leave an extra frame with a zero delay, and
+   * those frames are dropped instead of being sent to the encoder.
+   *
+   * @param dir Directory holding the frames; also the working directory.
+   * @param frames Frame file names, already sorted.
+   * @param profile WebP quality.
+   * @param seconds Exact animation length.
+   * @param output Absolute output path.
+   * @throws `IMG2WEBP_MISSING` when the binary is not installed.
+   */
+  private async assembleFrames(
+    dir: string,
+    frames: string[],
+    profile: StickerProfile,
+    seconds: number,
+    output: string,
+  ): Promise<void> {
+    const durations = frameDurations(frames.length, profile.fps, Math.round(seconds * 1000));
+    const args = ['-loop', '0', '-min_size'];
+    let used = 0;
+    frames.forEach((name, index) => {
+      const delay = durations[index] ?? 0;
+      if (delay <= 0) return;
+      used++;
+      args.push('-lossy', '-q', String(profile.quality), '-m', '4', '-d', String(delay), name);
+    });
+    if (used === 0) throw new Error('AUDIO_STICKER_ENCODE_FAILED');
+    args.push('-o', output);
+
+    try {
+      await runProcess('img2webp', args, {
+        cwd: dir,
+        timeoutMs: StickerService.PROCESS_TIMEOUT_MS,
+      });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        logger.error('[StickerService] img2webp no está instalado: !saudio no puede animar');
+        throw new Error('IMG2WEBP_MISSING');
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Encodes a still visual and recompresses it only if the audio leaves it
+   * no room.
+   *
+   * `imageToSticker` is left untouched for `!sticker`; the extra passes live
+   * here so only audio stickers pay for them.
+   *
+   * @param visual Original image bytes.
+   * @param maxBytes Byte budget left by the audio.
+   * @returns The webp sticker within budget.
+   * @throws `AUDIO_STICKER_TOO_BIG` when even the lowest quality is too big.
+   */
+  private async imageToStickerWithinBudget(visual: Buffer, maxBytes: number): Promise<Buffer> {
+    let sticker = await this.imageToSticker(visual);
+    if (sticker.length <= maxBytes) return sticker;
+
+    for (const quality of STATIC_RECOMPRESS_QUALITIES) {
+      sticker = await sharp(sticker).webp({ quality }).toBuffer();
+      if (sticker.length <= maxBytes) return sticker;
+    }
+    throw new Error('AUDIO_STICKER_TOO_BIG');
+  }
+
+  /**
+   * Real canvas size of an encoded sticker.
+   *
+   * Animated webp stores every frame stacked vertically, so the per-frame
+   * height is `pageHeight`; a fixed video collapses to a static webp and
+   * reports its plain height (320, not the 512 of an image sticker).
+   *
+   * @param sticker Encoded webp.
+   * @returns Width and per-frame height in pixels.
+   */
+  private async stickerDimensions(sticker: Buffer): Promise<{ width: number; height: number }> {
+    const metadata = await sharp(sticker).metadata();
+    return {
+      width: metadata.width ?? 0,
+      height: metadata.pageHeight ?? metadata.height ?? 0,
+    };
   }
 
   /**
@@ -265,8 +511,20 @@ export class StickerService {
     });
   }
 
-  /** Re-encodes any audio input to mono 48 kHz opus in an ogg container. */
-  private ffmpegOpusProcess(input: string, output: string, seconds: number): Promise<void> {
+  /**
+   * Re-encodes any audio input to mono 16 kHz opus in an ogg container.
+   *
+   * @param input Audio (or media with audio) on disk.
+   * @param output Ogg/opus destination.
+   * @param seconds Most to keep.
+   * @param bitrate `-b:a` value chosen by `audioBitrateForSeconds`.
+   */
+  private ffmpegOpusProcess(
+    input: string,
+    output: string,
+    seconds: number,
+    bitrate: string = '32k',
+  ): Promise<void> {
     const args = [
       '-y',
       '-i',
@@ -281,7 +539,7 @@ export class StickerService {
       '-c:a',
       'libopus',
       '-b:a',
-      '32k',
+      bitrate,
       '-vbr',
       'on',
       '-compression_level',

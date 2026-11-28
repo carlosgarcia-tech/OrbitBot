@@ -81,16 +81,16 @@ install_system_deps() {
     if command -v apt-get &> /dev/null; then
         log "Using apt-get..."
         sudo apt-get update -y
-        sudo apt-get install -y curl git ffmpeg python3 python3-pip nodejs npm
+        sudo apt-get install -y curl git ffmpeg webp python3 python3-pip nodejs npm
     elif command -v dnf &> /dev/null; then
         log "Using dnf..."
-        sudo dnf install -y curl git ffmpeg python3 python3-pip nodejs npm
+        sudo dnf install -y curl git ffmpeg libwebp-tools python3 python3-pip nodejs npm
     elif command -v pacman &> /dev/null; then
         log "Using pacman..."
-        sudo pacman -Sy --noconfirm curl git ffmpeg python python-pip nodejs npm
+        sudo pacman -Sy --noconfirm curl git ffmpeg libwebp python python-pip nodejs npm
     else
         error "No apt-get, dnf or pacman detected."
-        error "Install manually: curl, git, ffmpeg, python3, nodejs 20+ and npm, then run again."
+        error "Install manually: curl, git, ffmpeg, libwebp tools (img2webp), python3, nodejs 20+ and npm, then run again."
         exit 1
     fi
 }

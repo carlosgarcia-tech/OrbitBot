@@ -235,6 +235,7 @@ OrbitBot/
 - A WhatsApp account for the bot
 - Your own WhatsApp number added to `OWNERS` / `OWNER_JIDS` (the bot only turns on for its owners)
 - FFmpeg, Python 3 and LibreOffice (document/media commands)
+- WebP tools (`img2webp`, from the `webp` / `libwebp-tools` package) for `!saudio`
 - A [Groq API key](https://console.groq.com/keys) (free tier available — optional, for AI features)
 
 ### Quick start (script)

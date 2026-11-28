@@ -8,7 +8,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'child_process';
-import { mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSync } from 'fs';
+import { mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSync, symlinkSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import sharp from 'sharp';
@@ -28,6 +28,7 @@ let mp3Audio: Buffer;
 let tinyAudio: Buffer;
 let barelyAudio: Buffer;
 let shortVideo: Buffer;
+let solidVideo: Buffer;
 
 /** Runs ffmpeg and throws with stderr when it fails. */
 function ff(args: string[]): void {
@@ -79,9 +80,19 @@ function isWebp(buffer: Buffer): boolean {
 }
 
 function audioTempFiles(): string[] {
-  return readdirSync(TEMP_DIR).filter(
-    name => name.startsWith('as-src-') || name.startsWith('as-out-'),
-  );
+  return readdirSync(TEMP_DIR).filter(name => name.startsWith('as-'));
+}
+
+/** Creates a bin dir with only the given binaries, to hide the rest. */
+function binDirWith(names: string[]): string {
+  const bin = mkdtempSync(join(tmpdir(), 'audio-bin-'));
+  for (const name of names) {
+    const resolved = spawnSync('sh', ['-c', `command -v ${name}`])
+      .stdout.toString()
+      .trim();
+    symlinkSync(resolved, join(bin, name));
+  }
+  return bin;
 }
 
 beforeAll(() => {
@@ -188,6 +199,20 @@ beforeAll(() => {
     shortVideoPath,
   ]);
 
+  const solidVideoPath = join(dir, 'solid-video.mp4');
+  // A fixed picture collapses to a static webp: no frame changes to animate.
+  ff([
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=blue:duration=2:size=160x160:rate=12',
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    solidVideoPath,
+  ]);
+
   withAudio = readFileSync(withAudioPath);
   longVideo = readFileSync(longVideoPath);
   heavyVideo = readFileSync(heavyVideoPath);
@@ -199,6 +224,7 @@ beforeAll(() => {
   tinyAudio = readFileSync(tinyPath);
   barelyAudio = readFileSync(barelyPath);
   shortVideo = readFileSync(shortVideoPath);
+  solidVideo = readFileSync(solidVideoPath);
 }, 60_000);
 
 afterAll(() => {
@@ -340,4 +366,27 @@ describe('StickerService.createAudioSticker', () => {
 
     expect(audioTempFiles()).toEqual(before);
   }, 30_000);
+
+  it('reports IMG2WEBP_MISSING when the system binary is absent', async () => {
+    const bin = binDirWith(['ffmpeg', 'ffprobe']);
+    const originalPath = process.env.PATH;
+    process.env.PATH = bin;
+    try {
+      await expect(service.createAudioSticker({ visual: withAudio })).rejects.toThrow(
+        'IMG2WEBP_MISSING',
+      );
+    } finally {
+      process.env.PATH = originalPath;
+      rmSync(bin, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it('keeps a fixed video as a static sticker with its real size', async () => {
+    const parts = await service.createAudioSticker({ visual: solidVideo, audio: shortAudio });
+
+    expect(isWebp(parts.sticker)).toBe(true);
+    expect(parts.isAnimated).toBe(false);
+    expect(parts.width).toBe(320);
+    expect(parts.height).toBe(320);
+  }, 60_000);
 });
