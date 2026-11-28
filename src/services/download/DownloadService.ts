@@ -19,17 +19,10 @@ import {
   InvalidURLError,
 } from '@/utils/errors.js';
 import { logError, logger } from '@/utils/logger.js';
-import { Semaphore } from '@/utils/Semaphore.js';
+import { processSlots } from '@/utils/processSlots.js';
 
 /** A download attempt must not keep more than this much stderr in memory. */
 const MAX_STDERR_BYTES = 8 * 1024;
-
-/**
- * At most two external processes run at once across every downloader. More
- * saturates a basic VPS or a phone running Termux, and the queue is FIFO so
- * no request is starved.
- */
-const processSlots = new Semaphore(2);
 
 /** Keeps only the tail of a log: yt-dlp writes the real error last. */
 function keepTail(value: string, maxBytes: number): string {
