@@ -17,6 +17,7 @@ import { matchCommandPrefix } from '@/utils/prefix.js';
 import { PermissionService, normalizeJid } from '@/services/PermissionService.js';
 import { cacheManager } from '@/core/CacheManager.js';
 import { getContextInfo } from '@/utils/getContextInfo.js';
+import { extractMessageText } from '@/utils/messageText.js';
 
 /**
  * MessageContext class that wraps a WhatsApp message.
@@ -54,17 +55,10 @@ export class MessageContext implements IMessageContext {
   /**
    * Extracts text content from various message types.
    *
-   * @returns The text content of the message
+   * @returns The text or caption of the message, or an empty string
    */
   private extractText(): string {
-    const msg = this.message.message;
-    return (
-      msg?.conversation ||
-      msg?.extendedTextMessage?.text ||
-      msg?.imageMessage?.caption ||
-      msg?.videoMessage?.caption ||
-      ''
-    );
+    return extractMessageText(this.message.message);
   }
 
   /**
