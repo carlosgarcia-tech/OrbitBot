@@ -60,7 +60,7 @@ export function runProcess(
 
     if (options.timeoutMs && options.timeoutMs > 0) {
       timer = setTimeout(() => {
-        child.kill();
+        child.kill('SIGKILL');
         settle(() => reject(new Error('PROCESS_TIMEOUT')));
       }, options.timeoutMs);
     }

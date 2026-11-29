@@ -7,6 +7,9 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { existsSync, mkdtempSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import { runProcess } from '@/utils/runProcess.js';
 import { processSlots } from '@/utils/processSlots.js';
 
@@ -34,6 +37,28 @@ describe('runProcess', () => {
       runProcess(process.execPath, ['-e', 'setTimeout(() => {}, 5000)'], { timeoutMs: 100 }),
     ).rejects.toThrow('PROCESS_TIMEOUT');
     expect(Date.now() - started).toBeLessThan(3000);
+  });
+
+  it('force-kills a process that ignores SIGTERM', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'run-process-'));
+    const marker = join(dir, 'still-alive');
+    const script = [
+      "process.on('SIGTERM', () => {});",
+      `setTimeout(() => require('fs').writeFileSync(${JSON.stringify(marker)}, 'alive'), 800);`,
+      'setInterval(() => {}, 1000);',
+    ].join('');
+
+    try {
+      await expect(
+        runProcess(process.execPath, ['-e', script], { timeoutMs: 100 }),
+      ).rejects.toThrow('PROCESS_TIMEOUT');
+
+      // SIGTERM would leave it running long enough to write the marker.
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      expect(existsSync(marker)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('propagates ENOENT for a missing binary', async () => {
