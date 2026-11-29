@@ -69,6 +69,8 @@ const envSchema = z.object({
 
   /** Bot display name */
   BOT_NAME: z.string().default('OrbitBot'),
+  /** Optional public contact shown in the info sheet of every sticker. */
+  STICKER_CONTACT: z.string().max(60).optional(),
 
   /** Command prefix */
   PREFIX: z.string().default('.'),

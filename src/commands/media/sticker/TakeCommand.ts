@@ -7,7 +7,7 @@
  * Behavior:
  *  - `!wm Carlos`          → pack = "Carlos", author = "" (vacío, aparece una sola vez)
  *  - `!wm Carlos|Garcia`   → pack = "Carlos", author = "Garcia"
- *  - `!wm`                 → pack = "OrbitBot", author = "OrbitBot"
+ *  - `!wm`                 → the bot branding (`@/utils/stickerBranding.ts`)
  *
  * Audio stickers keep their track: the command re-sends them with the new
  * metadata instead of degrading them to a plain sticker.
@@ -26,6 +26,7 @@ import { Command } from '../../Command.js';
 import { CommandCategory, type MessageContext } from '@/types/index.js';
 import { logError, logger } from '@/utils/logger.js';
 import { containsBannedWord } from '@/utils/bannedWords.js';
+import { STICKER_BRANDING } from '@/utils/stickerBranding.js';
 import { downloadMediaMessage, type proto, type WAMessage } from 'baileys';
 import { StickerService, type AudioStickerParts } from '@/services/media/StickerService.js';
 import { mediaMessageCache } from '@/services/media/MediaMessageCache.js';
@@ -35,8 +36,6 @@ import {
   supportsAudioSticker,
 } from '@/services/media/AudioStickerSender.js';
 
-const DEFAULT_PACK = 'OrbitBot';
-const DEFAULT_AUTHOR = 'OrbitBot';
 const SEPARATOR = '|';
 const STICKER_SIZE = 512;
 
@@ -68,7 +67,7 @@ export class TakeCommand extends Command {
     const text = raw.trim();
 
     if (!text) {
-      return { packname: DEFAULT_PACK, author: DEFAULT_AUTHOR };
+      return { ...STICKER_BRANDING };
     }
 
     // Sin "|": el texto va SOLO al packname, el autor queda vacío
@@ -82,7 +81,7 @@ export class TakeCommand extends Command {
 
     // "!wm |" or "!wm  | " → nothing useful provided, use defaults
     if (!packname && !author) {
-      return { packname: DEFAULT_PACK, author: DEFAULT_AUTHOR };
+      return { ...STICKER_BRANDING };
     }
 
     return { packname, author };

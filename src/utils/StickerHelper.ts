@@ -15,10 +15,7 @@
 import axios from 'axios';
 import { logError } from '@/utils/logger.js';
 import { StickerService } from '@/services/media/StickerService.js';
-
-/** Pack name/author embedded in every generated sticker. */
-const PACK_NAME = '𝙊𝙧𝙗𝙞𝙩𝘽𝙤𝙩';
-const PACK_AUTHOR = '𝙊𝙧𝙗𝙞𝙩𝘽𝙤𝙩';
+import { STICKER_BRANDING } from '@/utils/stickerBranding.js';
 
 export class StickerHelper {
   private static service = new StickerService();
@@ -27,7 +24,7 @@ export class StickerHelper {
   static async createSticker(buffer: Buffer): Promise<Buffer> {
     try {
       const raw = await this.service.createSticker(buffer);
-      return await this.service.addExif(raw, PACK_NAME, PACK_AUTHOR);
+      return await this.service.addExif(raw, STICKER_BRANDING.packname, STICKER_BRANDING.author);
     } catch (error) {
       logError('[StickerHelper] Error creating sticker:', error);
       throw error;
@@ -38,7 +35,7 @@ export class StickerHelper {
   static async imageToSticker(imageBuffer: Buffer): Promise<Buffer> {
     try {
       const raw = await this.service.imageToSticker(imageBuffer);
-      return await this.service.addExif(raw, PACK_NAME, PACK_AUTHOR);
+      return await this.service.addExif(raw, STICKER_BRANDING.packname, STICKER_BRANDING.author);
     } catch (error) {
       logError('[StickerHelper] Error converting to sticker:', error);
       throw error;
