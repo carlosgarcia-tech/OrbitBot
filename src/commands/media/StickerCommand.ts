@@ -4,8 +4,8 @@
  * media command `sticker` — Convert image/video to sticker
  * Usage: !sticker <reply to image/video>
  *
- * Every sticker is branded with pack metadata (pack name + author/copyright)
- * via StickerService.addExif. Edit STICKER_BRANDING below to change the text.
+ * StickerHelper brands every sticker; edit `@/utils/stickerBranding.ts` to
+ * change the text.
  *
  * @author **Carlos G**
  */
@@ -15,19 +15,7 @@ import { CommandCategory, CommandContext, type MessageContext } from '@/types/in
 import { logError } from '@/utils/logger.js';
 import { downloadMediaMessage, type WAMessage } from 'baileys';
 import { StickerHelper } from '@/utils/StickerHelper.js';
-import { StickerService } from '@/services/media/StickerService.js';
 import { mediaMessageCache } from '@/services/media/MediaMessageCache.js';
-
-/**
- * Pack metadata shown in WhatsApp's "sticker info" screen.
- *
- * WhatsApp shows `packname` as the title and `author` as the publisher line.
- * Keep both short: the sticker tray cuts long text with "...".
- */
-export const STICKER_BRANDING = {
-  packname: 'ᴏʀʙɪᴛʙᴏᴛ',
-  author: 'ʙʏ ᴄᴀʀʟᴏꜱ ɢ',
-} as const;
 
 /** Command handler for `!sticker`: Convert image/video to sticker. */
 export class StickerCommand extends Command {
@@ -42,13 +30,6 @@ export class StickerCommand extends Command {
   heavy = true;
   examples = ['!sticker', '!s'];
   contexts = [CommandContext.BOTH];
-
-  private stickerService: StickerService;
-
-  constructor() {
-    super();
-    this.stickerService = new StickerService();
-  }
 
   async execute(ctx: MessageContext): Promise<void> {
     const quotedMsg = ctx.quoted;
@@ -100,18 +81,7 @@ export class StickerCommand extends Command {
       const buffer = (await downloadMediaMessage(messageToDownload, 'buffer', {})) as Buffer;
       const stickerBuffer = await StickerHelper.createSticker(buffer);
 
-      let finalSticker: Buffer = stickerBuffer;
-      try {
-        finalSticker = await this.stickerService.addExif(
-          stickerBuffer,
-          STICKER_BRANDING.packname,
-          STICKER_BRANDING.author,
-        );
-      } catch (exifError) {
-        logError('[StickerCommand] addExif falló, enviando sin metadatos', exifError);
-      }
-
-      await ctx.sock.sendMessage(ctx.chat.jid, { sticker: finalSticker });
+      await ctx.sock.sendMessage(ctx.chat.jid, { sticker: stickerBuffer });
       await ctx.react('✅');
     } catch (error) {
       logError('[StickerCommand] Error', error);

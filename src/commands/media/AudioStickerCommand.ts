@@ -31,7 +31,7 @@ import {
   sendAudioStickerFallback,
   supportsAudioSticker,
 } from '@/services/media/AudioStickerSender.js';
-import { STICKER_BRANDING } from './StickerCommand.js';
+import { STICKER_BRANDING } from '@/utils/stickerBranding.js';
 
 /** How to obtain one of the two media pieces: real message, cache id or quoted stub. */
 interface MediaSource {

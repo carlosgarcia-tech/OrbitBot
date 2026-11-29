@@ -39,7 +39,7 @@ vi.mock('@/services/media/AudioStickerSender.js', () => ({
 }));
 
 import { AudioStickerCommand } from '@/commands/media/AudioStickerCommand.js';
-import { STICKER_BRANDING } from '@/commands/media/StickerCommand.js';
+import { STICKER_BRANDING } from '@/utils/stickerBranding.js';
 import { mediaMessageCache } from '@/services/media/MediaMessageCache.js';
 import type { MessageContext } from '@/types/index.js';
 
