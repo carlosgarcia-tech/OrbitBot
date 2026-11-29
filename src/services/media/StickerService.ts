@@ -245,7 +245,11 @@ export class StickerService {
     const input = join(StickerService.TEMP_DIR, `as-visual-${randomUUID()}.${type?.ext || 'mp4'}`);
     try {
       writeFileSync(input, visual);
-      const visualSeconds = await this.probeDuration(input);
+      // The container can outlast its video (a 2s clip with a 10s track), so
+      // the video stream is the real limit; fall back to the container when
+      // the stream has no duration metadata.
+      const streamSeconds = await this.probeDuration(input, 'v:0');
+      const visualSeconds = streamSeconds > 0 ? streamSeconds : await this.probeDuration(input);
       const length = visualSeconds > 0 ? Math.min(seconds, visualSeconds) : seconds;
       let encodes = 0;
       const fitted = await fitAnimatedSticker(
@@ -452,13 +456,24 @@ export class StickerService {
     return { seconds: Math.max(1, Math.round(duration)), duration, waveform };
   }
 
-  private probeDuration(path: string): Promise<number> {
+  /**
+   * Duration in seconds, of one stream when `selectStream` is given.
+   *
+   * A container with a short video and a longer audio track reports the
+   * audio length as its own, which is not how long the visual can animate.
+   *
+   * @param path Media file on disk.
+   * @param selectStream ffprobe stream selector, e.g. `v:0`.
+   * @returns Seconds, or `0` when ffprobe cannot read them.
+   */
+  private probeDuration(path: string, selectStream?: string): Promise<number> {
     return new Promise(resolve => {
       const probe = spawn('ffprobe', [
         '-v',
         'error',
+        ...(selectStream ? ['-select_streams', selectStream] : []),
         '-show_entries',
-        'format=duration',
+        selectStream ? 'stream=duration' : 'format=duration',
         '-of',
         'csv=p=0',
         path,

@@ -36,6 +36,7 @@ let noisyImage: Buffer;
 let fiveSecondVideo: Buffer;
 let thirtySecondAudio: Buffer;
 let saturatedAudio: Buffer;
+let mixedLength: Buffer;
 
 /** Runs ffmpeg and throws with stderr when it fails. */
 function ff(args: string[]): void {
@@ -265,6 +266,27 @@ beforeAll(() => {
   const thirtySecondPath = join(dir, 'thirty-seconds.ogg');
   ff(['-f', 'lavfi', '-i', 'sine=frequency=440:duration=30', '-c:a', 'libopus', thirtySecondPath]);
 
+  // One container whose video ends at 2s but whose audio runs to 10s: the
+  // container duration is the audio, not how long the visual can animate.
+  const mixedPath = join(dir, 'mixed-length.mp4');
+  ff([
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc=duration=2:size=160x160:rate=12',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=440:duration=10',
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    '-c:a',
+    'aac',
+    mixedPath,
+  ]);
+
   const saturatedPath = join(dir, 'saturated.ogg');
   ff([
     '-f',
@@ -322,6 +344,7 @@ beforeAll(() => {
   fiveSecondVideo = readFileSync(fiveSecondPath);
   thirtySecondAudio = readFileSync(thirtySecondPath);
   saturatedAudio = readFileSync(saturatedPath);
+  mixedLength = readFileSync(mixedPath);
 }, 60_000);
 
 afterAll(() => {
@@ -343,7 +366,7 @@ describe('StickerService.createAudioSticker', () => {
 
     const audioPath = join(dir, 'probe-1.ogg');
     writeFileSync(audioPath, parts.audio);
-    // Opus always decodes at 48 kHz even when the input is resampled to 16 kHz.
+    // Opus always decodes at 48 kHz; the encoder now feeds it 48 kHz mono.
     expect(audioStream(audioPath)).toBe('opus,48000,1');
     expect(duration(audioPath)).toBeGreaterThan(1.5);
     expect(parts.seconds).toBeGreaterThanOrEqual(1);
@@ -423,6 +446,15 @@ describe('StickerService.createAudioSticker', () => {
     expect(total).toBeLessThanOrEqual(5.5);
     expect(Math.max(...delay)).toBeLessThanOrEqual(500);
   }, 120_000);
+
+  it('measures the video stream, not a longer audio track in the same file', async () => {
+    const parts = await service.createAudioSticker({ visual: mixedLength });
+
+    const { delay = [] } = await sharp(parts.sticker).metadata();
+    expect(parts.seconds).toBe(10);
+    expect(delay.reduce((sum, ms) => sum + ms, 0) / 1000).toBeLessThanOrEqual(2.5);
+    expect(Math.max(...delay)).toBeLessThanOrEqual(500);
+  }, 60_000);
 
   it('does not inflate a barely-over-one-second clip to two', async () => {
     const parts = await service.createAudioSticker({ visual: shortVideo, audio: barelyAudio });
