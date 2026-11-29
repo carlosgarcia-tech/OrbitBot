@@ -32,6 +32,7 @@ import { runProcess } from '@/utils/runProcess.js';
 import {
   fitAnimatedSticker,
   frameDurations,
+  STICKER_LADDER,
   type StickerProfile,
 } from './animatedStickerFitter.js';
 
@@ -222,6 +223,10 @@ export class StickerService {
    * The visual is written to disk once because ffmpeg reads inputs from
    * files; the temp file is removed whatever the outcome.
    *
+   * A visual shorter than the audio is animated only for its own length:
+   * stretching it would freeze the last frame, and WhatsApp repeats the loop
+   * while the track keeps playing. Encoding fewer frames is also cheaper.
+   *
    * @param visual Original image or video bytes.
    * @param seconds Length the animation should cover.
    * @param maxBytes Byte budget left by the audio.
@@ -233,11 +238,28 @@ export class StickerService {
     const input = join(StickerService.TEMP_DIR, `as-visual-${randomUUID()}.${type?.ext || 'mp4'}`);
     try {
       writeFileSync(input, visual);
+      const visualSeconds = await this.probeDuration(input);
+      const length = visualSeconds > 0 ? Math.min(seconds, visualSeconds) : seconds;
+      let encodes = 0;
       const fitted = await fitAnimatedSticker(
-        (profile, length) => this.encodeAnimatedSticker(input, profile, length),
-        seconds,
+        (profile, atSeconds) => {
+          encodes++;
+          return this.encodeAnimatedSticker(input, profile, atSeconds);
+        },
+        length,
         maxBytes,
       );
+      const rung = STICKER_LADDER.indexOf(fitted.profile) + 1;
+      logger.info(
+        `[StickerService] !saudio visual: rung ${rung}/${STICKER_LADDER.length}, ` +
+          `${encodes} encodes, ${fitted.sticker.length} B`,
+      );
+      if (fitted.seconds < length) {
+        logger.warn(
+          `[StickerService] !saudio visual shortened from ${length.toFixed(2)}s ` +
+            `to ${fitted.seconds.toFixed(2)}s to fit ${maxBytes} B`,
+        );
+      }
       return fitted.sticker;
     } finally {
       this.cleanup(input);

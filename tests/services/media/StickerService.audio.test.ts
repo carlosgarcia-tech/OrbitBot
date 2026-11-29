@@ -33,6 +33,8 @@ let shortVideo: Buffer;
 let solidVideo: Buffer;
 let minuteVideo: Buffer;
 let noisyImage: Buffer;
+let fiveSecondVideo: Buffer;
+let thirtySecondAudio: Buffer;
 
 /** Runs ffmpeg and throws with stderr when it fails. */
 function ff(args: string[]): void {
@@ -223,6 +225,22 @@ beforeAll(() => {
     minuteVideoPath,
   ]);
 
+  const fiveSecondPath = join(dir, 'five-seconds.mp4');
+  ff([
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc=duration=5:size=160x160:rate=12',
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    fiveSecondPath,
+  ]);
+
+  const thirtySecondPath = join(dir, 'thirty-seconds.ogg');
+  ff(['-f', 'lavfi', '-i', 'sine=frequency=440:duration=30', '-c:a', 'libopus', thirtySecondPath]);
+
   const noisyImagePath = join(dir, 'noisy.png');
   ff([
     '-f',
@@ -264,6 +282,8 @@ beforeAll(() => {
   solidVideo = readFileSync(solidVideoPath);
   minuteVideo = readFileSync(minuteVideoPath);
   noisyImage = readFileSync(noisyImagePath);
+  fiveSecondVideo = readFileSync(fiveSecondPath);
+  thirtySecondAudio = readFileSync(thirtySecondPath);
 }, 60_000);
 
 afterAll(() => {
@@ -351,6 +371,20 @@ describe('StickerService.createAudioSticker', () => {
     expect(await stickerSeconds(parts.sticker)).toBeLessThan(0.7);
     expect(parts.seconds).toBe(1);
   }, 60_000);
+
+  it('loops a short visual instead of freezing its last frame', async () => {
+    const parts = await service.createAudioSticker({
+      visual: fiveSecondVideo,
+      audio: thirtySecondAudio,
+    });
+
+    const { delay = [] } = await sharp(parts.sticker).metadata();
+    const total = delay.reduce((sum, ms) => sum + ms, 0) / 1000;
+    expect(parts.seconds).toBe(30);
+    expect(total).toBeGreaterThanOrEqual(4.5);
+    expect(total).toBeLessThanOrEqual(5.5);
+    expect(Math.max(...delay)).toBeLessThanOrEqual(500);
+  }, 120_000);
 
   it('does not inflate a barely-over-one-second clip to two', async () => {
     const parts = await service.createAudioSticker({ visual: shortVideo, audio: barelyAudio });
