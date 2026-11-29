@@ -98,6 +98,14 @@ describe('DownloadService.runCommand', () => {
     await expect(run).resolves.toBe('{"title":"a song"}');
   });
 
+  it('force-kills a process that reaches its timeout', async () => {
+    const child = fakeChild();
+    mockedSpawn.mockReturnValue(child as never);
+
+    await expect(new TestDownloadService().run(50)).rejects.toThrow('Command timeout');
+    expect(child.kill).toHaveBeenCalledWith('SIGKILL');
+  });
+
   it('keeps only the tail of stderr, where the real error is', async () => {
     const child = fakeChild();
     mockedSpawn.mockReturnValue(child as never);

@@ -174,7 +174,7 @@ export class DownloadService {
       let stderr = '';
 
       const timer = setTimeout(() => {
-        child.kill();
+        child.kill('SIGKILL');
         reject(new Error('Command timeout'));
       }, timeout);
 
