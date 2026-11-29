@@ -369,7 +369,10 @@ export class StickerService {
     seconds: number,
     output: string,
   ): Promise<void> {
-    const durations = frameDurations(frames.length, profile.fps, Math.round(seconds * 1000));
+    // Containers such as webm report no video-stream duration, so the frames
+    // actually extracted are the last word on how long the visual lasts.
+    const totalMs = Math.round(Math.min(seconds, frames.length / profile.fps) * 1000);
+    const durations = frameDurations(frames.length, profile.fps, totalMs);
     const args = ['-loop', '0', '-min_size'];
     let used = 0;
     frames.forEach((name, index) => {

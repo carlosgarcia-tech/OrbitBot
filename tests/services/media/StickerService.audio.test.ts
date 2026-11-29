@@ -37,6 +37,7 @@ let fiveSecondVideo: Buffer;
 let thirtySecondAudio: Buffer;
 let saturatedAudio: Buffer;
 let mixedLength: Buffer;
+let mixedWebm: Buffer;
 
 /** Runs ffmpeg and throws with stderr when it fails. */
 function ff(args: string[]): void {
@@ -287,6 +288,24 @@ beforeAll(() => {
     mixedPath,
   ]);
 
+  // webm reports no per-stream duration, unlike mp4.
+  const mixedWebmPath = join(dir, 'mixed-length.webm');
+  ff([
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc=duration=2:size=160x160:rate=12',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=440:duration=10',
+    '-c:v',
+    'libvpx',
+    '-c:a',
+    'libopus',
+    mixedWebmPath,
+  ]);
+
   const saturatedPath = join(dir, 'saturated.ogg');
   ff([
     '-f',
@@ -345,6 +364,7 @@ beforeAll(() => {
   thirtySecondAudio = readFileSync(thirtySecondPath);
   saturatedAudio = readFileSync(saturatedPath);
   mixedLength = readFileSync(mixedPath);
+  mixedWebm = readFileSync(mixedWebmPath);
 }, 60_000);
 
 afterAll(() => {
@@ -449,6 +469,15 @@ describe('StickerService.createAudioSticker', () => {
 
   it('measures the video stream, not a longer audio track in the same file', async () => {
     const parts = await service.createAudioSticker({ visual: mixedLength });
+
+    const { delay = [] } = await sharp(parts.sticker).metadata();
+    expect(parts.seconds).toBe(10);
+    expect(delay.reduce((sum, ms) => sum + ms, 0) / 1000).toBeLessThanOrEqual(2.5);
+    expect(Math.max(...delay)).toBeLessThanOrEqual(500);
+  }, 60_000);
+
+  it('does not freeze a short webm video under a longer audio track', async () => {
+    const parts = await service.createAudioSticker({ visual: mixedWebm });
 
     const { delay = [] } = await sharp(parts.sticker).metadata();
     expect(parts.seconds).toBe(10);
