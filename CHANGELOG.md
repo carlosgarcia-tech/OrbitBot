@@ -9,17 +9,18 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- `!saudio` accepts clips up to **60 seconds**, and the animation covers the whole track instead of the first 20s. The visual is encoded with a quality ladder (13 steps, 512@24 down to 160@4) and a binary search over the duration, so a busy clip loses quality or length only as much as needed to fit.
-- The sticker and its audio now share the 500 KB budget WhatsApp measures for the message (with 2 KB reserved for the pack EXIF). The audio bitrate follows the real length (32k up to 15s, 24k up to 30s, 16k up to 45s, 12k beyond), leaving the remaining bytes to the animation.
+- `!saudio` accepts clips up to **60 seconds**, and the animation covers the whole track instead of the first 20s. The visual is encoded with a 16-rung quality ladder (320px at 20 fps, quality 55, down to 128px at 8 fps, quality 0) and a binary search over the rungs: frame rate is spent first, then size and quality, and shortening the clip is the last resort.
+- The sticker and its audio now share the 500 KB budget (with 2 KB reserved for the pack EXIF). The audio is mono 48 kHz with a peak limiter, and its bitrate follows the real length (64k up to 10s, 48k up to 15s, 40k up to 20s, 32k up to 30s, 28k up to 45s, 24k beyond), leaving the remaining bytes to the animation.
 - Animated frames are assembled with `img2webp` and exact per-frame delays, so the webp loops in sync with the audio. This adds `img2webp` as a system dependency (`webp` on Debian/Ubuntu, `libwebp-tools` on Fedora, `libwebp` on Arch and Termux); Docker, CI, `OrbitBot.sh`, `install-termux.sh` and the README install it, and the command reports `IMG2WEBP_MISSING` when it is absent.
 
 ### Changed
 
-- Every external process now goes through one shared limit of two slots, including the encoding attempts of `!saudio`: a download queued behind a long sticker is served between attempts instead of waiting for the whole search. Each spawned process has a 60s hard timeout, so a hung `ffmpeg` can no longer hold a slot forever.
+- Every external process now goes through one shared limit of two slots, including the encoding attempts of `!saudio`: a download queued behind a long sticker is served between attempts instead of waiting for the whole search. Each spawned process has a 60s hard timeout and is killed with `SIGKILL`, so a hung `ffmpeg` can no longer survive and hold a slot.
 - A fixed video collapses to a static 320×320 sticker instead of a one-frame animation, and still images that do not fit next to the audio are recompressed before giving up with `AUDIO_STICKER_TOO_BIG`.
 
 ### Fixed
 
+- A visual shorter than the audio froze its last frame for the rest of the track. It now animates for its own length, and WhatsApp repeats the loop while the audio plays; the shorter encode is also smaller.
 - A command sent as an image or video caption was classified as `sequential` because only conversation and extended text were read. It now takes its real lane (`!saudio` in a caption runs in the heavy lane).
 
 ## [8.2.19] - 2026-11-27

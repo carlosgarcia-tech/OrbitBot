@@ -116,7 +116,11 @@ export class StickerService {
    * no other choice.
    */
   private static readonly AUDIO_STICKER_MAX_SECONDS = 60;
-  /** Sticker plus audio, as measured by WhatsApp for the combined message. */
+  /**
+   * Sticker plus audio. 500,000 B is the largest combination sent and played
+   * on the phone; a bigger message has not been proven to arrive, so this is
+   * the budget the encoder respects until Carlos tests a larger send.
+   */
   private static readonly AUDIO_STICKER_MAX_BYTES = 500_000;
   /** Room for the pack EXIF, which `addExif` appends after the budget check. */
   private static readonly EXIF_RESERVE_BYTES = 2048;

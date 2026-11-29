@@ -31,14 +31,14 @@ Referencia del byte layout: tests de `AudioStickerSender` decodifican los bytes 
 | Dockerfile | instala `ffmpeg` completo (incluye `ffprobe` y `libopus`) y `webp` (aporta `img2webp`) |
 | CI / instaladores | `webp` en apt, `libwebp-tools` en dnf, `libwebp` en pacman/Termux |
 
-El audio se genera con entrada resampleada a 16 kHz (como la implementación probada en teléfono); el stream Opus siempre reporta 48 kHz al decodificar, que es lo esperado. Se calculan `seconds` y un `waveform` de 64 barras desde PCM 8 kHz.
+El audio se genera a 48 kHz mono con `-application audio`, VBR `constrained` y un limitador de pico (`alimiter=limit=0.7`) después de mezclar a mono. El stream Opus siempre reporta 48 kHz al decodificar. **Sin verificar en teléfono:** el formato probado antes era 16 kHz + `voip`; si 48 kHz + `audio` falla en Android o iPhone, hay que volver a 16 kHz + `voip` conservando los bitrates y el limitador. Se calculan `seconds` y un `waveform` de 64 barras desde PCM 8 kHz.
 
 ## 3. Archivos
 
 ### Creados
 - `src/services/media/AudioStickerSender.ts` — extensión runtime del proto + envío nativo + fallback.
 - `src/commands/media/AudioStickerCommand.ts` — `!saudio` (auto-registrado por `PluginLoader`).
-- `src/services/media/animatedStickerFitter.ts` — escalera de calidad + búsqueda binaria de duración.
+- `src/services/media/animatedStickerFitter.ts` — escalera de calidad (16 escalones) + búsqueda binaria sobre los escalones; el recorte de duración es el último recurso.
 - `src/utils/runProcess.ts` — spawn sin shell con timeout duro.
 - `src/utils/processSlots.ts` — semáforo compartido de subprocesos externos.
 - `tests/services/media/StickerService.audio.test.ts`
@@ -97,18 +97,18 @@ Suite completa: **1407 pasan, 0 fallan**; `tsc`, ESLint y Prettier limpios, y `n
 ## 5. Desviaciones del documento original
 
 1. **Envío nativo implementado**: el documento preveía solo fallback si Baileys no soportaba el formato. El humano pidió buscar alternativas y crear una instancia propia; se hizo extendiendo el proto en runtime, sin parchear `node_modules` ni cambiar la dependencia.
-2. **Formato**: se usó el layout real verificado (134/26, `messageSecret`, `type="text"`, `ptt`, `seconds`, `waveform`, 16 kHz + `voip`) en vez de la hipótesis inicial.
+2. **Formato**: se usó el layout real verificado (134/26, `messageSecret`, `type="text"`, `ptt`, `seconds`, `waveform`, 16 kHz + `voip`) en vez de la hipótesis inicial. El audio se subió después a 48 kHz + `audio`; ese cambio sigue pendiente de probar en teléfono.
 3. **`MediaMessageCache`** se amplió a audio, imprescindible para el flujo B.
 4. **Sin worktree ni commits**: el repo está en `main` con WIP sin commitear (`StickerService.ts`, `TTSCommand.ts`, `deploy.sh`); se trabajó en sitio para no perderlo.
 5. **`.wasticker`**: no se implementó. El envío nativo ya no lo necesita; empaquetar WebP+AAC en ZIP no era el mecanismo real (el formato real usa el proto, no un ZIP).
 
 ## 6. Riesgos y pruebas en teléfono
 
-1. **Render/reproducción nativa:** probar `!saudio` respondiendo a un video con audio; si se ve pero no suena, revisar flags Opus y `type="text"`.
+1. **Render/reproducción nativa:** probar `!saudio` respondiendo a un video con audio; si se ve pero no suena, revisar flags Opus y `type="text"`. Probar también el audio nuevo (48 kHz, `-application audio`) en Android e iPhone; si falla, volver a 16 kHz + `voip` sin tocar bitrates ni limitador.
 2. **Flujo B:** foto/video con caption `!saudio` respondiendo a una nota de voz.
 3. **Chats temporales:** confirmar que el `expiration` copiado al `contextInfo` del sticker es suficiente (Baileys no inyecta ephemeral en `relayMessage`).
 4. **Grupo y privado.**
-5. **Duración y peso:** el audio llega a **60 s** (`AUDIO_STICKER_MAX_SECONDS`) y el sticker más el audio deben caber en **500 000 B** (`AUDIO_STICKER_MAX_BYTES`), que es lo que WhatsApp mide; quedan 2 048 B reservados para el EXIF del pack. El editor nativo corta a 10 s (5 s en animados), pero el formato acepta más y el teléfono reprodujo 60 s en la prueba de referencia. La animación sigue la pista completa y solo se acorta si el presupuesto no da para más: la escalera (`STICKER_LADDER`, 13 escalones de 512@24 a 160@4, calidad 70→10) se recorre del mejor al peor y, dentro del mejor escalón que cabe, se busca la duración máxima con búsqueda binaria. El bitrate Opus baja con la duración real (32k hasta 15 s, 24k hasta 30 s, 16k hasta 45 s, 12k después) para dejarle bytes a la animación.
+5. **Duración y peso:** el audio llega a **60 s** (`AUDIO_STICKER_MAX_SECONDS`) y el sticker más el audio deben caber en **500 000 B** (`AUDIO_STICKER_MAX_BYTES`); quedan 2 048 B reservados para el EXIF del pack. El teléfono reprodujo 60 s y 500 000 B es el mayor envío probado, no un límite de rechazo conocido. El editor nativo corta a 10 s (5 s en animados), pero el formato acepta más. La animación sigue la pista completa; si el visual es más corto que el audio, se anima solo su duración y WhatsApp repite el bucle. El presupuesto se reparte con una escalera de **16 escalones** (`STICKER_LADDER`, de 320 px a 20 fps y calidad 55 hasta 128 px a 8 fps y calidad 0): primero se gasta fluidez (fps), luego tamaño y calidad, y el recorte de duración es el último recurso. La búsqueda es binaria **sobre los escalones** (hasta 5 codificaciones a longitud completa). El bitrate Opus baja con la duración real (64k hasta 10 s, 48k hasta 15 s, 40k hasta 20 s, 32k hasta 30 s, 28k hasta 45 s, 24k después) para dejarle bytes a la animación.
 6. **Respuesta a un audio sticker ya enviado:** el proto de Baileys no decodifica el campo 134, así que el mensaje entrante se ve vacío. El bot no crashea (no usa `getContentType`), pero no podrá citarlo como sticker. Si se quiere soportar, hay que extender también `decode` y `getContextInfo`.
 7. **Cache de audio:** responder a una nota de voz de más de 300 mensajes de antigüedad fallará al descargar (límite de `MediaMessageCache`).
 

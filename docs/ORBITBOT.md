@@ -77,14 +77,17 @@ El webp y el ogg/opus viajan en el mismo mensaje (campo 134 del proto, `StickerM
 
 ```
 visual (video o imagen) + audio (del video o citado)
-  → ffmpeg Opus mono, 16 kHz de entrada, bitrate según duración real
-  → video: ffmpeg extrae frames (escalón de calidad) + img2webp los ensambla
-           con delays exactos; si no cabe, baja de escalón o acorta (búsqueda binaria)
+  → ffmpeg Opus mono 48 kHz con limitador de pico, bitrate según duración real
+  → video: ffmpeg extrae frames (escalera de 16 escalones: primero fps, luego
+           tamaño y calidad) + img2webp los ensambla con delays exactos;
+           búsqueda binaria sobre los escalones; acortar es el último recurso
   → imagen: 512×512; si no cabe, se recomprime a q80/q60/q40
   → addExif (pack/author) y envío nativo (o sticker + nota de voz como fallback)
 ```
 
-- Duración máxima **60 s** (`AUDIO_STICKER_MAX_SECONDS`); la animación cubre toda la pista salvo que el peso obligue a recortarla.
+- Duración máxima **60 s** (`AUDIO_STICKER_MAX_SECONDS`); la animación cubre toda la pista salvo que el peso obligue a recortarla. Si el visual es más corto que el audio, se anima solo su duración y WhatsApp repite el bucle.
+- Escalera de **16 escalones** (320 px a 20 fps y calidad 55 hasta 128 px a 8 fps y calidad 0): la fluidez se gasta antes que la resolución. El audio usa 64k hasta 10 s, 48k hasta 15 s, 40k hasta 20 s, 32k hasta 30 s, 28k hasta 45 s y 24k después.
+- El audio nuevo (48 kHz + `-application audio`) aún no se ha probado en teléfono; si falla, se vuelve a 16 kHz + `voip` conservando bitrates y limitador.
 - `img2webp` es dependencia de sistema nueva (`webp` en Debian, `libwebp-tools` en Fedora, `libwebp` en Arch/Termux); si falta, el comando responde `IMG2WEBP_MISSING`.
 - Cada intento de codificación toma un hueco del semáforo compartido (`src/utils/processSlots.ts`), así una descarga no espera a que termine toda la escalera.
 - Se ejecuta en el carril **heavy** por el coste de ffmpeg.
