@@ -15,7 +15,7 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Every external process now goes through one shared limit of two slots, including the encoding attempts of `!saudio`: a download queued behind a long sticker is served between attempts instead of waiting for the whole search. Each spawned process has a 60s hard timeout and is killed with `SIGKILL`, so a hung `ffmpeg` can no longer survive and hold a slot.
+- Downloads and the frame encodes of `!saudio` share one limit of two external processes, so a download queued behind a long sticker is served between attempts instead of waiting for the whole search. Timed-out processes are killed with `SIGKILL`, so one that ignores `SIGTERM` cannot survive and keep using CPU.
 - A fixed video collapses to a static 320×320 sticker instead of a one-frame animation, and still images that do not fit next to the audio are recompressed before giving up with `AUDIO_STICKER_TOO_BIG`.
 
 ### Fixed

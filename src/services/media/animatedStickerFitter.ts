@@ -7,9 +7,13 @@
  * future encoder.
  *
  * The ladder is ordered from heaviest to lightest. A binary search finds the
- * heaviest rung that fits, which keeps the number of full-length encodes at
- * five even though the ladder has sixteen rungs. Only when even the
- * lightest rung is too big does the clip get shortened, as a last resort.
+ * heaviest rung in that order that fits, which keeps the number of
+ * full-length encodes at five even though the ladder has sixteen rungs.
+ * Only when even the lightest rung is too big does the clip get shortened,
+ * as a last resort.
+ *
+ * shortcut: real rung weights vary with content, so the search can skip a
+ * rung that would also fit; upgrade to a measured order if that matters.
  *
  * Frame rate is spent before resolution: the first rungs keep 320px and
  * 15–20 fps, because a fluid clip reads better on a phone than a sharp one

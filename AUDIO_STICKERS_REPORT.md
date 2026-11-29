@@ -11,7 +11,7 @@ Implementación de `!saudio` (stickers con audio) — 2026-11-24.
 | Envoltura: `audioStickerMessage.message.stickerMessage.audioMessage` | `idlanyor/zapota` PR #10 (`src/lib/audioSticker.js`) | probado en teléfono |
 | `messageContextInfo.messageSecret` de 32 bytes | mismo PR | requerido por su implementación |
 | Atributo de stanza `type="text"` | mismo PR | con `media` el teléfono descarta el mensaje |
-| Opus: `-vbr on -compression_level 10 -frame_duration 20 -application voip -avoid_negative_ts make_zero` | mismo PR | probado en teléfono |
+| Opus de la implementación de referencia: `-vbr on -compression_level 10 -frame_duration 20 -application voip -avoid_negative_ts make_zero` | mismo PR | probado en teléfono; el bot ahora usa 48 kHz + `audio` + limitador (ver §2) |
 | `ptt: true`, `seconds`, `waveform` de 64 barras | mismo PR | probado en teléfono |
 
 **Baileys instalado: 7.0.0-rc13** (y la última publicada, **7.0.0-rc14**) no generan los campos 134/26. `proto.Message.encode()` los descarta, así que el teléfono recibiría un mensaje vacío.
@@ -64,13 +64,13 @@ Runner: **vitest**.
 
 | Suite | Resultado |
 |---|---|
-| `StickerService.audio.test.ts` (ffmpeg real) | **21/21** |
-| `animatedStickerFitter.test.ts` | **10/10** |
-| `runProcess.test.ts` | **5/5** |
-| `AudioStickerSender.test.ts` (incluye bytes 134/26) | **6/6** |
-| `AudioStickerCommand.test.ts` | **9/9** |
-| `StickerService.fill.test.ts` (dimensiones) | **2/2** |
-| `MediaMessageCache.test.ts` | **4/4** |
+| `StickerService.audio.test.ts` (ffmpeg real) | **25/25** |
+| `animatedStickerFitter.test.ts` | **11/11** |
+| `runProcess.test.ts` | **6/6** |
+| `AudioStickerSender.test.ts` (incluye bytes 134/26) | **8/8** |
+| `AudioStickerCommand.test.ts` | **12/12** |
+| `StickerService.fit.test.ts` (dimensiones) | **6/6** |
+| `MediaMessageCache.test.ts` | **7/7** |
 | `tsc --noEmit` | sin errores |
 | ESLint/Prettier de los archivos tocados | limpios |
 
@@ -82,6 +82,9 @@ Cubierto:
 - video mudo + mp3 → OK; audio de 65 s recortado a ≤60 s; `maxSeconds: 5`.
 - imagen muy detallada + 60 s de audio → sticker estático dentro de los 500 KB.
 - un clip de 9 s con mucha calidad y detalle se recorta y baja de calidad en vez de fallar, y cabe en 500 KB.
+- visual de 5 s con audio de 30 s → animación de ~5 s, sin congelar el último cuadro; `seconds` sigue siendo 30.
+- contenedor con video de 2 s y pista de audio de 10 s → animación de ~2 s, no de 10.
+- audio de 60 s < 200 000 B; fuente saturada con pico decodificado < 0,95.
 - video fijo → webp estático 320×320 (`isAnimated: false`), sin frames animados vacíos.
 - sin `img2webp` en `PATH` → `IMG2WEBP_MISSING` en vez de un error opaco.
 - audio basura → error sin temporales; sticker+audio ≤500 000 B.
@@ -92,7 +95,7 @@ Cubierto:
 
 Pendiente de verificación en teléfono (no lo puede hacer el agente): que WhatsApp renderice y reproduzca el mensaje nativo. La estructura y los flags vienen de una implementación probada en dispositivo, pero este bot no se conectó a WhatsApp.
 
-Suite completa: **1407 pasan, 0 fallan**; `tsc`, ESLint y Prettier limpios, y `npm run build` compila.
+Suite completa: **125 archivos / 1421 tests pasan**; `tsc` y `npm run build` limpios, y ESLint/Prettier de los archivos tocados sin avisos.
 
 ## 5. Desviaciones del documento original
 
