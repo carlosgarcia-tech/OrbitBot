@@ -8,34 +8,52 @@
  *
  * The ladder is ordered from heaviest to lightest. A binary search finds the
  * heaviest rung that fits, which keeps the number of full-length encodes at
- * four even though the ladder has thirteen rungs. Only when even the
+ * five even though the ladder has sixteen rungs. Only when even the
  * lightest rung is too big does the clip get shortened, as a last resort.
+ *
+ * Frame rate is spent before resolution: the first rungs keep 320px and
+ * 15–20 fps, because a fluid clip reads better on a phone than a sharp one
+ * that stutters. Resolution and quality only drop once the byte budget
+ * leaves no other choice.
  *
  * @author **Carlos G**
  */
 
-/** One quality step: canvas side, frame rate and WebP quality. */
+/** Denoise strength for a rung; stronger blurs more detail to save bytes. */
+export type Denoise = 'light' | 'strong';
+
+/** ffmpeg filters for each denoise strength. */
+export const DENOISE_FILTERS = {
+  light: 'hqdn3d=3:2:4:3',
+  strong: 'hqdn3d=8:6:12:9,gblur=sigma=0.5',
+} as const;
+
+/** One quality step: canvas side, frame rate, WebP quality and denoise. */
 export interface StickerProfile {
   size: number;
   fps: number;
   quality: number;
+  denoise: Denoise;
 }
 
 /** Ordered from heaviest to lightest. */
 export const STICKER_LADDER: readonly StickerProfile[] = [
-  { size: 320, fps: 10, quality: 30 },
-  { size: 320, fps: 10, quality: 15 },
-  { size: 320, fps: 8, quality: 15 },
-  { size: 320, fps: 8, quality: 5 },
-  { size: 320, fps: 6, quality: 10 },
-  { size: 320, fps: 5, quality: 10 },
-  { size: 320, fps: 4, quality: 10 },
-  { size: 320, fps: 4, quality: 5 },
-  { size: 320, fps: 3, quality: 10 },
-  { size: 320, fps: 2, quality: 20 },
-  { size: 320, fps: 2, quality: 10 },
-  { size: 256, fps: 2, quality: 10 },
-  { size: 224, fps: 2, quality: 5 },
+  { size: 320, fps: 20, quality: 55, denoise: 'light' },
+  { size: 320, fps: 15, quality: 40, denoise: 'light' },
+  { size: 320, fps: 20, quality: 35, denoise: 'light' },
+  { size: 320, fps: 15, quality: 20, denoise: 'light' },
+  { size: 320, fps: 15, quality: 5, denoise: 'strong' },
+  { size: 256, fps: 15, quality: 10, denoise: 'strong' },
+  { size: 256, fps: 12, quality: 10, denoise: 'strong' },
+  { size: 224, fps: 12, quality: 8, denoise: 'strong' },
+  { size: 224, fps: 12, quality: 3, denoise: 'strong' },
+  { size: 192, fps: 12, quality: 3, denoise: 'strong' },
+  { size: 192, fps: 10, quality: 3, denoise: 'strong' },
+  { size: 160, fps: 10, quality: 5, denoise: 'strong' },
+  { size: 160, fps: 10, quality: 2, denoise: 'strong' },
+  { size: 160, fps: 8, quality: 3, denoise: 'strong' },
+  { size: 128, fps: 8, quality: 3, denoise: 'strong' },
+  { size: 128, fps: 8, quality: 0, denoise: 'strong' },
 ];
 
 /**

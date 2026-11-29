@@ -2,7 +2,7 @@
  * animatedStickerFitter.test.ts
  *
  * Unit tests for the quality-ladder search: it must pick the heaviest rung
- * that fits, spend at most four full-length encodes, and only shorten when
+ * that fits, spend at most five full-length encodes, and only shorten when
  * nothing fits. A fake encoder keeps this suite free of ffmpeg.
  */
 
@@ -30,7 +30,19 @@ function makeEncoder(
 }
 
 /** Ladder-shaped sizes: each rung lighter than the previous one. */
-const DESCENDING_SIZES = [1000, 900, 800, 700, 600, 500, 400, 300, 200, 150, 100, 80, 60];
+const DESCENDING_SIZES = [
+  1600, 1500, 1400, 1300, 1200, 1100, 1000, 900, 800, 700, 600, 500, 400, 300, 200, 100,
+];
+
+describe('STICKER_LADDER', () => {
+  it('starts smooth and ends at the smallest, strongest-denoised rung', () => {
+    expect(STICKER_LADDER).toHaveLength(16);
+    expect(STICKER_LADDER[0]).toEqual({ size: 320, fps: 20, quality: 55, denoise: 'light' });
+    expect(STICKER_LADDER[15]).toEqual({ size: 128, fps: 8, quality: 0, denoise: 'strong' });
+    expect(STICKER_LADDER.slice(0, 4).every(profile => profile.denoise === 'light')).toBe(true);
+    expect(STICKER_LADDER.slice(4).every(profile => profile.denoise === 'strong')).toBe(true);
+  });
+});
 
 describe('fitAnimatedSticker', () => {
   it('picks the heaviest rung that fits when only part of the ladder fits', async () => {
@@ -38,17 +50,17 @@ describe('fitAnimatedSticker', () => {
 
     const fitted = await fitAnimatedSticker(encoder, 1, 700);
 
-    expect(fitted.profile).toBe(STICKER_LADDER[3]);
+    expect(fitted.profile).toBe(STICKER_LADDER[9]);
     expect(fitted.sticker.length).toBe(700);
   });
 
-  it('spends at most four full-length encodes', async () => {
+  it('spends at most five full-length encodes', async () => {
     const calls: Array<{ profile: StickerProfile; seconds: number }> = [];
     const encoder = makeEncoder(DESCENDING_SIZES, calls);
 
     await fitAnimatedSticker(encoder, 1, 700);
 
-    expect(calls.length).toBeLessThanOrEqual(4);
+    expect(calls.length).toBeLessThanOrEqual(5);
     expect(calls.every(call => call.seconds === 1)).toBe(true);
   });
 

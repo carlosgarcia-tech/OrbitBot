@@ -30,6 +30,7 @@ import { logError, logger } from '@/utils/logger.js';
 import { processSlots } from '@/utils/processSlots.js';
 import { runProcess } from '@/utils/runProcess.js';
 import {
+  DENOISE_FILTERS,
   fitAnimatedSticker,
   frameDurations,
   STICKER_LADDER,
@@ -304,7 +305,7 @@ export class StickerService {
    * Step 1: extracts one PNG per frame at the rung's size and rate.
    *
    * @param input Visual file on disk.
-   * @param profile Canvas side and frame rate.
+   * @param profile Canvas side, frame rate and denoise strength.
    * @param seconds Length to extract.
    * @param dir Directory that receives `%05d.png` files.
    * @returns Sorted frame file names, relative to `dir`.
@@ -326,7 +327,7 @@ export class StickerService {
         '-i',
         input,
         '-vf',
-        `fps=${profile.fps},${fit},hqdn3d=8:6:12:9,gblur=sigma=0.5,setsar=1`,
+        `fps=${profile.fps},${fit},${DENOISE_FILTERS[profile.denoise]},setsar=1`,
         join(dir, '%05d.png'),
       ],
       { timeoutMs: StickerService.PROCESS_TIMEOUT_MS },
