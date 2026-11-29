@@ -8,13 +8,15 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'child_process';
-import { mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSync } from 'fs';
+import { mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSync, symlinkSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import sharp from 'sharp';
-import { StickerService } from '@/services/media/StickerService.js';
+import { StickerService, audioBitrateForSeconds } from '@/services/media/StickerService.js';
 
 const TEMP_DIR = './data/temp';
+/** WhatsApp's combined limit for a sticker message. */
+const MAX_BYTES = 500_000;
 
 let dir: string;
 let withAudio: Buffer;
@@ -28,6 +30,14 @@ let mp3Audio: Buffer;
 let tinyAudio: Buffer;
 let barelyAudio: Buffer;
 let shortVideo: Buffer;
+let solidVideo: Buffer;
+let minuteVideo: Buffer;
+let noisyImage: Buffer;
+let fiveSecondVideo: Buffer;
+let thirtySecondAudio: Buffer;
+let saturatedAudio: Buffer;
+let mixedLength: Buffer;
+let mixedWebm: Buffer;
 
 /** Runs ffmpeg and throws with stderr when it fails. */
 function ff(args: string[]): void {
@@ -72,6 +82,29 @@ function audioStream(file: string): string {
   return result.stdout.toString().trim();
 }
 
+/** Highest decoded sample as a fraction of full scale (0–1). */
+function peakAmplitude(file: string): number {
+  const result = spawnSync('ffmpeg', [
+    '-v',
+    'error',
+    '-i',
+    file,
+    '-ac',
+    '1',
+    '-ar',
+    '48000',
+    '-f',
+    's16le',
+    'pipe:1',
+  ]);
+  const pcm = result.stdout;
+  let peak = 0;
+  for (let offset = 0; offset + 1 < pcm.length; offset += 2) {
+    peak = Math.max(peak, Math.abs(pcm.readInt16LE(offset)));
+  }
+  return peak / 32768;
+}
+
 function isWebp(buffer: Buffer): boolean {
   return (
     buffer.subarray(0, 4).toString() === 'RIFF' && buffer.subarray(8, 12).toString() === 'WEBP'
@@ -79,9 +112,19 @@ function isWebp(buffer: Buffer): boolean {
 }
 
 function audioTempFiles(): string[] {
-  return readdirSync(TEMP_DIR).filter(
-    name => name.startsWith('as-src-') || name.startsWith('as-out-'),
-  );
+  return readdirSync(TEMP_DIR).filter(name => name.startsWith('as-'));
+}
+
+/** Creates a bin dir with only the given binaries, to hide the rest. */
+function binDirWith(names: string[]): string {
+  const bin = mkdtempSync(join(tmpdir(), 'audio-bin-'));
+  for (const name of names) {
+    const resolved = spawnSync('sh', ['-c', `command -v ${name}`])
+      .stdout.toString()
+      .trim();
+    symlinkSync(resolved, join(bin, name));
+  }
+  return bin;
 }
 
 beforeAll(() => {
@@ -188,6 +231,121 @@ beforeAll(() => {
     shortVideoPath,
   ]);
 
+  const minuteVideoPath = join(dir, 'minute-video.mp4');
+  ff([
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc=duration=61:size=160x160:rate=8',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=440:duration=61',
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    '-c:a',
+    'aac',
+    '-shortest',
+    minuteVideoPath,
+  ]);
+
+  const fiveSecondPath = join(dir, 'five-seconds.mp4');
+  ff([
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc=duration=5:size=160x160:rate=12',
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    fiveSecondPath,
+  ]);
+
+  const thirtySecondPath = join(dir, 'thirty-seconds.ogg');
+  ff(['-f', 'lavfi', '-i', 'sine=frequency=440:duration=30', '-c:a', 'libopus', thirtySecondPath]);
+
+  // One container whose video ends at 2s but whose audio runs to 10s: the
+  // container duration is the audio, not how long the visual can animate.
+  const mixedPath = join(dir, 'mixed-length.mp4');
+  ff([
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc=duration=2:size=160x160:rate=12',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=440:duration=10',
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    '-c:a',
+    'aac',
+    mixedPath,
+  ]);
+
+  // webm reports no per-stream duration, unlike mp4.
+  const mixedWebmPath = join(dir, 'mixed-length.webm');
+  ff([
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc=duration=2:size=160x160:rate=12',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=440:duration=10',
+    '-c:v',
+    'libvpx',
+    '-c:a',
+    'libopus',
+    mixedWebmPath,
+  ]);
+
+  const saturatedPath = join(dir, 'saturated.ogg');
+  ff([
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=440:duration=5',
+    '-af',
+    'volume=10',
+    '-c:a',
+    'libopus',
+    saturatedPath,
+  ]);
+
+  const noisyImagePath = join(dir, 'noisy.png');
+  ff([
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc2=duration=1:size=512x512',
+    '-vf',
+    'noise=alls=60:allf=t',
+    '-frames:v',
+    '1',
+    noisyImagePath,
+  ]);
+
+  const solidVideoPath = join(dir, 'solid-video.mp4');
+  // A fixed picture collapses to a static webp: no frame changes to animate.
+  ff([
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=blue:duration=2:size=160x160:rate=12',
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    solidVideoPath,
+  ]);
+
   withAudio = readFileSync(withAudioPath);
   longVideo = readFileSync(longVideoPath);
   heavyVideo = readFileSync(heavyVideoPath);
@@ -199,6 +357,14 @@ beforeAll(() => {
   tinyAudio = readFileSync(tinyPath);
   barelyAudio = readFileSync(barelyPath);
   shortVideo = readFileSync(shortVideoPath);
+  solidVideo = readFileSync(solidVideoPath);
+  minuteVideo = readFileSync(minuteVideoPath);
+  noisyImage = readFileSync(noisyImagePath);
+  fiveSecondVideo = readFileSync(fiveSecondPath);
+  thirtySecondAudio = readFileSync(thirtySecondPath);
+  saturatedAudio = readFileSync(saturatedPath);
+  mixedLength = readFileSync(mixedPath);
+  mixedWebm = readFileSync(mixedWebmPath);
 }, 60_000);
 
 afterAll(() => {
@@ -220,25 +386,34 @@ describe('StickerService.createAudioSticker', () => {
 
     const audioPath = join(dir, 'probe-1.ogg');
     writeFileSync(audioPath, parts.audio);
-    // Opus always decodes at 48 kHz even when the input is resampled to 16 kHz.
+    // Opus always decodes at 48 kHz; the encoder now feeds it 48 kHz mono.
     expect(audioStream(audioPath)).toBe('opus,48000,1');
     expect(duration(audioPath)).toBeGreaterThan(1.5);
     expect(parts.seconds).toBeGreaterThanOrEqual(1);
     expect(parts.waveform).toHaveLength(64);
   }, 30_000);
 
-  it('keeps more than 15s of visual for a long clip', async () => {
+  it('keeps the whole visual for a long clip', async () => {
     const parts = await service.createAudioSticker({ visual: longVideo });
 
     expect(parts.isAnimated).toBe(true);
-    expect(await stickerSeconds(parts.sticker)).toBeGreaterThan(15);
+    expect(await stickerSeconds(parts.sticker)).toBeGreaterThan(24);
   }, 60_000);
+
+  it('animates a full minute when the source is that long', async () => {
+    const parts = await service.createAudioSticker({ visual: minuteVideo });
+
+    expect(parts.isAnimated).toBe(true);
+    expect(parts.seconds).toBe(60);
+    expect(await stickerSeconds(parts.sticker)).toBeGreaterThan(55);
+    expect(parts.sticker.length + parts.audio.length).toBeLessThanOrEqual(MAX_BYTES);
+  }, 180_000);
 
   it('fits a heavy 9s video instead of failing', async () => {
     const parts = await service.createAudioSticker({ visual: heavyVideo });
 
     expect(parts.isAnimated).toBe(true);
-    expect(parts.sticker.length + parts.audio.length).toBeLessThanOrEqual(1024 * 1024);
+    expect(parts.sticker.length + parts.audio.length).toBeLessThanOrEqual(MAX_BYTES);
     expect(parts.seconds).toBeGreaterThanOrEqual(1);
   }, 90_000);
 
@@ -278,6 +453,38 @@ describe('StickerService.createAudioSticker', () => {
     expect(parts.seconds).toBe(1);
   }, 60_000);
 
+  it('loops a short visual instead of freezing its last frame', async () => {
+    const parts = await service.createAudioSticker({
+      visual: fiveSecondVideo,
+      audio: thirtySecondAudio,
+    });
+
+    const { delay = [] } = await sharp(parts.sticker).metadata();
+    const total = delay.reduce((sum, ms) => sum + ms, 0) / 1000;
+    expect(parts.seconds).toBe(30);
+    expect(total).toBeGreaterThanOrEqual(4.5);
+    expect(total).toBeLessThanOrEqual(5.5);
+    expect(Math.max(...delay)).toBeLessThanOrEqual(500);
+  }, 120_000);
+
+  it('measures the video stream, not a longer audio track in the same file', async () => {
+    const parts = await service.createAudioSticker({ visual: mixedLength });
+
+    const { delay = [] } = await sharp(parts.sticker).metadata();
+    expect(parts.seconds).toBe(10);
+    expect(delay.reduce((sum, ms) => sum + ms, 0) / 1000).toBeLessThanOrEqual(2.5);
+    expect(Math.max(...delay)).toBeLessThanOrEqual(500);
+  }, 60_000);
+
+  it('does not freeze a short webm video under a longer audio track', async () => {
+    const parts = await service.createAudioSticker({ visual: mixedWebm });
+
+    const { delay = [] } = await sharp(parts.sticker).metadata();
+    expect(parts.seconds).toBe(10);
+    expect(delay.reduce((sum, ms) => sum + ms, 0) / 1000).toBeLessThanOrEqual(2.5);
+    expect(Math.max(...delay)).toBeLessThanOrEqual(500);
+  }, 60_000);
+
   it('does not inflate a barely-over-one-second clip to two', async () => {
     const parts = await service.createAudioSticker({ visual: shortVideo, audio: barelyAudio });
 
@@ -292,13 +499,35 @@ describe('StickerService.createAudioSticker', () => {
     expect(parts.audio.length).toBeGreaterThan(0);
   }, 30_000);
 
-  it('caps audio at 30 seconds by default', async () => {
+  it('caps audio at 60 seconds by default', async () => {
     const parts = await service.createAudioSticker({ visual: image, audio: longAudio });
 
     const audioPath = join(dir, 'probe-long.ogg');
     writeFileSync(audioPath, parts.audio);
-    expect(duration(audioPath)).toBeLessThanOrEqual(30.2);
+    expect(duration(audioPath)).toBeLessThanOrEqual(60.2);
+    expect(parts.seconds).toBe(60);
   }, 30_000);
+
+  it('keeps a minute of audio under 200,000 bytes', async () => {
+    const parts = await service.createAudioSticker({ visual: image, audio: longAudio });
+
+    expect(parts.audio.length).toBeLessThan(200_000);
+  }, 60_000);
+
+  it('limits the peak of a saturated source below clipping', async () => {
+    const parts = await service.createAudioSticker({ visual: image, audio: saturatedAudio });
+
+    const audioPath = join(dir, 'probe-saturated.ogg');
+    writeFileSync(audioPath, parts.audio);
+    expect(peakAmplitude(audioPath)).toBeLessThan(0.95);
+  }, 60_000);
+
+  it('fits a detailed image under the budget with a minute of audio', async () => {
+    const parts = await service.createAudioSticker({ visual: noisyImage, audio: longAudio });
+
+    expect(parts.isAnimated).toBe(false);
+    expect(parts.sticker.length + parts.audio.length).toBeLessThanOrEqual(MAX_BYTES);
+  }, 60_000);
 
   it('honours a custom maxSeconds', async () => {
     const parts = await service.createAudioSticker({
@@ -322,14 +551,14 @@ describe('StickerService.createAudioSticker', () => {
     expect(audioTempFiles()).toEqual(before);
   }, 30_000);
 
-  it('keeps sticker plus audio under 1 MB', async () => {
+  it('keeps sticker plus audio under 500 KB', async () => {
     for (const opts of [
       { visual: withAudio },
       { visual: image, audio: shortAudio },
       { visual: silent, audio: mp3Audio },
     ]) {
       const parts = await service.createAudioSticker(opts);
-      expect(parts.sticker.length + parts.audio.length).toBeLessThan(1024 * 1024);
+      expect(parts.sticker.length + parts.audio.length).toBeLessThanOrEqual(MAX_BYTES);
     }
   }, 60_000);
 
@@ -340,4 +569,49 @@ describe('StickerService.createAudioSticker', () => {
 
     expect(audioTempFiles()).toEqual(before);
   }, 30_000);
+
+  it('reports IMG2WEBP_MISSING when the system binary is absent', async () => {
+    const bin = binDirWith(['ffmpeg', 'ffprobe']);
+    const originalPath = process.env.PATH;
+    process.env.PATH = bin;
+    try {
+      await expect(service.createAudioSticker({ visual: withAudio })).rejects.toThrow(
+        'IMG2WEBP_MISSING',
+      );
+    } finally {
+      process.env.PATH = originalPath;
+      rmSync(bin, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it('keeps a fixed video as a static sticker with its real size', async () => {
+    const parts = await service.createAudioSticker({ visual: solidVideo, audio: shortAudio });
+
+    expect(isWebp(parts.sticker)).toBe(true);
+    expect(parts.isAnimated).toBe(false);
+    expect(parts.width).toBe(320);
+    expect(parts.height).toBe(320);
+  }, 60_000);
+});
+
+describe('audioBitrateForSeconds', () => {
+  it('lowers the bitrate as the clip gets longer', () => {
+    expect(audioBitrateForSeconds(5)).toBe('64k');
+    expect(audioBitrateForSeconds(10)).toBe('64k');
+    expect(audioBitrateForSeconds(10.1)).toBe('48k');
+    expect(audioBitrateForSeconds(15)).toBe('48k');
+    expect(audioBitrateForSeconds(15.1)).toBe('40k');
+    expect(audioBitrateForSeconds(20)).toBe('40k');
+    expect(audioBitrateForSeconds(20.1)).toBe('32k');
+    expect(audioBitrateForSeconds(30)).toBe('32k');
+    expect(audioBitrateForSeconds(30.1)).toBe('28k');
+    expect(audioBitrateForSeconds(45)).toBe('28k');
+    expect(audioBitrateForSeconds(45.1)).toBe('24k');
+    expect(audioBitrateForSeconds(60)).toBe('24k');
+  });
+
+  it('assumes the worst case when the length is unknown', () => {
+    expect(audioBitrateForSeconds(0)).toBe('24k');
+    expect(audioBitrateForSeconds(Number.NaN)).toBe('24k');
+  });
 });

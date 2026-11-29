@@ -264,6 +264,12 @@ install_system_deps() {
         warn "FFmpeg was not installed - some video features will not work"
     fi
 
+    if command -v img2webp &> /dev/null; then
+        success "img2webp: $(img2webp -version 2>&1 | head -n 1)"
+    else
+        warn "img2webp was not installed - !saudio will fail (pkg install libwebp)"
+    fi
+
     if command -v python3 &> /dev/null; then
         success "Python: $(python3 --version)"
     else

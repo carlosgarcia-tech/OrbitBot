@@ -910,6 +910,73 @@ describe('MainMessagePipeline', () => {
       );
     });
 
+    it('routes heavy commands sent as image captions to the heavy lane', async () => {
+      const { fire, messageProcessor } = createPipeline();
+      registerCommand('pipecapimg', { heavy: true });
+
+      fireUpsert(
+        fire,
+        makeMessage('', { message: { imageMessage: { caption: '.pipecapimg' } } }),
+      );
+      await flush();
+
+      expect(messageProcessor.process).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(Function),
+        'heavy',
+      );
+    });
+
+    it('routes heavy commands sent as video captions to the heavy lane', async () => {
+      const { fire, messageProcessor } = createPipeline();
+      registerCommand('pipecapvid', { heavy: true });
+
+      fireUpsert(
+        fire,
+        makeMessage('', { message: { videoMessage: { caption: '.pipecapvid' } } }),
+      );
+      await flush();
+
+      expect(messageProcessor.process).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(Function),
+        'heavy',
+      );
+    });
+
+    it('keeps state-mutating commands in captions on the sequential lane', async () => {
+      const { fire, messageProcessor } = createPipeline();
+      registerCommand('pipecapeco', { category: CommandCategory.ECONOMY });
+
+      fireUpsert(
+        fire,
+        makeMessage('', { message: { imageMessage: { caption: '.pipecapeco' } } }),
+      );
+      await flush();
+
+      expect(messageProcessor.process).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(Function),
+        'sequential',
+      );
+    });
+
+    it('treats a caption without a command prefix as sequential traffic', async () => {
+      const { fire, messageProcessor } = createPipeline();
+
+      fireUpsert(
+        fire,
+        makeMessage('', { message: { imageMessage: { caption: 'mira esto' } } }),
+      );
+      await flush();
+
+      expect(messageProcessor.process).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(Function),
+        'sequential',
+      );
+    });
+
     it('loads a lazy command before choosing its lane', async () => {
       const { fire, messageProcessor } = createPipeline();
       mockGetCommand.mockResolvedValue({

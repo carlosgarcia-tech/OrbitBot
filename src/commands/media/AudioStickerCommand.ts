@@ -61,12 +61,12 @@ function mediaKind(content?: proto.IMessage | null): 'image' | 'video' | 'audio'
 /** Command handler for `!saudio`: sticker with sound. */
 export class AudioStickerCommand extends Command {
   name = 'saudio';
-  description = 'Crea un sticker con audio';
+  description = 'Crea un sticker con audio (hasta 60 s)';
   category = CommandCategory.MEDIA;
   heavy = true;
   aliases = ['sa', 'stickeraudio'];
   usage =
-    '!saudio <responde a un video con audio> | foto/video con !saudio respondiendo a un audio';
+    '!saudio <responde a un video con audio, hasta 60 s> | foto/video con !saudio respondiendo a un audio';
   timeout = 120_000;
   examples = ['!saudio'];
   contexts = [CommandContext.BOTH];
@@ -129,7 +129,7 @@ export class AudioStickerCommand extends Command {
         message === 'NO_AUDIO'
           ? '❌ Ese video no tiene audio. Responde a un audio o usa un video con sonido.'
           : message === 'AUDIO_STICKER_TOO_BIG'
-            ? '❌ Quedó muy pesado. Prueba con algo más corto.'
+            ? '❌ Quedó muy pesado para los 500 KB del sticker. Prueba con algo más corto.'
             : `❌ No pude crear el sticker con audio: ${message.slice(0, 140)}`,
       );
     }

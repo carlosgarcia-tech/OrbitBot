@@ -33,6 +33,7 @@ import { serviceManager } from '@/services/system/Servicemanager.js';
 import { logger, logError } from '@/utils/logger.js';
 import { CommandExecutionError } from '@/utils/errors.js';
 import { matchCommandPrefix } from '@/utils/prefix.js';
+import { extractMessageText } from '@/utils/messageText.js';
 import { cacheManager } from '@/core/CacheManager.js';
 import type { AntiSpamService } from '@/services/system/AntiSpamService.js';
 import { handleReaccion } from '@/handlers/ReaccionHandler.js';
@@ -292,7 +293,9 @@ export class MainMessagePipeline {
    * lane comes from their real flags instead of falling back to sequential.
    */
   private async commandLane(message: WAMessage): Promise<MessageLane> {
-    const text = message.message?.conversation || message.message?.extendedTextMessage?.text || '';
+    // Captions count: a command sent as a photo/video caption is just as
+    // heavy as the same command typed as text.
+    const text = extractMessageText(message.message);
     const matchedPrefix = matchCommandPrefix(text);
     if (matchedPrefix === undefined) {
       logger.debug('[lane] sin prefijo de comando → sequential');
