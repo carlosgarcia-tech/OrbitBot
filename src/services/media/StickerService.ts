@@ -47,7 +47,7 @@ export interface AudioStickerOptions {
 export interface AudioStickerParts {
   /** Animated or static webp sticker. */
   sticker: Buffer;
-  /** Mono 16 kHz ogg/opus track. */
+  /** Mono 48 kHz ogg/opus track. */
   audio: Buffer;
   /** Audio duration in whole seconds, shown by WhatsApp (uint32: never below 1). */
   seconds: number;
@@ -72,11 +72,13 @@ const STATIC_RECOMPRESS_QUALITIES = [80, 60, 40] as const;
  * @returns The libopus `-b:a` value.
  */
 export function audioBitrateForSeconds(seconds: number): string {
-  if (!(seconds > 0)) return '12k';
-  if (seconds <= 15) return '32k';
-  if (seconds <= 30) return '24k';
-  if (seconds <= 45) return '16k';
-  return '12k';
+  if (!(seconds > 0)) return '24k';
+  if (seconds <= 10) return '64k';
+  if (seconds <= 15) return '48k';
+  if (seconds <= 20) return '40k';
+  if (seconds <= 30) return '32k';
+  if (seconds <= 45) return '28k';
+  return '24k';
 }
 
 interface FileTypeResult {
@@ -529,7 +531,11 @@ export class StickerService {
   }
 
   /**
-   * Re-encodes any audio input to mono 16 kHz opus in an ogg container.
+   * Re-encodes any audio input to mono 48 kHz opus in an ogg container.
+   *
+   * `aformat` mixes to mono before the limiter so the mix cannot raise the
+   * peak again. Constrained VBR keeps the file size predictable enough to
+   * budget the animation; `audio` is the music/speech tuning, not `voip`.
    *
    * @param input Audio (or media with audio) on disk.
    * @param output Ogg/opus destination.
@@ -549,22 +555,24 @@ export class StickerService {
       '-vn',
       '-t',
       String(seconds),
+      '-af',
+      'aformat=channel_layouts=mono,alimiter=limit=0.7:level=false',
       '-ac',
       '1',
       '-ar',
-      '16000',
+      '48000',
       '-c:a',
       'libopus',
       '-b:a',
       bitrate,
       '-vbr',
-      'on',
+      'constrained',
       '-compression_level',
       '10',
       '-frame_duration',
       '20',
       '-application',
-      'voip',
+      'audio',
       '-avoid_negative_ts',
       'make_zero',
       '-map_metadata',

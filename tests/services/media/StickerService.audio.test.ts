@@ -35,6 +35,7 @@ let minuteVideo: Buffer;
 let noisyImage: Buffer;
 let fiveSecondVideo: Buffer;
 let thirtySecondAudio: Buffer;
+let saturatedAudio: Buffer;
 
 /** Runs ffmpeg and throws with stderr when it fails. */
 function ff(args: string[]): void {
@@ -77,6 +78,29 @@ function audioStream(file: string): string {
     file,
   ]);
   return result.stdout.toString().trim();
+}
+
+/** Highest decoded sample as a fraction of full scale (0–1). */
+function peakAmplitude(file: string): number {
+  const result = spawnSync('ffmpeg', [
+    '-v',
+    'error',
+    '-i',
+    file,
+    '-ac',
+    '1',
+    '-ar',
+    '48000',
+    '-f',
+    's16le',
+    'pipe:1',
+  ]);
+  const pcm = result.stdout;
+  let peak = 0;
+  for (let offset = 0; offset + 1 < pcm.length; offset += 2) {
+    peak = Math.max(peak, Math.abs(pcm.readInt16LE(offset)));
+  }
+  return peak / 32768;
 }
 
 function isWebp(buffer: Buffer): boolean {
@@ -241,6 +265,19 @@ beforeAll(() => {
   const thirtySecondPath = join(dir, 'thirty-seconds.ogg');
   ff(['-f', 'lavfi', '-i', 'sine=frequency=440:duration=30', '-c:a', 'libopus', thirtySecondPath]);
 
+  const saturatedPath = join(dir, 'saturated.ogg');
+  ff([
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=440:duration=5',
+    '-af',
+    'volume=10',
+    '-c:a',
+    'libopus',
+    saturatedPath,
+  ]);
+
   const noisyImagePath = join(dir, 'noisy.png');
   ff([
     '-f',
@@ -284,6 +321,7 @@ beforeAll(() => {
   noisyImage = readFileSync(noisyImagePath);
   fiveSecondVideo = readFileSync(fiveSecondPath);
   thirtySecondAudio = readFileSync(thirtySecondPath);
+  saturatedAudio = readFileSync(saturatedPath);
 }, 60_000);
 
 afterAll(() => {
@@ -409,6 +447,20 @@ describe('StickerService.createAudioSticker', () => {
     expect(parts.seconds).toBe(60);
   }, 30_000);
 
+  it('keeps a minute of audio under 200,000 bytes', async () => {
+    const parts = await service.createAudioSticker({ visual: image, audio: longAudio });
+
+    expect(parts.audio.length).toBeLessThan(200_000);
+  }, 60_000);
+
+  it('limits the peak of a saturated source below clipping', async () => {
+    const parts = await service.createAudioSticker({ visual: image, audio: saturatedAudio });
+
+    const audioPath = join(dir, 'probe-saturated.ogg');
+    writeFileSync(audioPath, parts.audio);
+    expect(peakAmplitude(audioPath)).toBeLessThan(0.95);
+  }, 60_000);
+
   it('fits a detailed image under the budget with a minute of audio', async () => {
     const parts = await service.createAudioSticker({ visual: noisyImage, audio: longAudio });
 
@@ -483,15 +535,22 @@ describe('StickerService.createAudioSticker', () => {
 
 describe('audioBitrateForSeconds', () => {
   it('lowers the bitrate as the clip gets longer', () => {
-    expect(audioBitrateForSeconds(5)).toBe('32k');
-    expect(audioBitrateForSeconds(15)).toBe('32k');
-    expect(audioBitrateForSeconds(30)).toBe('24k');
-    expect(audioBitrateForSeconds(45)).toBe('16k');
-    expect(audioBitrateForSeconds(60)).toBe('12k');
+    expect(audioBitrateForSeconds(5)).toBe('64k');
+    expect(audioBitrateForSeconds(10)).toBe('64k');
+    expect(audioBitrateForSeconds(10.1)).toBe('48k');
+    expect(audioBitrateForSeconds(15)).toBe('48k');
+    expect(audioBitrateForSeconds(15.1)).toBe('40k');
+    expect(audioBitrateForSeconds(20)).toBe('40k');
+    expect(audioBitrateForSeconds(20.1)).toBe('32k');
+    expect(audioBitrateForSeconds(30)).toBe('32k');
+    expect(audioBitrateForSeconds(30.1)).toBe('28k');
+    expect(audioBitrateForSeconds(45)).toBe('28k');
+    expect(audioBitrateForSeconds(45.1)).toBe('24k');
+    expect(audioBitrateForSeconds(60)).toBe('24k');
   });
 
   it('assumes the worst case when the length is unknown', () => {
-    expect(audioBitrateForSeconds(0)).toBe('12k');
-    expect(audioBitrateForSeconds(Number.NaN)).toBe('12k');
+    expect(audioBitrateForSeconds(0)).toBe('24k');
+    expect(audioBitrateForSeconds(Number.NaN)).toBe('24k');
   });
 });
