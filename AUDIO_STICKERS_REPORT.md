@@ -64,8 +64,8 @@ Runner: **vitest**.
 
 | Suite | Resultado |
 |---|---|
-| `StickerService.audio.test.ts` (ffmpeg real) | **25/25** |
-| `animatedStickerFitter.test.ts` | **11/11** |
+| `StickerService.audio.test.ts` (ffmpeg real) | **26/26** |
+| `animatedStickerFitter.test.ts` | **15/15** |
 | `runProcess.test.ts` | **6/6** |
 | `AudioStickerSender.test.ts` (incluye bytes 134/26) | **8/8** |
 | `AudioStickerCommand.test.ts` | **12/12** |
@@ -83,8 +83,9 @@ Cubierto:
 - imagen muy detallada + 60 s de audio → sticker estático dentro de los 500 KB.
 - un clip de 9 s con mucha calidad y detalle se recorta y baja de calidad en vez de fallar, y cabe en 500 KB.
 - visual de 5 s con audio de 30 s → animación de ~5 s, sin congelar el último cuadro; `seconds` sigue siendo 30.
-- contenedor con video de 2 s y pista de audio de 10 s → animación de ~2 s, no de 10.
+- contenedor con video de 2 s y pista de audio de 10 s → animación de ~2 s, no de 10; también en `.webm`, que no declara duración por stream.
 - audio de 60 s < 200 000 B; fuente saturada con pico decodificado < 0,95.
+- hasta 30 s, el relleno de calidad sube solo la calidad WebP (7 s q55→q59, 15 s q5→q9) sin tocar tamaño, fps, filtro ni duración; los clips de más de 30 s no lo intentan.
 - video fijo → webp estático 320×320 (`isAnimated: false`), sin frames animados vacíos.
 - sin `img2webp` en `PATH` → `IMG2WEBP_MISSING` en vez de un error opaco.
 - audio basura → error sin temporales; sticker+audio ≤500 000 B.
@@ -95,7 +96,7 @@ Cubierto:
 
 Pendiente de verificación en teléfono (no lo puede hacer el agente): que WhatsApp renderice y reproduzca el mensaje nativo. La estructura y los flags vienen de una implementación probada en dispositivo, pero este bot no se conectó a WhatsApp.
 
-Suite completa: **125 archivos / 1421 tests pasan**; `tsc` y `npm run build` limpios, y ESLint/Prettier de los archivos tocados sin avisos.
+Suite completa: **124 archivos / 1419 tests pasan**; `tsc` y `npm run build` limpios, y ESLint/Prettier de los archivos tocados sin avisos.
 
 ## 5. Desviaciones del documento original
 
@@ -111,7 +112,7 @@ Suite completa: **125 archivos / 1421 tests pasan**; `tsc` y `npm run build` lim
 2. **Flujo B:** foto/video con caption `!saudio` respondiendo a una nota de voz.
 3. **Chats temporales:** confirmar que el `expiration` copiado al `contextInfo` del sticker es suficiente (Baileys no inyecta ephemeral en `relayMessage`).
 4. **Grupo y privado.**
-5. **Duración y peso:** el audio llega a **60 s** (`AUDIO_STICKER_MAX_SECONDS`) y el sticker más el audio deben caber en **500 000 B** (`AUDIO_STICKER_MAX_BYTES`); quedan 2 048 B reservados para el EXIF del pack. El teléfono reprodujo 60 s y 500 000 B es el mayor envío probado, no un límite de rechazo conocido. El editor nativo corta a 10 s (5 s en animados), pero el formato acepta más. La animación sigue la pista completa; si el visual es más corto que el audio, se anima solo su duración y WhatsApp repite el bucle. El presupuesto se reparte con una escalera de **16 escalones** (`STICKER_LADDER`, de 320 px a 20 fps y calidad 55 hasta 128 px a 8 fps y calidad 0): primero se gasta fluidez (fps), luego tamaño y calidad, y el recorte de duración es el último recurso. La búsqueda es binaria **sobre los escalones** (hasta 5 codificaciones a longitud completa). El bitrate Opus baja con la duración real (64k hasta 10 s, 48k hasta 15 s, 40k hasta 20 s, 32k hasta 30 s, 28k hasta 45 s, 24k después) para dejarle bytes a la animación.
+5. **Duración y peso:** el audio llega a **60 s** (`AUDIO_STICKER_MAX_SECONDS`) y el sticker más el audio deben caber en **500 000 B** (`AUDIO_STICKER_MAX_BYTES`); quedan 2 048 B reservados para el EXIF del pack. Carlos comprobó en su teléfono que el envío de 500 000 B llega y que los 60 s se reproducen; sigue siendo el mayor envío probado, no un límite de rechazo conocido. El editor nativo corta a 10 s (5 s en animados), pero el formato acepta más. La animación sigue la pista completa; si el visual es más corto que el audio, se anima solo su duración y WhatsApp repite el bucle. El presupuesto se reparte con una escalera de **16 escalones** (`STICKER_LADDER`, de 320 px a 20 fps y calidad 55 hasta 128 px a 8 fps y calidad 0): primero se gasta fluidez (fps), luego tamaño y calidad, y el recorte de duración es el último recurso. La búsqueda es binaria **sobre los escalones** (hasta 5 codificaciones a longitud completa). El bitrate Opus baja con la duración real (64k hasta 10 s, 48k hasta 15 s, 40k hasta 20 s, 32k hasta 30 s, 28k hasta 45 s, 24k después) para dejarle bytes a la animación.
 6. **Respuesta a un audio sticker ya enviado:** el proto de Baileys no decodifica el campo 134, así que el mensaje entrante se ve vacío. El bot no crashea (no usa `getContentType`), pero no podrá citarlo como sticker. Si se quiere soportar, hay que extender también `decode` y `getContextInfo`.
 7. **Cache de audio:** responder a una nota de voz de más de 300 mensajes de antigüedad fallará al descargar (límite de `MediaMessageCache`).
 

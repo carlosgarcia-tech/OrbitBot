@@ -85,7 +85,8 @@ visual (video o imagen) + audio (del video o citado)
   → addExif (pack/author) y envío nativo (o sticker + nota de voz como fallback)
 ```
 
-- Duración máxima **60 s** (`AUDIO_STICKER_MAX_SECONDS`); la animación cubre toda la pista salvo que el peso obligue a recortarla. Si el visual es más corto que el audio, se anima solo su duración y WhatsApp repite el bucle.
+- Duración máxima **60 s** (`AUDIO_STICKER_MAX_SECONDS`); la animación cubre toda la pista salvo que el peso obligue a recortarla. Si el visual es más corto que el audio, se anima solo su duración y WhatsApp repite el bucle; en `.webm`, que no declara duración por stream, manda el número de cuadros extraídos (`cuadros / fps`).
+- Hasta **30 s**, si el sticker usa menos del 95 % del presupuesto, se sube solo la calidad WebP en hasta tres pasos (8, 4 y 2) sin tocar tamaño, fps, filtro ni duración. Los clips más largos no pagan ese tiempo extra.
 - Escalera de **16 escalones** (320 px a 20 fps y calidad 55 hasta 128 px a 8 fps y calidad 0): la fluidez se gasta antes que la resolución. El audio usa 64k hasta 10 s, 48k hasta 15 s, 40k hasta 20 s, 32k hasta 30 s, 28k hasta 45 s y 24k después.
 - El audio nuevo (48 kHz + `-application audio`) aún no se ha probado en teléfono; si falla, se vuelve a 16 kHz + `voip` conservando bitrates y limitador.
 - `img2webp` es dependencia de sistema nueva (`webp` en Debian, `libwebp-tools` en Fedora, `libwebp` en Arch/Termux); si falta, el comando responde `IMG2WEBP_MISSING`.
