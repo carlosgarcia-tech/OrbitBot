@@ -263,7 +263,7 @@ export class StickerService {
       const rung = STICKER_LADDER.indexOf(fitted.profile) + 1;
       logger.info(
         `[StickerService] !saudio visual: rung ${rung}/${STICKER_LADDER.length}, ` +
-          `${encodes} encodes, ${fitted.sticker.length} B`,
+          `q${fitted.quality}, ${encodes} encodes, ${fitted.sticker.length} B`,
       );
       if (fitted.seconds < length) {
         logger.warn(

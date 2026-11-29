@@ -9,6 +9,7 @@
  * The ladder is ordered from heaviest to lightest. A binary search finds the
  * heaviest rung in that order that fits, which keeps the number of
  * full-length encodes at five even though the ladder has sixteen rungs.
+ * Up to 30s, spare bytes then buy WebP quality with up to three more encodes.
  * Only when even the lightest rung is too big does the clip get shortened,
  * as a last resort.
  *
@@ -75,6 +76,8 @@ export interface FittedSticker {
   sticker: Buffer;
   /** Rung that produced it. */
   profile: StickerProfile;
+  /** WebP quality actually used; above the rung's when spare bytes allowed. */
+  quality: number;
   /** Length actually encoded; below the requested length only when shortened. */
   seconds: number;
 }
@@ -85,6 +88,12 @@ const MIN_SECONDS = 2;
 const SHORTEN_MARGIN = 0.9;
 /** At most three shortening encodes after the full-length attempts. */
 const MAX_SHORTEN_ATTEMPTS = 3;
+/** A sticker using this share of the budget is not worth another encode. */
+const FILL_TARGET = 0.95;
+/** Longer clips gain nothing measurable from the fill, only encoding time. */
+const FILL_MAX_SECONDS = 30;
+/** Quality increments tried, largest first: at most three extra encodes. */
+const QUALITY_STEPS = [8, 4, 2] as const;
 
 /**
  * Per-frame delays in ms that add up to exactly `totalMs`.
@@ -147,14 +156,40 @@ export async function fitAnimatedSticker(
   }
 
   if (fittingIndex >= 0) {
-    return {
-      sticker: await encodeAt(fittingIndex, seconds),
-      profile: ladderProfile(fittingIndex),
-      seconds,
-    };
+    const profile = ladderProfile(fittingIndex);
+    const sticker = await encodeAt(fittingIndex, seconds);
+    const fitted = { sticker, profile, quality: profile.quality, seconds };
+    return await raiseQuality(encode, fitted, maxBytes);
   }
 
   return await shortenUntilItFits(encodeAt, seconds, maxBytes);
+}
+
+/**
+ * Spends the bytes the chosen rung leaves free on WebP quality.
+ *
+ * Size, frame rate, denoise and length stay as the rung set them, so this
+ * can only sharpen the picture.
+ *
+ * @param encode Encoder for one profile.
+ * @param fitted Result of the ladder search, already within budget.
+ * @param maxBytes Byte budget for the sticker.
+ * @returns The highest-quality attempt that fits.
+ */
+async function raiseQuality(
+  encode: EncodeSticker,
+  fitted: FittedSticker,
+  maxBytes: number,
+): Promise<FittedSticker> {
+  if (fitted.seconds > FILL_MAX_SECONDS) return fitted;
+  let best = fitted;
+  for (const step of QUALITY_STEPS) {
+    if (best.sticker.length >= maxBytes * FILL_TARGET) break;
+    const quality = best.quality + step;
+    const sticker = await encode({ ...best.profile, quality }, best.seconds);
+    if (sticker.length <= maxBytes) best = { ...best, sticker, quality };
+  }
+  return best;
 }
 
 /**
@@ -192,7 +227,7 @@ async function shortenUntilItFits(
 
   for (let attempt = 0; attempt < MAX_SHORTEN_ATTEMPTS; attempt++) {
     if (sticker.length <= maxBytes) {
-      return { sticker, profile, seconds: length };
+      return { sticker, profile, quality: profile.quality, seconds: length };
     }
     const estimated =
       sticker.length > 0 ? Math.floor((length * maxBytes * SHORTEN_MARGIN) / sticker.length) : 0;
@@ -203,6 +238,7 @@ async function shortenUntilItFits(
     sticker = await encodeAt(index, length);
   }
 
-  if (sticker.length <= maxBytes) return { sticker, profile, seconds: length };
+  if (sticker.length <= maxBytes)
+    return { sticker, profile, quality: profile.quality, seconds: length };
   throw new Error('AUDIO_STICKER_TOO_BIG');
 }

@@ -105,6 +105,55 @@ describe('fitAnimatedSticker', () => {
   });
 });
 
+describe('fitAnimatedSticker quality fill', () => {
+  /** Rung 0 never fits; every other rung weighs `perStep` more per quality point. */
+  function qualityEncoder(base: number, perStep: number, seen: StickerProfile[]): EncodeSticker {
+    return async profile => {
+      seen.push(profile);
+      const rung = STICKER_LADDER[1] as StickerProfile;
+      if (profile.quality === STICKER_LADDER[0]?.quality) return Buffer.alloc(10_000);
+      return Buffer.alloc(base + Math.max(0, profile.quality - rung.quality) * perStep);
+    };
+  }
+
+  it('raises quality without touching size, fps or denoise', async () => {
+    const seen: StickerProfile[] = [];
+
+    const fitted = await fitAnimatedSticker(qualityEncoder(800, 20, seen), 10, 1000);
+
+    const rung = STICKER_LADDER[1] as StickerProfile;
+    expect(fitted.profile).toBe(rung);
+    expect(fitted.quality).toBe(rung.quality + 8);
+    expect(fitted.sticker.length).toBe(960);
+    expect(seen.at(-1)).toMatchObject({ size: rung.size, fps: rung.fps, denoise: rung.denoise });
+  });
+
+  it('keeps the rung result when every higher quality is too big', async () => {
+    const fitted = await fitAnimatedSticker(qualityEncoder(800, 500, []), 10, 1000);
+
+    expect(fitted.quality).toBe(STICKER_LADDER[1]?.quality);
+    expect(fitted.sticker.length).toBe(800);
+  });
+
+  it('skips the fill on clips over thirty seconds', async () => {
+    const seen: StickerProfile[] = [];
+
+    const fitted = await fitAnimatedSticker(qualityEncoder(100, 1, seen), 31, 1000);
+
+    expect(fitted.quality).toBe(STICKER_LADDER[1]?.quality);
+    expect(seen.every(profile => STICKER_LADDER.includes(profile))).toBe(true);
+  });
+
+  it('skips the fill when the budget is already used', async () => {
+    const seen: StickerProfile[] = [];
+
+    const fitted = await fitAnimatedSticker(qualityEncoder(960, 20, seen), 10, 1000);
+
+    expect(fitted.quality).toBe(STICKER_LADDER[1]?.quality);
+    expect(seen.every(profile => STICKER_LADDER.includes(profile))).toBe(true);
+  });
+});
+
 describe('frameDurations', () => {
   it('adds up to exactly three fps over a minute', () => {
     const durations = frameDurations(180, 3, 60_000);
