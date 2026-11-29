@@ -18,9 +18,10 @@ describe('buildStickerBranding', () => {
   it('names the bot, the author and the repository', () => {
     const { packname, author } = buildStickerBranding();
 
-    expect(packname).toContain('𝗼𝗿𝗯𝗶𝘁 𝗯𝗼𝘁');
-    expect(author).toContain('ᴄᴀʀʟᴏꜱ ɢᴀʀᴄɪᴀ');
-    expect(author).toContain('github.com/carlosgarcia-tech\n/OrbitBot');
+    expect(packname).toContain('‧₊𝑂𝑟𝑏𝑖𝑡𝐵𝑜𝑡');
+    expect(author).toContain('𝐂𝐚𝐫𝐥𝐨𝐬 𝐆𝐚𝐫𝐜𝐢𝐚');
+    expect(author).toContain('𝐠𝐢𝐭𝐡𝐮𝐛.𝐜𝐨𝐦/𝐜𝐚𝐫𝐥𝐨𝐬𝐠𝐚𝐫𝐜𝐢𝐚-𝐭𝐞𝐜𝐡\n/𝐎𝐫𝐛𝐢𝐭𝐁𝐨𝐭');
+    expect(author).toContain('ᴄᴀʀʟᴏꜱɢᴀʀᴄɪᴀ-ᴛᴇᴄʜ.ɢɪᴛʜᴜʙ.ɪᴏ');
   });
 
   it('shows a contact only when one is configured', () => {

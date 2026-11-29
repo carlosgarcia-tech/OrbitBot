@@ -49,13 +49,14 @@ export function buildStickerBranding(contact?: string): StickerBranding {
   const shownContact = contact?.trim();
   const packname = [
     framed('\u{1FA90}', ['｡', '˚'], 3),
-    framed('𝗼𝗿𝗯𝗶𝘁 𝗯𝗼𝘁', ['✦'], 4),
+    framed('‧₊𝑂𝑟𝑏𝑖𝑡𝐵𝑜𝑡', ['✦'], 4),
     framed('˚₊· ☾ ·₊˚', ['·'], 3),
   ];
   const author = [
     framed('✧', ['⊹'], 4),
-    'ʙʏ ᴄᴀʀʟᴏꜱ ɢᴀʀᴄɪᴀ',
-    'github.com/carlosgarcia-tech\n/OrbitBot',
+    '𝐃𝐞𝐯𝐞𝐥𝐨𝐩𝐞𝐝 \n𝐛𝐲 \n𝐂𝐚𝐫𝐥𝐨𝐬 𝐆𝐚𝐫𝐜𝐢𝐚',
+    '𝐠𝐢𝐭𝐡𝐮𝐛.𝐜𝐨𝐦/𝐜𝐚𝐫𝐥𝐨𝐬𝐠𝐚𝐫𝐜𝐢𝐚-𝐭𝐞𝐜𝐡\n/𝐎𝐫𝐛𝐢𝐭𝐁𝐨𝐭',
+    'ᴄᴀʀʟᴏꜱɢᴀʀᴄɪᴀ-ᴛᴇᴄʜ.ɢɪᴛʜᴜʙ.ɪᴏ',
     ...(shownContact ? [`✉ ${shownContact}`] : []),
     framed('✦ · ☄︎ · ✦', ['˚'], 2),
   ];
