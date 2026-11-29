@@ -27,8 +27,8 @@ export interface ConversationSession {
 }
 
 export const GROQ_MODELS = {
-  chat: 'llama-3.3-70b-versatile',
-  fast: 'llama-3.1-8b-instant',
+  chat: 'openai/gpt-oss-120b',
+  fast: 'openai/gpt-oss-20b',
   transcribe: 'whisper-large-v3-turbo',
 } as const;
 

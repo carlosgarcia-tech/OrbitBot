@@ -22,11 +22,10 @@ import { unifiedCache } from '@/services/system/UnifiedCacheService.js';
 import { logError, logger } from '@/utils/logger.js';
 import { ServiceUnavailableError, NetworkError, ValidationError } from '@/utils/errors.js';
 import type { AIMessage, AIResponse, GroqError } from './AITypes.js';
-import { GROQ_MODELS, TEMP_DIR } from './AITypes.js';
+import { GROQ_MODELS, MAX_HISTORY_MESSAGES, TEMP_DIR } from './AITypes.js';
+import { friendlyGroqError } from './AIErrors.js';
 import { getUserTier, formatSystemPrompt } from './AIPrompts.js';
 import { AISessionStore } from './AISessionStore.js';
-
-const MAX_HISTORY_MESSAGES = 20;
 
 export class AIService {
   private client: Groq | null;
@@ -157,6 +156,7 @@ export class AIService {
             return await client.chat.completions.create({
               model: fast ? GROQ_MODELS.fast : GROQ_MODELS.chat,
               messages,
+              reasoning_effort: 'low',
               max_tokens: 1024,
               temperature: 0.7,
             });
@@ -191,7 +191,7 @@ export class AIService {
       }
       const groqError = error as GroqError;
       logger.error('❌ [AI] chat error:', groqError.message);
-      return left(new NetworkError(this.friendlyError(groqError), { groqError }));
+      return left(new NetworkError(friendlyGroqError(groqError), { groqError }));
     }
   }
 
@@ -228,6 +228,7 @@ export class AIService {
                 { role: 'system', content: 'Eres OrbitBot, el bot más perfecto e inteligente.' },
                 { role: 'user', content: prompt },
               ],
+              reasoning_effort: 'low',
               max_tokens: maxTokens,
               temperature: 0.7,
             });
@@ -250,7 +251,7 @@ export class AIService {
       }
       const groqError = error as GroqError;
       logger.error('❌ [AI] generate error:', groqError.message);
-      return left(new NetworkError(this.friendlyError(groqError), { groqError }));
+      return left(new NetworkError(friendlyGroqError(groqError), { groqError }));
     }
   }
 
@@ -281,6 +282,7 @@ export class AIService {
                 { role: 'system', content: customSystemPrompt },
                 { role: 'user', content: userMessage },
               ],
+              reasoning_effort: 'low',
               max_tokens: 1024,
               temperature: 0.7,
             });
@@ -300,7 +302,7 @@ export class AIService {
       }
       const groqError = error as GroqError;
       logger.error('❌ [AI] store chat error:', groqError.message);
-      return this.friendlyError(groqError);
+      return friendlyGroqError(groqError);
     }
   }
 
@@ -333,7 +335,7 @@ export class AIService {
     } catch (error) {
       const groqError = error as GroqError;
       logger.error('❌ [AI] transcribeAudio error:', groqError.message);
-      return left(new NetworkError(this.friendlyError(groqError), { groqError }));
+      return left(new NetworkError(friendlyGroqError(groqError), { groqError }));
     } finally {
       try {
         fs.unlinkSync(tmpPath);
@@ -341,21 +343,6 @@ export class AIService {
         logError('[AI]', error);
       }
     }
-  }
-
-  private friendlyError(error: GroqError): string {
-    const msg: string = error?.message ?? '';
-    const status: number = error?.status ?? 0;
-
-    if (status === 401 || msg.includes('401'))
-      return 'API key inválida. Revisa GROQ_API_KEY en .env';
-    if (status === 429 || msg.includes('rate_limit'))
-      return 'Límite de uso alcanzado. Intenta en unos segundos.';
-    if (status === 503 || msg.includes('503'))
-      return 'Groq no disponible temporalmente. Intenta de nuevo.';
-    if (msg.includes('model')) return 'Modelo no disponible.';
-
-    return msg || 'Error desconocido';
   }
 
   async shutdown(): Promise<void> {
