@@ -10,6 +10,7 @@ import { describe, it, expect } from 'vitest';
 import {
   fitAnimatedSticker,
   frameDurations,
+  LONG_CLIP_LADDER,
   STICKER_LADDER,
   type EncodeSticker,
   type StickerProfile,
@@ -105,6 +106,31 @@ describe('fitAnimatedSticker', () => {
   });
 });
 
+describe('long clips', () => {
+  it('keeps every long-clip rung at eight fps', () => {
+    expect(LONG_CLIP_LADDER.every(profile => profile.fps === 8)).toBe(true);
+    expect(LONG_CLIP_LADDER.at(-1)).toEqual(STICKER_LADDER.at(-1));
+  });
+
+  it.each([
+    [30, STICKER_LADDER],
+    [30.1, LONG_CLIP_LADDER],
+  ])('picks the ladder for a %s s clip', async (seconds, ladder) => {
+    const fitted = await fitAnimatedSticker(async () => Buffer.alloc(1000), seconds, 1000);
+
+    expect(fitted.profile).toBe(ladder[0]);
+  });
+
+  it('shortens with the last long-clip rung when nothing fits', async () => {
+    const encoder: EncodeSticker = async (_, seconds) => Buffer.alloc(Math.round(seconds * 100));
+
+    const fitted = await fitAnimatedSticker(encoder, 40, 3500);
+
+    expect(fitted.profile).toBe(LONG_CLIP_LADDER.at(-1));
+    expect(fitted.seconds).toBeLessThan(40);
+  });
+});
+
 describe('fitAnimatedSticker quality fill', () => {
   /** Rung 0 never fits; every other rung weighs `perStep` more per quality point. */
   function qualityEncoder(base: number, perStep: number, seen: StickerProfile[]): EncodeSticker {
@@ -135,13 +161,14 @@ describe('fitAnimatedSticker quality fill', () => {
     expect(fitted.sticker.length).toBe(800);
   });
 
-  it('skips the fill on clips over thirty seconds', async () => {
-    const seen: StickerProfile[] = [];
+  it('also fills the spare bytes of a long clip', async () => {
+    const encoder: EncodeSticker = async profile => Buffer.alloc(profile.quality * 10);
 
-    const fitted = await fitAnimatedSticker(qualityEncoder(100, 1, seen), 31, 1000);
+    const fitted = await fitAnimatedSticker(encoder, 40, 400);
 
-    expect(fitted.quality).toBe(STICKER_LADDER[1]?.quality);
-    expect(seen.every(profile => STICKER_LADDER.includes(profile))).toBe(true);
+    const top = LONG_CLIP_LADDER[0] as StickerProfile;
+    expect(fitted.profile).toBe(top);
+    expect(fitted.quality).toBe(top.quality + 8);
   });
 
   it('skips the fill when the budget is already used', async () => {

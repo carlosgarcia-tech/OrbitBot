@@ -33,7 +33,6 @@ import {
   DENOISE_FILTERS,
   fitAnimatedSticker,
   frameDurations,
-  STICKER_LADDER,
   type StickerProfile,
 } from './animatedStickerFitter.js';
 
@@ -110,12 +109,11 @@ export class StickerService {
   /** WhatsApp rejects animated stickers above ~500KB. */
   private static readonly MAX_VIDEO_STICKER_BYTES = 450 * 1024;
   /**
-   * The native editor caps sound at 10s (5s for animated), but the wire
-   * format accepts longer and phones played 60s in testing. The animation
-   * covers the whole track: it is shortened only when the size budget leaves
-   * no other choice.
+   * Longest audio sticker. The byte budget is fixed, so every extra second
+   * costs picture quality; fifty keeps long clips watchable. The animation
+   * follows the audio up to this length.
    */
-  private static readonly AUDIO_STICKER_MAX_SECONDS = 60;
+  private static readonly AUDIO_STICKER_MAX_SECONDS = 50;
   /**
    * Sticker plus audio. 500,000 B is the largest combination sent and played
    * on the phone; a bigger message has not been proven to arrive, so this is
@@ -260,9 +258,9 @@ export class StickerService {
         length,
         maxBytes,
       );
-      const rung = STICKER_LADDER.indexOf(fitted.profile) + 1;
+      const { size, fps } = fitted.profile;
       logger.info(
-        `[StickerService] !saudio visual: rung ${rung}/${STICKER_LADDER.length}, ` +
+        `[StickerService] !saudio visual: ${size}px at ${fps} fps, ` +
           `q${fitted.quality}, ${encodes} encodes, ${fitted.sticker.length} B`,
       );
       if (fitted.seconds < length) {

@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [8.4.0] - 2026-11-29
+
+### Changed
+
+- `!saudio` now caps clips at **50 seconds** instead of 60: the byte budget is fixed, so every extra second was costing picture quality.
+- Clips over **30 seconds** use a dedicated 9-rung ladder (`LONG_CLIP_LADDER`) fixed at 8 fps, from 256px at quality 30 down to 128px at quality 0. With so few bytes per second, fewer clean frames read better on a phone than more blocky ones.
+- The WebP quality fill now also runs on long clips, so they spend their spare bytes on sharpness instead of leaving them unused.
+- The `!saudio` log line reports the chosen size and frame rate instead of a rung number.
+
 ## [8.3.0] - 2026-11-28
 
 ### Added

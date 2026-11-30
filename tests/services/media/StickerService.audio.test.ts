@@ -400,12 +400,13 @@ describe('StickerService.createAudioSticker', () => {
     expect(await stickerSeconds(parts.sticker)).toBeGreaterThan(24);
   }, 60_000);
 
-  it('animates a full minute when the source is that long', async () => {
+  it('animates fifty seconds of a minute-long source', async () => {
     const parts = await service.createAudioSticker({ visual: minuteVideo });
 
     expect(parts.isAnimated).toBe(true);
-    expect(parts.seconds).toBe(60);
-    expect(await stickerSeconds(parts.sticker)).toBeGreaterThan(55);
+    expect(parts.seconds).toBe(50);
+    expect(await stickerSeconds(parts.sticker)).toBeGreaterThan(48);
+    expect(await stickerSeconds(parts.sticker)).toBeLessThanOrEqual(50.2);
     expect(parts.sticker.length + parts.audio.length).toBeLessThanOrEqual(MAX_BYTES);
   }, 180_000);
 
@@ -499,16 +500,16 @@ describe('StickerService.createAudioSticker', () => {
     expect(parts.audio.length).toBeGreaterThan(0);
   }, 30_000);
 
-  it('caps audio at 60 seconds by default', async () => {
+  it('caps audio at 50 seconds by default', async () => {
     const parts = await service.createAudioSticker({ visual: image, audio: longAudio });
 
     const audioPath = join(dir, 'probe-long.ogg');
     writeFileSync(audioPath, parts.audio);
-    expect(duration(audioPath)).toBeLessThanOrEqual(60.2);
-    expect(parts.seconds).toBe(60);
+    expect(duration(audioPath)).toBeLessThanOrEqual(50.2);
+    expect(parts.seconds).toBe(50);
   }, 30_000);
 
-  it('keeps a minute of audio under 200,000 bytes', async () => {
+  it('keeps fifty seconds of audio under 200,000 bytes', async () => {
     const parts = await service.createAudioSticker({ visual: image, audio: longAudio });
 
     expect(parts.audio.length).toBeLessThan(200_000);

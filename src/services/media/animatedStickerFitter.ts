@@ -8,18 +8,19 @@
  *
  * The ladder is ordered from heaviest to lightest. A binary search finds the
  * heaviest rung in that order that fits, which keeps the number of
- * full-length encodes at five even though the ladder has sixteen rungs.
- * Up to 30s, spare bytes then buy WebP quality with up to three more encodes.
+ * full-length encodes at five even though the main ladder has sixteen rungs.
+ * Spare bytes then buy WebP quality with up to three more encodes. Clips over
+ * 30s search a shorter ladder fixed at 8 fps that favours clean frames.
  * Only when even the lightest rung is too big does the clip get shortened,
  * as a last resort.
  *
  * shortcut: real rung weights vary with content, so the search can skip a
  * rung that would also fit; upgrade to a measured order if that matters.
  *
- * Frame rate is spent before resolution: the first rungs keep 320px and
- * 15–20 fps, because a fluid clip reads better on a phone than a sharp one
- * that stutters. Resolution and quality only drop once the byte budget
- * leaves no other choice.
+ * In the main ladder frame rate is spent before resolution: the first rungs
+ * keep 320px and 15–20 fps, because a fluid clip reads better on a phone than
+ * a sharp one that stutters. Resolution and quality only drop once the byte
+ * budget leaves no other choice.
  *
  * @author **Carlos G**
  */
@@ -61,6 +62,28 @@ export const STICKER_LADDER: readonly StickerProfile[] = [
   { size: 128, fps: 8, quality: 0, denoise: 'strong' },
 ];
 
+/** Clips longer than this use `LONG_CLIP_LADDER`. */
+export const LONG_CLIP_SECONDS = 30;
+
+/**
+ * Ladder for long clips, ordered from heaviest to lightest.
+ *
+ * The bytes per second are so scarce here that fewer, cleaner frames look
+ * better than more frames full of blocks, so every rung runs at 8 fps and
+ * the budget goes to quality first.
+ */
+export const LONG_CLIP_LADDER: readonly StickerProfile[] = [
+  { size: 256, fps: 8, quality: 30, denoise: 'strong' },
+  { size: 224, fps: 8, quality: 25, denoise: 'strong' },
+  { size: 192, fps: 8, quality: 22, denoise: 'strong' },
+  { size: 160, fps: 8, quality: 22, denoise: 'strong' },
+  { size: 160, fps: 8, quality: 15, denoise: 'strong' },
+  { size: 160, fps: 8, quality: 9, denoise: 'strong' },
+  { size: 160, fps: 8, quality: 3, denoise: 'strong' },
+  { size: 128, fps: 8, quality: 3, denoise: 'strong' },
+  { size: 128, fps: 8, quality: 0, denoise: 'strong' },
+];
+
 /**
  * Encodes the clip at one rung.
  *
@@ -90,8 +113,6 @@ const SHORTEN_MARGIN = 0.9;
 const MAX_SHORTEN_ATTEMPTS = 3;
 /** A sticker using this share of the budget is not worth another encode. */
 const FILL_TARGET = 0.95;
-/** Longer clips gain nothing measurable from the fill, only encoding time. */
-const FILL_MAX_SECONDS = 30;
 /** Quality increments tried, largest first: at most three extra encodes. */
 const QUALITY_STEPS = [8, 4, 2] as const;
 
@@ -131,18 +152,19 @@ export async function fitAnimatedSticker(
   seconds: number,
   maxBytes: number,
 ): Promise<FittedSticker> {
+  const ladder = seconds > LONG_CLIP_SECONDS ? LONG_CLIP_LADDER : STICKER_LADDER;
   const encoded = new Map<string, Buffer>();
   const encodeAt = async (index: number, length: number): Promise<Buffer> => {
     const key = `${index}:${length}`;
     const existing = encoded.get(key);
     if (existing) return existing;
-    const buffer = await encode(ladderProfile(index), length);
+    const buffer = await encode(ladderProfile(ladder, index), length);
     encoded.set(key, buffer);
     return buffer;
   };
 
   let low = 0;
-  let high = STICKER_LADDER.length - 1;
+  let high = ladder.length - 1;
   let fittingIndex = -1;
   while (low <= high) {
     const middle = Math.floor((low + high) / 2);
@@ -156,13 +178,13 @@ export async function fitAnimatedSticker(
   }
 
   if (fittingIndex >= 0) {
-    const profile = ladderProfile(fittingIndex);
+    const profile = ladderProfile(ladder, fittingIndex);
     const sticker = await encodeAt(fittingIndex, seconds);
     const fitted = { sticker, profile, quality: profile.quality, seconds };
     return await raiseQuality(encode, fitted, maxBytes);
   }
 
-  return await shortenUntilItFits(encodeAt, seconds, maxBytes);
+  return await shortenUntilItFits(ladder, encodeAt, seconds, maxBytes);
 }
 
 /**
@@ -181,7 +203,6 @@ async function raiseQuality(
   fitted: FittedSticker,
   maxBytes: number,
 ): Promise<FittedSticker> {
-  if (fitted.seconds > FILL_MAX_SECONDS) return fitted;
   let best = fitted;
   for (const step of QUALITY_STEPS) {
     if (best.sticker.length >= maxBytes * FILL_TARGET) break;
@@ -195,19 +216,21 @@ async function raiseQuality(
 /**
  * Rung at `index`, narrowed for callers that already validated the index.
  *
- * @param index Position in `STICKER_LADDER`.
+ * @param ladder Ladder being searched.
+ * @param index Position in that ladder.
  * @returns The profile at that position.
  * @throws When the index is outside the ladder, which would be a bug.
  */
-function ladderProfile(index: number): StickerProfile {
-  const profile = STICKER_LADDER[index];
-  if (!profile) throw new Error(`STICKER_LADDER is missing rung ${index}`);
+function ladderProfile(ladder: readonly StickerProfile[], index: number): StickerProfile {
+  const profile = ladder[index];
+  if (!profile) throw new Error(`Sticker ladder is missing rung ${index}`);
   return profile;
 }
 
 /**
  * Tries the lightest rung at progressively shorter lengths.
  *
+ * @param ladder Ladder whose last rung is used.
  * @param encodeAt Cached encoder, keyed by rung and length.
  * @param seconds Original length.
  * @param maxBytes Byte budget.
@@ -216,12 +239,13 @@ function ladderProfile(index: number): StickerProfile {
  *   next length would not be shorter (sub-two-second clips).
  */
 async function shortenUntilItFits(
+  ladder: readonly StickerProfile[],
   encodeAt: (index: number, length: number) => Promise<Buffer>,
   seconds: number,
   maxBytes: number,
 ): Promise<FittedSticker> {
-  const index = STICKER_LADDER.length - 1;
-  const profile = ladderProfile(index);
+  const index = ladder.length - 1;
+  const profile = ladderProfile(ladder, index);
   let length = seconds;
   let sticker = await encodeAt(index, length);
 
