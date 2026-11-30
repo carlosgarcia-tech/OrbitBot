@@ -61,12 +61,12 @@ function mediaKind(content?: proto.IMessage | null): 'image' | 'video' | 'audio'
 /** Command handler for `!saudio`: sticker with sound. */
 export class AudioStickerCommand extends Command {
   name = 'saudio';
-  description = 'Crea un sticker con audio (hasta 60 s)';
+  description = 'Crea un sticker con audio (hasta 50 s)';
   category = CommandCategory.MEDIA;
   heavy = true;
   aliases = ['sa', 'stickeraudio'];
   usage =
-    '!saudio <responde a un video con audio, hasta 60 s> | foto/video con !saudio respondiendo a un audio';
+    '!saudio <responde a un video con audio, hasta 50 s> | foto/video con !saudio respondiendo a un audio';
   timeout = 120_000;
   examples = ['!saudio'];
   contexts = [CommandContext.BOTH];

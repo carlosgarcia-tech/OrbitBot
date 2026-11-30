@@ -10,6 +10,8 @@ import { describe, it, expect } from 'vitest';
 import {
   fitAnimatedSticker,
   frameDurations,
+  LONG_CLIP_LADDER,
+  SHORT_CLIP_LADDER,
   STICKER_LADDER,
   type EncodeSticker,
   type StickerProfile,
@@ -48,36 +50,36 @@ describe('fitAnimatedSticker', () => {
   it('picks the heaviest rung that fits when only part of the ladder fits', async () => {
     const encoder = makeEncoder(DESCENDING_SIZES);
 
-    const fitted = await fitAnimatedSticker(encoder, 1, 700);
+    const fitted = await fitAnimatedSticker(encoder, 25, 17_500);
 
     expect(fitted.profile).toBe(STICKER_LADDER[9]);
-    expect(fitted.sticker.length).toBe(700);
+    expect(fitted.sticker.length).toBe(17_500);
   });
 
   it('spends at most five full-length encodes', async () => {
     const calls: Array<{ profile: StickerProfile; seconds: number }> = [];
     const encoder = makeEncoder(DESCENDING_SIZES, calls);
 
-    await fitAnimatedSticker(encoder, 1, 700);
+    await fitAnimatedSticker(encoder, 25, 17_500);
 
     expect(calls.length).toBeLessThanOrEqual(5);
-    expect(calls.every(call => call.seconds === 1)).toBe(true);
+    expect(calls.every(call => call.seconds === 25)).toBe(true);
   });
 
   it('takes the first rung when the whole ladder fits', async () => {
-    const fitted = await fitAnimatedSticker(makeEncoder(DESCENDING_SIZES), 10, 50_000);
+    const fitted = await fitAnimatedSticker(makeEncoder(DESCENDING_SIZES), 25, 50_000);
 
     expect(fitted.profile).toBe(STICKER_LADDER[0]);
-    expect(fitted.seconds).toBe(10);
+    expect(fitted.seconds).toBe(25);
   });
 
   it('shortens the clip when no rung fits at full length', async () => {
     const encoder = makeEncoder(DESCENDING_SIZES);
 
-    const fitted = await fitAnimatedSticker(encoder, 20, 1000);
+    const fitted = await fitAnimatedSticker(encoder, 25, 1000);
 
     expect(fitted.profile).toBe(STICKER_LADDER[STICKER_LADDER.length - 1]);
-    expect(fitted.seconds).toBeLessThan(20);
+    expect(fitted.seconds).toBeLessThan(25);
     expect(fitted.seconds).toBeGreaterThanOrEqual(2);
     expect(fitted.sticker.length).toBeLessThanOrEqual(1000);
   });
@@ -105,6 +107,69 @@ describe('fitAnimatedSticker', () => {
   });
 });
 
+describe('long clips', () => {
+  it('keeps every long-clip rung at eight fps', () => {
+    expect(LONG_CLIP_LADDER.every(profile => profile.fps === 8)).toBe(true);
+    expect(LONG_CLIP_LADDER.at(-1)).toEqual(STICKER_LADDER.at(-1));
+  });
+
+  it.each([
+    [30, STICKER_LADDER],
+    [30.1, LONG_CLIP_LADDER],
+  ])('picks the ladder for a %s s clip', async (seconds, ladder) => {
+    const fitted = await fitAnimatedSticker(async () => Buffer.alloc(1000), seconds, 1000);
+
+    expect(fitted.profile).toBe(ladder[0]);
+  });
+
+  it('shortens with the last long-clip rung when nothing fits', async () => {
+    const encoder: EncodeSticker = async (_, seconds) => Buffer.alloc(Math.round(seconds * 100));
+
+    const fitted = await fitAnimatedSticker(encoder, 40, 3500);
+
+    expect(fitted.profile).toBe(LONG_CLIP_LADDER.at(-1));
+    expect(fitted.seconds).toBeLessThan(40);
+  });
+});
+
+describe('short clips', () => {
+  it('never blurs before the busy-footage fallback', () => {
+    expect(SHORT_CLIP_LADDER.slice(0, 10).every(profile => profile.denoise === 'light')).toBe(true);
+    expect(SHORT_CLIP_LADDER.at(-1)).toEqual(STICKER_LADDER.at(-1));
+  });
+
+  it.each([
+    [20, SHORT_CLIP_LADDER],
+    [20.1, STICKER_LADDER],
+  ])('picks the ladder for a %s s clip', async (seconds, ladder) => {
+    const fitted = await fitAnimatedSticker(async () => Buffer.alloc(1000), seconds, 1000);
+
+    expect(fitted.profile).toBe(ladder[0]);
+  });
+
+  it('chases the spare bytes with bigger quality steps', async () => {
+    const encoder: EncodeSticker = async profile => Buffer.alloc(profile.quality * 10);
+
+    const fitted = await fitAnimatedSticker(encoder, 10, 940);
+
+    expect(fitted.quality).toBe(93);
+    expect(fitted.sticker.length).toBe(930);
+  });
+
+  it('stops raising quality at the ceiling', async () => {
+    const seen: number[] = [];
+    const encoder: EncodeSticker = async profile => {
+      seen.push(profile.quality);
+      return Buffer.alloc(profile.quality);
+    };
+
+    const fitted = await fitAnimatedSticker(encoder, 10, 10_000);
+
+    expect(fitted.quality).toBe(95);
+    expect(Math.max(...seen)).toBe(95);
+  });
+});
+
 describe('fitAnimatedSticker quality fill', () => {
   /** Rung 0 never fits; every other rung weighs `perStep` more per quality point. */
   function qualityEncoder(base: number, perStep: number, seen: StickerProfile[]): EncodeSticker {
@@ -119,7 +184,7 @@ describe('fitAnimatedSticker quality fill', () => {
   it('raises quality without touching size, fps or denoise', async () => {
     const seen: StickerProfile[] = [];
 
-    const fitted = await fitAnimatedSticker(qualityEncoder(800, 20, seen), 10, 1000);
+    const fitted = await fitAnimatedSticker(qualityEncoder(800, 20, seen), 25, 1000);
 
     const rung = STICKER_LADDER[1] as StickerProfile;
     expect(fitted.profile).toBe(rung);
@@ -129,25 +194,26 @@ describe('fitAnimatedSticker quality fill', () => {
   });
 
   it('keeps the rung result when every higher quality is too big', async () => {
-    const fitted = await fitAnimatedSticker(qualityEncoder(800, 500, []), 10, 1000);
+    const fitted = await fitAnimatedSticker(qualityEncoder(800, 500, []), 25, 1000);
 
     expect(fitted.quality).toBe(STICKER_LADDER[1]?.quality);
     expect(fitted.sticker.length).toBe(800);
   });
 
-  it('skips the fill on clips over thirty seconds', async () => {
-    const seen: StickerProfile[] = [];
+  it('also fills the spare bytes of a long clip', async () => {
+    const encoder: EncodeSticker = async profile => Buffer.alloc(profile.quality * 10);
 
-    const fitted = await fitAnimatedSticker(qualityEncoder(100, 1, seen), 31, 1000);
+    const fitted = await fitAnimatedSticker(encoder, 40, 400);
 
-    expect(fitted.quality).toBe(STICKER_LADDER[1]?.quality);
-    expect(seen.every(profile => STICKER_LADDER.includes(profile))).toBe(true);
+    const top = LONG_CLIP_LADDER[0] as StickerProfile;
+    expect(fitted.profile).toBe(top);
+    expect(fitted.quality).toBe(top.quality + 8);
   });
 
   it('skips the fill when the budget is already used', async () => {
     const seen: StickerProfile[] = [];
 
-    const fitted = await fitAnimatedSticker(qualityEncoder(960, 20, seen), 10, 1000);
+    const fitted = await fitAnimatedSticker(qualityEncoder(960, 20, seen), 25, 1000);
 
     expect(fitted.quality).toBe(STICKER_LADDER[1]?.quality);
     expect(seen.every(profile => STICKER_LADDER.includes(profile))).toBe(true);
