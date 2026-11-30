@@ -78,8 +78,8 @@ El webp y el ogg/opus viajan en el mismo mensaje (campo 134 del proto, `StickerM
 ```
 visual (video o imagen) + audio (del video o citado)
   → ffmpeg Opus mono 48 kHz con limitador de pico, bitrate según duración real
-  → video: ffmpeg extrae frames (escalera de 16 escalones hasta 30 s y de
-           9 a 8 fps fijos por encima: primero fps, luego tamaño y calidad)
+  → video: ffmpeg extrae frames (hasta 20 s sin desenfoque, 21–30 s con la
+           escalera de 16 escalones y más de 30 s con 9 a 8 fps fijos)
            + img2webp los ensambla con delays exactos; búsqueda binaria sobre
            los escalones; acortar es el último recurso
   → imagen: 512×512; si no cabe, se recomprime a q80/q60/q40
@@ -87,8 +87,8 @@ visual (video o imagen) + audio (del video o citado)
 ```
 
 - Duración máxima **50 s** (`AUDIO_STICKER_MAX_SECONDS`); la animación cubre toda la pista salvo que el peso obligue a recortarla. Si el visual es más corto que el audio, se anima solo su duración y WhatsApp repite el bucle; en `.webm`, que no declara duración por stream, manda el número de cuadros extraídos (`cuadros / fps`).
-- Si el sticker usa menos del 95 % del presupuesto, se sube solo la calidad WebP en hasta tres pasos (8, 4 y 2) sin tocar tamaño, fps, filtro ni duración, también en los clips largos.
-- Hasta **30 s** manda la escalera de **16 escalones** (320 px a 20 fps y calidad 55 hasta 128 px a 8 fps y calidad 0): la fluidez se gasta antes que la resolución. Por encima de 30 s manda `LONG_CLIP_LADDER` (**9 escalones, todos a 8 fps**, de 256 px y calidad 30 a 128 px y calidad 0): con tan pocos bytes por segundo, menos cuadros limpios se ven mejor que más cuadros llenos de bloques. El audio usa 64k hasta 10 s, 48k hasta 15 s, 40k hasta 20 s, 32k hasta 30 s, 28k hasta 45 s y 24k después.
+- Si el sticker usa menos del 95 % del presupuesto (97 % en clips de hasta 20 s), se sube solo la calidad WebP sin tocar tamaño, fps, filtro ni duración: pasos de 8, 4 y 2 en general, y de 16, 8, 4, 2 y 1 en clips cortos, con tope de calidad 95.
+- Hasta **20 s** manda `SHORT_CLIP_LADDER` (**18 escalones**): los diez primeros no desenfocan (solo filtro `light`), usan 20 o 15 fps y bajan un poco el tamaño antes de sacrificar calidad; el filtro fuerte y los 12 fps o menos quedan de respaldo para videos muy complejos. De **21 a 30 s** manda la escalera de **16 escalones** (320 px a 20 fps y calidad 55 hasta 128 px a 8 fps y calidad 0): la fluidez se gasta antes que la resolución. Por encima de 30 s manda `LONG_CLIP_LADDER` (**9 escalones, todos a 8 fps**, de 256 px y calidad 30 a 128 px y calidad 0): con tan pocos bytes por segundo, menos cuadros limpios se ven mejor que más cuadros llenos de bloques. El audio usa 64k hasta 10 s, 48k hasta 15 s, 40k hasta 20 s, 32k hasta 30 s, 28k hasta 45 s y 24k después.
 - El audio nuevo (48 kHz + `-application audio`) aún no se ha probado en teléfono; si falla, se vuelve a 16 kHz + `voip` conservando bitrates y limitador.
 - `img2webp` es dependencia de sistema nueva (`webp` en Debian, `libwebp-tools` en Fedora, `libwebp` en Arch/Termux); si falta, el comando responde `IMG2WEBP_MISSING`.
 - Cada intento de codificación toma un hueco del semáforo compartido (`src/utils/processSlots.ts`), así una descarga no espera a que termine toda la escalera.

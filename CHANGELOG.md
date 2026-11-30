@@ -11,6 +11,7 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 - `!saudio` now caps clips at **50 seconds** instead of 60: the byte budget is fixed, so every extra second was costing picture quality.
 - Clips over **30 seconds** use a dedicated 9-rung ladder (`LONG_CLIP_LADDER`) fixed at 8 fps, from 256px at quality 30 down to 128px at quality 0. With so few bytes per second, fewer clean frames read better on a phone than more blocky ones.
+- Clips up to **20 seconds** use `SHORT_CLIP_LADDER`: no rung blurs the picture (light denoise only) until the strong-denoise fallback for very busy footage, 20 or 15 fps, and the canvas shrinks a little before quality collapses. They also chase **97%** of the budget with quality steps of 16, 8, 4, 2 and 1, capped at quality 95, so the spare bytes go to sharpness instead of being left unused.
 - The WebP quality fill now also runs on long clips, so they spend their spare bytes on sharpness instead of leaving them unused.
 - The `!saudio` log line reports the chosen size and frame rate instead of a rung number.
 
