@@ -32,6 +32,8 @@ import { runProcess } from '@/utils/runProcess.js';
 import {
   DENOISE_FILTERS,
   fitAnimatedSticker,
+  HD_PLAN,
+  type FitPlan,
   frameDurations,
   type StickerProfile,
 } from './animatedStickerFitter.js';
@@ -42,6 +44,8 @@ export interface AudioStickerOptions {
   /** Optional audio; when missing the video's own track is used. */
   audio?: Buffer;
   maxSeconds?: number;
+  /** Favour picture quality over everything else; caps the length at ten seconds. */
+  hd?: boolean;
 }
 
 export interface AudioStickerParts {
@@ -114,6 +118,10 @@ export class StickerService {
    * follows the audio up to this length.
    */
   private static readonly AUDIO_STICKER_MAX_SECONDS = 50;
+  /** Longest `!saudiohd`: ten seconds, so each frame gets as many bytes as possible. */
+  private static readonly HD_STICKER_MAX_SECONDS = 10;
+  /** Margin for the Opus pre-skip and last-frame padding. */
+  private static readonly OPUS_PADDING_SECONDS = 0.02;
   /**
    * Sticker plus audio. 500,000 B is the largest combination sent and played
    * on the phone; a bigger message has not been proven to arrive, so this is
@@ -165,7 +173,11 @@ export class StickerService {
    * the two pieces always fit together with room for the pack EXIF.
    */
   async createAudioSticker(opts: AudioStickerOptions): Promise<AudioStickerParts> {
-    const maxSeconds = opts.maxSeconds ?? StickerService.AUDIO_STICKER_MAX_SECONDS;
+    const lengthLimit = opts.hd
+      ? StickerService.HD_STICKER_MAX_SECONDS
+      : StickerService.AUDIO_STICKER_MAX_SECONDS;
+    const requested = opts.maxSeconds ?? lengthLimit;
+    const maxSeconds = opts.hd ? Math.min(requested, lengthLimit) : requested;
     const type = await this.getFileType(opts.visual);
     const isVideo = type?.mime.includes('video') || type?.ext === 'gif';
 
@@ -186,7 +198,10 @@ export class StickerService {
       const audioBitrate = audioBitrateForSeconds(
         sourceSeconds > 0 ? Math.min(sourceSeconds, maxSeconds) : maxSeconds,
       );
-      await this.ffmpegOpusProcess(src, out, maxSeconds, audioBitrate);
+      // Opus adds a few milliseconds of padding, so HD cuts slightly early to
+      // keep the finished track within its ten seconds.
+      const trackSeconds = opts.hd ? maxSeconds - StickerService.OPUS_PADDING_SECONDS : maxSeconds;
+      await this.ffmpegOpusProcess(src, out, trackSeconds, audioBitrate);
       const audio = readFileSync(out);
       const { seconds, duration, waveform } = await this.readAudioExtras(out, maxSeconds);
 
@@ -197,7 +212,7 @@ export class StickerService {
       // The visual follows the real track, not the whole-second metadata:
       // a 1.2s clip would otherwise animate for 2s and look looped.
       const sticker = isVideo
-        ? await this.fitAudioVisual(opts.visual, duration, budget)
+        ? await this.fitAudioVisual(opts.visual, duration, budget, opts.hd ? HD_PLAN : undefined)
         : await this.imageToStickerWithinBudget(opts.visual, budget);
 
       if (
@@ -235,10 +250,16 @@ export class StickerService {
    * @param visual Original image or video bytes.
    * @param seconds Length the animation should cover.
    * @param maxBytes Byte budget left by the audio.
+   * @param plan Ladder override; chosen from the length when omitted.
    * @returns The fitted webp sticker.
    * @throws `AUDIO_STICKER_TOO_BIG` when no rung fits.
    */
-  private async fitAudioVisual(visual: Buffer, seconds: number, maxBytes: number): Promise<Buffer> {
+  private async fitAudioVisual(
+    visual: Buffer,
+    seconds: number,
+    maxBytes: number,
+    plan?: FitPlan,
+  ): Promise<Buffer> {
     const type = await this.getFileType(visual);
     const input = join(StickerService.TEMP_DIR, `as-visual-${randomUUID()}.${type?.ext || 'mp4'}`);
     try {
@@ -257,6 +278,7 @@ export class StickerService {
         },
         length,
         maxBytes,
+        plan,
       );
       const { size, fps } = fitted.profile;
       logger.info(

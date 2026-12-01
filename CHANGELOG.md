@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [8.5.0] - 2026-11-30
+
+### Added
+
+- `!saudiohd` (aliases `!sahd`, `!saudio-hd`): sticker with sound that puts picture quality first. It uses at most the first **10 seconds**, a dedicated `HD_LADDER` (up to 512px for very short clips, 15 fps for ordinary footage, 12 or 10 only for very busy footage, strong denoise only for very busy footage) and chases 98% of the byte budget. Audio and the 500 KB limit are the same as `!saudio`.
+
 ## [8.4.0] - 2026-11-29
 
 ### Changed
