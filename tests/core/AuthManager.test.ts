@@ -108,7 +108,7 @@ vi.mock('../../src/core/WADisconnectPolicy.js', async importOriginal => {
 });
 
 vi.mock('../../src/core/WASocketFactory.js', () => ({
-  getWAVersion: () => [2, 3000, 1015901307],
+  getWAVersion: async () => [2, 3000, 1015901307],
   buildWASocketOptions: (opts: unknown) => opts,
   createCacheableKeyStore: (keys: unknown) => keys,
   WA_BROWSER_PAIRING: ['WhatsApp', 'Chrome', '10.15.3'],

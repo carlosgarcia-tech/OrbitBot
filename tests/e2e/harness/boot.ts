@@ -39,7 +39,7 @@ vi.mock('@/core/WASocketFactory', () => ({
   SILENT_WA_LOGGER: { child: () => ({}) },
   WA_BROWSER_QR: ['OrbitBot', 'Chrome', '131.0.6778.0'] as [string, string, string],
   WA_BROWSER_PAIRING: ['Ubuntu', 'Chrome', '131.0.6778.0'] as [string, string, string],
-  getWAVersion: () => [2, 3000, 1043984129] as [number, number, number],
+  getWAVersion: async () => [2, 3000, 1043984129] as [number, number, number],
   buildWASocketOptions: (args: { auth: unknown; overrides?: Record<string, unknown> }) => ({
     ...args.overrides,
     auth: args.auth,

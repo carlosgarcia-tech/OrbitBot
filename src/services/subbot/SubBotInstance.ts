@@ -83,9 +83,9 @@ export class SubBotInstance extends EventEmitter {
   /**
    * Gets the WhatsApp Web version to use (delegated to the shared factory).
    */
-  private getWAVersion(): [number, number, number] {
-    const version = getWAVersion();
-    logger.debug(`[SubBot ${this.config.id}] Usando versión WA forzada: ${version.join('.')}`);
+  private async getWAVersion(): Promise<[number, number, number]> {
+    const version = await getWAVersion();
+    logger.debug(`[SubBot ${this.config.id}] Usando versión WA: ${version.join('.')}`);
     return version;
   }
 
@@ -241,7 +241,7 @@ export class SubBotInstance extends EventEmitter {
 
     try {
       mkdirSync(this.config.sessionPath, { recursive: true });
-      const version = this.getWAVersion();
+      const version = await this.getWAVersion();
       const { state, saveCreds } = await useEncryptedMultiFileAuthState(this.config.sessionPath);
       const hasExistingCreds = !!state.creds.registered;
 
@@ -253,7 +253,7 @@ export class SubBotInstance extends EventEmitter {
       const keyStore = createCacheableKeyStore(state.keys);
 
       this.sock = createWASocket(
-        buildWASocketOptions({
+        await buildWASocketOptions({
           auth: { creds: state.creds, keys: keyStore },
           overrides: {
             browser: WA_BROWSER_PAIRING,

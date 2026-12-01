@@ -82,7 +82,7 @@ const {
 // --- Module mocks -----------------------------------------------------------
 
 vi.mock('../../../src/core/WASocketFactory.js', () => ({
-  getWAVersion: () => [2, 3000, 1015901307],
+  getWAVersion: async () => [2, 3000, 1015901307],
   buildWASocketOptions: (opts: unknown) => opts,
   createCacheableKeyStore: (keys: unknown) => keys,
   WA_BROWSER_PAIRING: ['WhatsApp', 'Chrome', '10.15.3'],
@@ -107,11 +107,15 @@ vi.mock('../../../src/services/subbot/SubBotDatabase.js', () => ({
 }));
 
 vi.mock('../../../src/repositories/RuntimeStateRepository.js', () => ({
-  runtimeStateRepository: { setStartupTimestamp: (...args: unknown[]) => mockSetStartupTimestamp(...args) },
+  runtimeStateRepository: {
+    setStartupTimestamp: (...args: unknown[]) => mockSetStartupTimestamp(...args),
+  },
 }));
 
 vi.mock('../../../src/core/CacheManager.js', () => ({
-  cacheManager: { invalidateGroupMetadata: (...args: unknown[]) => mockInvalidateGroupMetadata(...args) },
+  cacheManager: {
+    invalidateGroupMetadata: (...args: unknown[]) => mockInvalidateGroupMetadata(...args),
+  },
 }));
 
 vi.mock('../../../src/utils/logger.js', () => ({
