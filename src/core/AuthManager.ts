@@ -236,7 +236,7 @@ export class AuthManager {
       await new Promise(resolve => setTimeout(resolve, delay));
     }
 
-    const version = getWAVersion();
+    const version = await getWAVersion();
     mkdirSync(config.sessionPath, { recursive: true });
 
     const { state, saveCreds } = await useMultiFileAuthState(config.sessionPath);
@@ -262,7 +262,7 @@ export class AuthManager {
     const keyStore = createCacheableKeyStore(state.keys);
 
     const sock = createWASocket(
-      buildWASocketOptions({
+      await buildWASocketOptions({
         auth: { creds: state.creds, keys: keyStore },
         overrides: {
           browser,
