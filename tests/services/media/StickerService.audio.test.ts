@@ -589,6 +589,7 @@ describe('StickerService.createAudioSticker', () => {
     const parts = await service.createAudioSticker({ visual: animatedSticker, audio: shortAudio });
 
     expect(parts.isAnimated).toBe(true);
+    expect(parts.sticker).toEqual(animatedSticker);
     expect(parts.width).toBe(160);
     expect(parts.height).toBe(160);
     expect(await stickerSeconds(parts.sticker)).toBeGreaterThan(1.8);
