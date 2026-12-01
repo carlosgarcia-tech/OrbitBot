@@ -485,7 +485,13 @@ describe('StickerService.createAudioSticker', () => {
       maxSeconds: 30,
     });
 
+    const track = join(dir, 'hd-track.ogg');
+    writeFileSync(track, parts.audio);
+
     expect(parts.seconds).toBe(10);
+    expect(duration(track)).toBeLessThanOrEqual(10);
+    expect(duration(track)).toBeGreaterThan(9.9);
+    expect(await stickerSeconds(parts.sticker)).toBeLessThanOrEqual(10);
     expect(parts.sticker.length + parts.audio.length).toBeLessThanOrEqual(500_000 - 2048);
   }, 120_000);
 

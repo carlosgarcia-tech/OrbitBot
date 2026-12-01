@@ -113,25 +113,26 @@ export const LONG_CLIP_LADDER: readonly StickerProfile[] = [
  * Ladder for HD stickers (at most ten seconds), ordered from heaviest to
  * lightest.
  *
- * Every byte goes to picture quality: big canvases for very short clips, and
- * 12 fps instead of 15 once the length would otherwise force blocky frames.
- * The tail is the strong-denoise fallback for very busy footage.
+ * Holds 15 fps for ordinary footage and spends what is left on canvas size and
+ * quality: big canvases for very short clips, 272-288px close to ten seconds.
+ * Lower frame rates and strong denoise are only the fallback for very busy
+ * footage.
  */
 export const HD_LADDER: readonly StickerProfile[] = [
   { size: 512, fps: 20, quality: 80, denoise: 'light' },
   { size: 512, fps: 15, quality: 80, denoise: 'light' },
-  { size: 448, fps: 15, quality: 75, denoise: 'light' },
-  { size: 384, fps: 15, quality: 75, denoise: 'light' },
-  { size: 320, fps: 15, quality: 75, denoise: 'light' },
-  { size: 320, fps: 12, quality: 70, denoise: 'light' },
-  { size: 288, fps: 12, quality: 60, denoise: 'light' },
-  { size: 288, fps: 12, quality: 40, denoise: 'light' },
-  { size: 288, fps: 12, quality: 28, denoise: 'light' },
-  { size: 256, fps: 12, quality: 30, denoise: 'light' },
-  { size: 256, fps: 12, quality: 22, denoise: 'light' },
-  { size: 256, fps: 12, quality: 12, denoise: 'light' },
-  { size: 256, fps: 10, quality: 10, denoise: 'light' },
-  { size: 256, fps: 10, quality: 5, denoise: 'light' },
+  { size: 448, fps: 15, quality: 76, denoise: 'light' },
+  { size: 384, fps: 15, quality: 76, denoise: 'light' },
+  { size: 320, fps: 15, quality: 76, denoise: 'light' },
+  { size: 288, fps: 15, quality: 60, denoise: 'light' },
+  { size: 288, fps: 15, quality: 45, denoise: 'light' },
+  { size: 272, fps: 15, quality: 30, denoise: 'light' },
+  { size: 256, fps: 15, quality: 28, denoise: 'light' },
+  { size: 256, fps: 15, quality: 18, denoise: 'light' },
+  { size: 256, fps: 15, quality: 10, denoise: 'light' },
+  { size: 256, fps: 15, quality: 4, denoise: 'light' },
+  { size: 256, fps: 12, quality: 4, denoise: 'light' },
+  { size: 224, fps: 12, quality: 3, denoise: 'light' },
   { size: 224, fps: 10, quality: 3, denoise: 'light' },
   { size: 192, fps: 10, quality: 3, denoise: 'light' },
   ...STICKER_LADDER.slice(10),

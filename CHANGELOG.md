@@ -9,7 +9,7 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- `!saudiohd` (aliases `!sahd`, `!saudio-hd`): sticker with sound that puts picture quality first. It uses at most the first **10 seconds**, a dedicated `HD_LADDER` (up to 512px for very short clips, 12 or 10 fps when bytes run short, strong denoise only for very busy footage) and chases 98% of the byte budget. Audio and the 500 KB limit are the same as `!saudio`.
+- `!saudiohd` (aliases `!sahd`, `!saudio-hd`): sticker with sound that puts picture quality first. It uses at most the first **10 seconds**, a dedicated `HD_LADDER` (up to 512px for very short clips, 15 fps for ordinary footage, 12 or 10 only for very busy footage, strong denoise only for very busy footage) and chases 98% of the byte budget. Audio and the 500 KB limit are the same as `!saudio`.
 
 ## [8.4.0] - 2026-11-29
 

@@ -120,6 +120,8 @@ export class StickerService {
   private static readonly AUDIO_STICKER_MAX_SECONDS = 50;
   /** Longest `!saudiohd`: ten seconds, so each frame gets as many bytes as possible. */
   private static readonly HD_STICKER_MAX_SECONDS = 10;
+  /** Margin for the Opus pre-skip and last-frame padding. */
+  private static readonly OPUS_PADDING_SECONDS = 0.02;
   /**
    * Sticker plus audio. 500,000 B is the largest combination sent and played
    * on the phone; a bigger message has not been proven to arrive, so this is
@@ -196,7 +198,10 @@ export class StickerService {
       const audioBitrate = audioBitrateForSeconds(
         sourceSeconds > 0 ? Math.min(sourceSeconds, maxSeconds) : maxSeconds,
       );
-      await this.ffmpegOpusProcess(src, out, maxSeconds, audioBitrate);
+      // Opus adds a few milliseconds of padding, so HD cuts slightly early to
+      // keep the finished track within its ten seconds.
+      const trackSeconds = opts.hd ? maxSeconds - StickerService.OPUS_PADDING_SECONDS : maxSeconds;
+      await this.ffmpegOpusProcess(src, out, trackSeconds, audioBitrate);
       const audio = readFileSync(out);
       const { seconds, duration, waveform } = await this.readAudioExtras(out, maxSeconds);
 

@@ -228,6 +228,10 @@ describe('HD plan', () => {
     expect(HD_LADDER.at(-1)).toEqual(STICKER_LADDER.at(-1));
   });
 
+  it('holds at least 15 fps until the busy-footage fallback', () => {
+    expect(HD_LADDER.slice(0, 12).every(profile => profile.fps >= 15)).toBe(true);
+  });
+
   it('searches the HD ladder when asked to', async () => {
     const encoder: EncodeSticker = async () => Buffer.alloc(1000);
 
