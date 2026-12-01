@@ -110,6 +110,34 @@ export const LONG_CLIP_LADDER: readonly StickerProfile[] = [
 ];
 
 /**
+ * Ladder for HD stickers (at most ten seconds), ordered from heaviest to
+ * lightest.
+ *
+ * Every byte goes to picture quality: big canvases for very short clips, and
+ * 12 fps instead of 15 once the length would otherwise force blocky frames.
+ * The tail is the strong-denoise fallback for very busy footage.
+ */
+export const HD_LADDER: readonly StickerProfile[] = [
+  { size: 512, fps: 20, quality: 80, denoise: 'light' },
+  { size: 512, fps: 15, quality: 80, denoise: 'light' },
+  { size: 448, fps: 15, quality: 75, denoise: 'light' },
+  { size: 384, fps: 15, quality: 75, denoise: 'light' },
+  { size: 320, fps: 15, quality: 75, denoise: 'light' },
+  { size: 320, fps: 12, quality: 70, denoise: 'light' },
+  { size: 288, fps: 12, quality: 60, denoise: 'light' },
+  { size: 288, fps: 12, quality: 40, denoise: 'light' },
+  { size: 288, fps: 12, quality: 28, denoise: 'light' },
+  { size: 256, fps: 12, quality: 30, denoise: 'light' },
+  { size: 256, fps: 12, quality: 22, denoise: 'light' },
+  { size: 256, fps: 12, quality: 12, denoise: 'light' },
+  { size: 256, fps: 10, quality: 10, denoise: 'light' },
+  { size: 256, fps: 10, quality: 5, denoise: 'light' },
+  { size: 224, fps: 10, quality: 3, denoise: 'light' },
+  { size: 192, fps: 10, quality: 3, denoise: 'light' },
+  ...STICKER_LADDER.slice(10),
+];
+
+/**
  * Encodes the clip at one rung.
  *
  * @param profile Quality to use.
@@ -136,6 +164,12 @@ const MIN_SECONDS = 2;
 const SHORTEN_MARGIN = 0.9;
 /** At most three shortening encodes after the full-length attempts. */
 const MAX_SHORTEN_ATTEMPTS = 3;
+/** Ladder to search and how to spend what it leaves free. */
+export interface FitPlan {
+  ladder: readonly StickerProfile[];
+  fill: FillPlan;
+}
+
 /** How hard the leftover bytes are chased after the ladder search. */
 interface FillPlan {
   /** A sticker using this share of the budget is not worth another encode. */
@@ -148,6 +182,11 @@ const DEFAULT_FILL: FillPlan = { target: 0.95, steps: [8, 4, 2] };
 const SHORT_CLIP_FILL: FillPlan = { target: 0.97, steps: [16, 8, 4, 2, 1] };
 /** Above this WebP quality the bytes grow much faster than the picture improves. */
 const MAX_QUALITY = 95;
+/** Plan for `!saudiohd`: quality first, whatever the extra encodes cost. */
+export const HD_PLAN: FitPlan = {
+  ladder: HD_LADDER,
+  fill: { target: 0.98, steps: [16, 8, 4, 2, 1] },
+};
 
 /**
  * Per-frame delays in ms that add up to exactly `totalMs`.
@@ -176,6 +215,7 @@ export function frameDurations(count: number, fps: number, totalMs: number): num
  * @param encode Encoder for one rung; its result is measured, not trusted.
  * @param seconds Full length to try first.
  * @param maxBytes Byte budget for the sticker.
+ * @param plan Ladder and fill effort; chosen from the length when omitted.
  * @returns The encoded sticker with the rung and length that produced it.
  * @throws `AUDIO_STICKER_TOO_BIG` when no rung fits and shortening cannot
  *   fit it either, or would have to lengthen a sub-two-second clip.
@@ -184,8 +224,9 @@ export async function fitAnimatedSticker(
   encode: EncodeSticker,
   seconds: number,
   maxBytes: number,
+  plan: FitPlan = planFor(seconds),
 ): Promise<FittedSticker> {
-  const { ladder, fill } = planFor(seconds);
+  const { ladder, fill } = plan;
   const encoded = new Map<string, Buffer>();
   const encodeAt = async (index: number, length: number): Promise<Buffer> => {
     const key = `${index}:${length}`;
@@ -226,7 +267,7 @@ export async function fitAnimatedSticker(
  * @param seconds Requested animation length.
  * @returns The ladder to search and how to spend what it leaves free.
  */
-function planFor(seconds: number): { ladder: readonly StickerProfile[]; fill: FillPlan } {
+function planFor(seconds: number): FitPlan {
   if (seconds <= SHORT_CLIP_SECONDS) return { ladder: SHORT_CLIP_LADDER, fill: SHORT_CLIP_FILL };
   if (seconds <= LONG_CLIP_SECONDS) return { ladder: STICKER_LADDER, fill: DEFAULT_FILL };
   return { ladder: LONG_CLIP_LADDER, fill: DEFAULT_FILL };

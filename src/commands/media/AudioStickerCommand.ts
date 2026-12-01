@@ -24,7 +24,7 @@ import { CommandCategory, CommandContext, type MessageContext } from '@/types/in
 import { logError, logger } from '@/utils/logger.js';
 import { downloadMediaMessage, type proto, type WAMessage } from 'baileys';
 import { getContextInfo } from '@/utils/getContextInfo.js';
-import { StickerService } from '@/services/media/StickerService.js';
+import { StickerService, type AudioStickerOptions } from '@/services/media/StickerService.js';
 import { mediaMessageCache } from '@/services/media/MediaMessageCache.js';
 import {
   sendAudioSticker,
@@ -73,14 +73,19 @@ export class AudioStickerCommand extends Command {
 
   private stickerService = new StickerService();
 
+  /** Encoding choices this command passes to the service; subclasses override it. */
+  protected stickerOptions(): Pick<AudioStickerOptions, 'maxSeconds' | 'hd'> {
+    return {};
+  }
+
   async execute(ctx: MessageContext): Promise<void> {
     const plan = this.buildPlan(ctx);
 
     if (!plan) {
       await ctx.reply(
         `˚₊· *sticker con audio* ˚₊·\n\n` +
-          `✦ responde a un *video con sonido* con *!saudio*\n` +
-          `✦ o manda una foto/video con *!saudio* de texto, respondiendo a un *audio*\n` +
+          `✦ responde a un *video con sonido* con *!${this.name}*\n` +
+          `✦ o manda una foto/video con *!${this.name}* de texto, respondiendo a un *audio*\n` +
           `✦ también sirve responder a una foto/video que cite un audio (o al revés)`,
       );
       return;
@@ -88,8 +93,8 @@ export class AudioStickerCommand extends Command {
 
     if (!plan.audio && plan.visualKind === 'image') {
       await ctx.reply(
-        '❌ Esa imagen no trae audio. Responde con *!saudio* al audio que quieres usar, ' +
-          'o mándala con *!saudio* de texto respondiendo a ese audio.',
+        `❌ Esa imagen no trae audio. Responde con *!${this.name}* al audio que quieres usar, ` +
+          `o mándala con *!${this.name}* de texto respondiendo a ese audio.`,
       );
       return;
     }
@@ -100,7 +105,11 @@ export class AudioStickerCommand extends Command {
       const visual = await this.download(ctx, plan.visual);
       const audio = plan.audio ? await this.download(ctx, plan.audio) : undefined;
 
-      const parts = await this.stickerService.createAudioSticker({ visual, audio });
+      const parts = await this.stickerService.createAudioSticker({
+        visual,
+        audio,
+        ...this.stickerOptions(),
+      });
       parts.sticker = await this.stickerService.addExif(
         parts.sticker,
         STICKER_BRANDING.packname,

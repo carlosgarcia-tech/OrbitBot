@@ -10,6 +10,8 @@ import { describe, it, expect } from 'vitest';
 import {
   fitAnimatedSticker,
   frameDurations,
+  HD_LADDER,
+  HD_PLAN,
   LONG_CLIP_LADDER,
   SHORT_CLIP_LADDER,
   STICKER_LADDER,
@@ -217,6 +219,29 @@ describe('fitAnimatedSticker quality fill', () => {
 
     expect(fitted.quality).toBe(STICKER_LADDER[1]?.quality);
     expect(seen.every(profile => STICKER_LADDER.includes(profile))).toBe(true);
+  });
+});
+
+describe('HD plan', () => {
+  it('never blurs before the busy-footage fallback and ends on the lightest rung', () => {
+    expect(HD_LADDER.slice(0, 16).every(profile => profile.denoise === 'light')).toBe(true);
+    expect(HD_LADDER.at(-1)).toEqual(STICKER_LADDER.at(-1));
+  });
+
+  it('searches the HD ladder when asked to', async () => {
+    const encoder: EncodeSticker = async () => Buffer.alloc(1000);
+
+    const fitted = await fitAnimatedSticker(encoder, 10, 1000, HD_PLAN);
+
+    expect(fitted.profile).toBe(HD_LADDER[0]);
+  });
+
+  it('chases the spare bytes up to the quality ceiling', async () => {
+    const encoder: EncodeSticker = async profile => Buffer.alloc(profile.quality);
+
+    const fitted = await fitAnimatedSticker(encoder, 10, 10_000, HD_PLAN);
+
+    expect(fitted.quality).toBe(95);
   });
 });
 

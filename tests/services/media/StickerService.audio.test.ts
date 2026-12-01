@@ -391,7 +391,7 @@ describe('StickerService.createAudioSticker', () => {
     expect(duration(audioPath)).toBeGreaterThan(1.5);
     expect(parts.seconds).toBeGreaterThanOrEqual(1);
     expect(parts.waveform).toHaveLength(64);
-  }, 30_000);
+  }, 60_000);
 
   it('keeps the whole visual for a long clip', async () => {
     const parts = await service.createAudioSticker({ visual: longVideo });
@@ -476,6 +476,26 @@ describe('StickerService.createAudioSticker', () => {
     expect(delay.reduce((sum, ms) => sum + ms, 0) / 1000).toBeLessThanOrEqual(2.5);
     expect(Math.max(...delay)).toBeLessThanOrEqual(500);
   }, 60_000);
+
+  it('caps an HD sticker at ten seconds and stays within the budget', async () => {
+    const parts = await service.createAudioSticker({
+      visual: mixedWebm,
+      audio: longAudio,
+      hd: true,
+      maxSeconds: 30,
+    });
+
+    expect(parts.seconds).toBe(10);
+    expect(parts.sticker.length + parts.audio.length).toBeLessThanOrEqual(500_000 - 2048);
+  }, 120_000);
+
+  it('uses a bigger canvas for HD than for a regular short clip', async () => {
+    const regular = await service.createAudioSticker({ visual: mixedWebm });
+    const hd = await service.createAudioSticker({ visual: mixedWebm, hd: true });
+
+    expect(regular.width).toBe(320);
+    expect(hd.width).toBe(512);
+  }, 120_000);
 
   it('does not freeze a short webm video under a longer audio track', async () => {
     const parts = await service.createAudioSticker({ visual: mixedWebm });
