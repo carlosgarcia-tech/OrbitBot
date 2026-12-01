@@ -222,6 +222,116 @@ describe('AudioStickerCommand', () => {
     expect(mocks.createAudioSticker).toHaveBeenCalledWith({ visual: VISUAL, audio: AUDIO });
   });
 
+  it('combines a quoted audio with the sticker it cites', async () => {
+    const stickerOriginal = {
+      key: { id: 'Q-STK', remoteJid: 'chat@g.us', fromMe: false },
+      message: {
+        stickerMessage: { url: 'https://mmg.whatsapp.net/s', mediaKey: Buffer.from('k') },
+      },
+    };
+    const audioOriginal = {
+      key: { id: 'Q-AUD', remoteJid: 'chat@g.us', fromMe: false },
+      message: {
+        audioMessage: {
+          mimetype: 'audio/ogg',
+          contextInfo: {
+            stanzaId: 'Q-STK',
+            participant: 'x@s.whatsapp.net',
+            quotedMessage: stickerOriginal.message,
+          },
+        },
+      },
+    };
+    mediaMessageCache.put(stickerOriginal as never);
+    mediaMessageCache.put(audioOriginal as never);
+
+    const ctx = createCtx({
+      message: {
+        key: { id: 'm1', remoteJid: 'chat@g.us', fromMe: false },
+        message: { extendedTextMessage: { text: '!saudio' } },
+      },
+      quoted: audioOriginal.message,
+      quotedMessageId: 'Q-AUD',
+      quotedParticipant: 'x@s.whatsapp.net',
+    });
+
+    await command.execute(ctx);
+
+    expect(mocks.download.mock.calls[0]?.[0]).toBe(stickerOriginal);
+    expect(mocks.download.mock.calls[1]?.[0]).toBe(audioOriginal);
+    expect(mocks.createAudioSticker).toHaveBeenCalledWith({ visual: VISUAL, audio: AUDIO });
+  });
+
+  it('combines a quoted sticker with the audio it cites', async () => {
+    const audioOriginal = {
+      key: { id: 'Q-AUD', remoteJid: 'chat@g.us', fromMe: false },
+      message: { audioMessage: { url: 'https://mmg.whatsapp.net/a', mediaKey: Buffer.from('k') } },
+    };
+    const stickerOriginal = {
+      key: { id: 'Q-STK', remoteJid: 'chat@g.us', fromMe: false },
+      message: {
+        stickerMessage: {
+          mimetype: 'image/webp',
+          contextInfo: {
+            stanzaId: 'Q-AUD',
+            participant: 'x@s.whatsapp.net',
+            quotedMessage: audioOriginal.message,
+          },
+        },
+      },
+    };
+    mediaMessageCache.put(audioOriginal as never);
+    mediaMessageCache.put(stickerOriginal as never);
+
+    const ctx = createCtx({
+      message: {
+        key: { id: 'm1', remoteJid: 'chat@g.us', fromMe: false },
+        message: { extendedTextMessage: { text: '!saudio' } },
+      },
+      quoted: stickerOriginal.message,
+      quotedMessageId: 'Q-STK',
+      quotedParticipant: 'x@s.whatsapp.net',
+    });
+
+    await command.execute(ctx);
+
+    expect(mocks.download.mock.calls[0]?.[0]).toBe(stickerOriginal);
+    expect(mocks.download.mock.calls[1]?.[0]).toBe(audioOriginal);
+    expect(mocks.createAudioSticker).toHaveBeenCalledWith({ visual: VISUAL, audio: AUDIO });
+  });
+
+  it('asks for an audio when a quoted sticker has none to cite', async () => {
+    const ctx = createCtx({
+      message: {
+        key: { id: 'm1', remoteJid: 'chat@g.us', fromMe: false },
+        message: { extendedTextMessage: { text: '!saudio' } },
+      },
+      quoted: { stickerMessage: { mimetype: 'image/webp' } },
+      quotedMessageId: 'Q-STK',
+    });
+
+    await command.execute(ctx);
+
+    expect(ctx.reply).toHaveBeenCalledWith(expect.stringContaining('sticker no trae audio'));
+    expect(mocks.download).not.toHaveBeenCalled();
+  });
+
+  it('refuses a sticker that already carries its own audio', async () => {
+    const ctx = createCtx({
+      message: {
+        key: { id: 'm1', remoteJid: 'chat@g.us', fromMe: false },
+        message: { extendedTextMessage: { text: '!saudio' } },
+      },
+      quoted: { audioStickerMessage: { message: { stickerMessage: { mimetype: 'image/webp' } } } },
+      quotedMessageId: 'Q-AS',
+    });
+
+    await command.execute(ctx);
+
+    expect(ctx.reply).toHaveBeenCalledWith(expect.stringContaining('ya trae su propio audio'));
+    expect(mocks.download).not.toHaveBeenCalled();
+  });
+
   it('asks for an audio when a quoted image has none to cite', async () => {
     const ctx = createCtx({
       message: {
