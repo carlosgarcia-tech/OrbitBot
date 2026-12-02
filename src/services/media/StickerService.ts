@@ -65,6 +65,29 @@ export interface AudioStickerParts {
 /** Quality settings tried, in order, when a still sticker is over budget. */
 const STATIC_RECOMPRESS_QUALITIES = [80, 60, 40] as const;
 
+/** Canvas sizes tried, in order, when an existing sticker is over budget. */
+const WEBP_STICKER_SIZES = [512, 320, 256, 192] as const;
+
+/** WebP qualities tried at each canvas size; 1 is the lightest lossy pass. */
+const WEBP_STICKER_QUALITIES = [80, 60, 40, 20, 1] as const;
+
+/**
+ * Whether a WebP file is an animation rather than a still picture.
+ *
+ * The animation flag lives in the first payload byte of the `VP8X` chunk, far
+ * from the text `ANIM` that also appears in the frame data of a still file.
+ *
+ * @param buffer WebP bytes to inspect.
+ * @returns `true` when the file carries one or more animation frames.
+ */
+export function isAnimatedWebp(buffer: Buffer): boolean {
+  if (buffer.length < 21) return false;
+  if (buffer.toString('ascii', 0, 4) !== 'RIFF') return false;
+  if (buffer.toString('ascii', 8, 12) !== 'WEBP') return false;
+  if (buffer.toString('ascii', 12, 16) !== 'VP8X') return false;
+  return ((buffer[20] ?? 0) & 0x02) !== 0;
+}
+
 /**
  * Opus bitrate for an audio sticker, by real duration.
  *
@@ -211,9 +234,11 @@ export class StickerService {
 
       // The visual follows the real track, not the whole-second metadata:
       // a 1.2s clip would otherwise animate for 2s and look looped.
-      const sticker = isVideo
-        ? await this.fitAudioVisual(opts.visual, duration, budget, opts.hd ? HD_PLAN : undefined)
-        : await this.imageToStickerWithinBudget(opts.visual, budget);
+      const sticker = isAnimatedWebp(opts.visual)
+        ? await this.webpStickerWithinBudget(opts.visual, budget)
+        : isVideo
+          ? await this.fitAudioVisual(opts.visual, duration, budget, opts.hd ? HD_PLAN : undefined)
+          : await this.imageToStickerWithinBudget(opts.visual, budget);
 
       if (
         sticker.length + audio.length >
@@ -437,6 +462,35 @@ export class StickerService {
     for (const quality of STATIC_RECOMPRESS_QUALITIES) {
       sticker = await sharp(sticker).webp({ quality }).toBuffer();
       if (sticker.length <= maxBytes) return sticker;
+    }
+    throw new Error('AUDIO_STICKER_TOO_BIG');
+  }
+
+  /**
+   * Keeps an existing animated sticker as the animation, re-encoding it only
+   * when the audio leaves it no room.
+   *
+   * The webp already carries its own frames, timing and alpha, so it is never
+   * decoded: passing it through keeps the original quality and avoids the
+   * 1-bit transparency of a GIF detour. A sticker that does not fit loses
+   * canvas size first, then quality.
+   *
+   * @param visual Original animated webp bytes.
+   * @param maxBytes Byte budget left by the audio.
+   * @returns The webp sticker within budget.
+   * @throws `AUDIO_STICKER_TOO_BIG` when even the lightest pass is too big.
+   */
+  private async webpStickerWithinBudget(visual: Buffer, maxBytes: number): Promise<Buffer> {
+    if (visual.length <= maxBytes) return visual;
+
+    for (const size of WEBP_STICKER_SIZES) {
+      for (const quality of WEBP_STICKER_QUALITIES) {
+        const sticker = await sharp(visual, { animated: true })
+          .resize(size, size, { fit: 'inside', withoutEnlargement: true })
+          .webp({ quality })
+          .toBuffer();
+        if (sticker.length <= maxBytes) return sticker;
+      }
     }
     throw new Error('AUDIO_STICKER_TOO_BIG');
   }

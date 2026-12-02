@@ -8,11 +8,23 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'child_process';
-import { mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSync, symlinkSync } from 'fs';
+import {
+  mkdtempSync,
+  rmSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+  symlinkSync,
+  mkdirSync,
+} from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import sharp from 'sharp';
-import { StickerService, audioBitrateForSeconds } from '@/services/media/StickerService.js';
+import {
+  StickerService,
+  audioBitrateForSeconds,
+  isAnimatedWebp,
+} from '@/services/media/StickerService.js';
 
 const TEMP_DIR = './data/temp';
 /** WhatsApp's combined limit for a sticker message. */
@@ -38,6 +50,9 @@ let thirtySecondAudio: Buffer;
 let saturatedAudio: Buffer;
 let mixedLength: Buffer;
 let mixedWebm: Buffer;
+let animatedSticker: Buffer;
+let noisySticker: Buffer;
+let staticSticker: Buffer;
 
 /** Runs ffmpeg and throws with stderr when it fails. */
 function ff(args: string[]): void {
@@ -346,6 +361,70 @@ beforeAll(() => {
     solidVideoPath,
   ]);
 
+  // Animated sticker: a two-second webp with its own timing and alpha, the
+  // shape a quoted sticker arrives in.
+  const stickerFrames = join(dir, 'sticker-frames');
+  mkdirSync(stickerFrames, { recursive: true });
+  ff([
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc=duration=2:size=160x160:rate=10',
+    join(stickerFrames, '%03d.png'),
+  ]);
+  const stickerFrameFiles = readdirSync(stickerFrames)
+    .filter(name => name.endsWith('.png'))
+    .sort()
+    .map(name => join(stickerFrames, name));
+  const animatedStickerPath = join(dir, 'animated-sticker.webp');
+  const animated = spawnSync('img2webp', [
+    '-loop',
+    '0',
+    '-d',
+    '100',
+    '-lossy',
+    '-q',
+    '70',
+    ...stickerFrameFiles,
+    '-o',
+    animatedStickerPath,
+  ]);
+  if (animated.status !== 0) throw new Error(animated.stderr.toString());
+
+  // Busy two-second sticker: over any audio budget, so it must be re-encoded.
+  const noisyFrames = join(dir, 'noisy-sticker-frames');
+  mkdirSync(noisyFrames, { recursive: true });
+  ff([
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc2=duration=2:size=320x320:rate=10',
+    '-vf',
+    'noise=alls=70:allf=t',
+    join(noisyFrames, '%03d.png'),
+  ]);
+  const noisyFrameFiles = readdirSync(noisyFrames)
+    .filter(name => name.endsWith('.png'))
+    .sort()
+    .map(name => join(noisyFrames, name));
+  const noisyStickerPath = join(dir, 'noisy-sticker.webp');
+  const noisy = spawnSync('img2webp', [
+    '-loop',
+    '0',
+    '-d',
+    '100',
+    '-lossy',
+    '-q',
+    '100',
+    ...noisyFrameFiles,
+    '-o',
+    noisyStickerPath,
+  ]);
+  if (noisy.status !== 0) throw new Error(noisy.stderr.toString());
+
+  const staticStickerPath = join(dir, 'static-sticker.webp');
+  ff(['-f', 'lavfi', '-i', 'testsrc=duration=1:size=512x512', '-frames:v', '1', staticStickerPath]);
+
   withAudio = readFileSync(withAudioPath);
   longVideo = readFileSync(longVideoPath);
   heavyVideo = readFileSync(heavyVideoPath);
@@ -365,6 +444,9 @@ beforeAll(() => {
   saturatedAudio = readFileSync(saturatedPath);
   mixedLength = readFileSync(mixedPath);
   mixedWebm = readFileSync(mixedWebmPath);
+  animatedSticker = readFileSync(animatedStickerPath);
+  noisySticker = readFileSync(noisyStickerPath);
+  staticSticker = readFileSync(staticStickerPath);
 }, 60_000);
 
 afterAll(() => {
@@ -503,6 +585,62 @@ describe('StickerService.createAudioSticker', () => {
     expect(hd.width).toBe(512);
   }, 120_000);
 
+  it('adds audio to an existing animated sticker without decoding it', async () => {
+    const parts = await service.createAudioSticker({ visual: animatedSticker, audio: shortAudio });
+
+    expect(parts.isAnimated).toBe(true);
+    expect(parts.sticker).toEqual(animatedSticker);
+    expect(parts.width).toBe(160);
+    expect(parts.height).toBe(160);
+    expect(await stickerSeconds(parts.sticker)).toBeGreaterThan(1.8);
+    expect(await stickerSeconds(parts.sticker)).toBeLessThanOrEqual(2.2);
+    expect(parts.sticker.length + parts.audio.length).toBeLessThanOrEqual(MAX_BYTES - 2048);
+  }, 30_000);
+
+  it('loops an animated sticker under a longer track instead of freezing it', async () => {
+    const parts = await service.createAudioSticker({
+      visual: animatedSticker,
+      audio: thirtySecondAudio,
+    });
+
+    const { delay = [] } = await sharp(parts.sticker).metadata();
+    const total = delay.reduce((sum, ms) => sum + ms, 0) / 1000;
+    expect(parts.seconds).toBe(30);
+    expect(total).toBeGreaterThanOrEqual(1.8);
+    expect(total).toBeLessThanOrEqual(2.2);
+    expect(Math.max(...delay)).toBeLessThanOrEqual(500);
+  }, 60_000);
+
+  it('caps an HD animated sticker at ten seconds', async () => {
+    const parts = await service.createAudioSticker({
+      visual: animatedSticker,
+      audio: longAudio,
+      hd: true,
+    });
+
+    const track = join(dir, 'animated-hd-track.ogg');
+    writeFileSync(track, parts.audio);
+
+    expect(parts.seconds).toBe(10);
+    expect(duration(track)).toBeLessThanOrEqual(10);
+    expect(await stickerSeconds(parts.sticker)).toBeLessThanOrEqual(10);
+  }, 60_000);
+
+  it('shrinks an oversized animated sticker to fit the audio', async () => {
+    const parts = await service.createAudioSticker({ visual: noisySticker, audio: longAudio });
+
+    expect(parts.isAnimated).toBe(true);
+    expect(parts.sticker.length + parts.audio.length).toBeLessThanOrEqual(MAX_BYTES - 2048);
+  }, 120_000);
+
+  it('combines a static webp sticker with audio', async () => {
+    const parts = await service.createAudioSticker({ visual: staticSticker, audio: shortAudio });
+
+    expect(parts.isAnimated).toBe(false);
+    expect(parts.width).toBe(512);
+    expect(parts.sticker.length + parts.audio.length).toBeLessThanOrEqual(MAX_BYTES - 2048);
+  }, 30_000);
+
   it('does not freeze a short webm video under a longer audio track', async () => {
     const parts = await service.createAudioSticker({ visual: mixedWebm });
 
@@ -619,6 +757,18 @@ describe('StickerService.createAudioSticker', () => {
     expect(parts.width).toBe(320);
     expect(parts.height).toBe(320);
   }, 60_000);
+});
+
+describe('isAnimatedWebp', () => {
+  it('detects an animated sticker', () => {
+    expect(isAnimatedWebp(animatedSticker)).toBe(true);
+  });
+
+  it('rejects a still webp and short or foreign buffers', () => {
+    expect(isAnimatedWebp(staticSticker)).toBe(false);
+    expect(isAnimatedWebp(Buffer.from('RIFF'))).toBe(false);
+    expect(isAnimatedWebp(Buffer.from('not a webp file at all'))).toBe(false);
+  });
 });
 
 describe('audioBitrateForSeconds', () => {

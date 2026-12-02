@@ -8,8 +8,10 @@
  *  - image/video with `!saudio` caption
  *    replying to an audio / voice note    -> the two are combined
  *
- * The same pair also works one level deeper: replying to an image/video that
- * itself quotes an audio, or to an audio that quotes an image/video.
+ * The same pair also works one level deeper: replying to an image/video or
+ * an existing sticker that itself quotes an audio, or to an audio that quotes
+ * one of them. An existing sticker is passed through untouched unless the
+ * audio leaves it no room.
  *
  * Baileys 7.0.0-rc13/rc14 does not generate the audio-sticker fields, so
  * AudioStickerSender extends the proto encoders at runtime. If that extension
@@ -46,16 +48,40 @@ interface MediaSource {
 /** What the command will download: a visual and, optionally, separate audio. */
 interface MediaPlan {
   visual: MediaSource;
-  visualKind: 'image' | 'video';
+  visualKind: VisualKind;
   audio?: MediaSource;
 }
 
+/** Kinds that can become the sticker picture. */
+type VisualKind = 'image' | 'video' | 'sticker';
+
+/** Media the command can find inside a message body. */
+type MediaKind = VisualKind | 'audio' | 'audioSticker';
+
+/** What `buildPlan` found: a usable pair, an unsupported message or a warning. */
+type PlanResult =
+  { type: 'ready'; plan: MediaPlan } | { type: 'has-audio' } | { type: 'unsupported' };
+
+/** A sticker already carrying its own audio, as sent by the native message. */
+function isAudioSticker(content?: proto.IMessage | null): boolean {
+  const wrapped = content as
+    { audioStickerMessage?: { message?: { stickerMessage?: unknown } } } | null | undefined;
+  return Boolean(wrapped?.audioStickerMessage?.message?.stickerMessage);
+}
+
 /** Kind of media inside a message body (audio first: it may embed a quoted image). */
-function mediaKind(content?: proto.IMessage | null): 'image' | 'video' | 'audio' | null {
+function mediaKind(content?: proto.IMessage | null): MediaKind | null {
   if (content?.audioMessage) return 'audio';
+  if (content && isAudioSticker(content)) return 'audioSticker';
+  if (content?.stickerMessage) return 'sticker';
   if (content?.videoMessage) return 'video';
   if (content?.imageMessage) return 'image';
   return null;
+}
+
+/** Whether a media kind can be the sticker picture. */
+function isVisualKind(kind: MediaKind | null): kind is VisualKind {
+  return kind === 'image' || kind === 'video' || kind === 'sticker';
 }
 
 /** Command handler for `!saudio`: sticker with sound. */
@@ -66,7 +92,7 @@ export class AudioStickerCommand extends Command {
   heavy = true;
   aliases = ['sa', 'stickeraudio'];
   usage =
-    '!saudio <responde a un video con audio, hasta 50 s> | foto/video con !saudio respondiendo a un audio';
+    '!saudio <responde a un video con audio, hasta 50 s> | sticker, foto o video con !saudio respondiendo a un audio';
   timeout = 120_000;
   examples = ['!saudio'];
   contexts = [CommandContext.BOTH];
@@ -79,22 +105,30 @@ export class AudioStickerCommand extends Command {
   }
 
   async execute(ctx: MessageContext): Promise<void> {
-    const plan = this.buildPlan(ctx);
+    const planned = this.buildPlan(ctx);
 
-    if (!plan) {
+    if (planned.type === 'has-audio') {
+      await ctx.reply('❌ Ese sticker ya trae su propio audio. No le agrego otro encima.');
+      return;
+    }
+
+    if (planned.type === 'unsupported') {
       await ctx.reply(
         `˚₊· *sticker con audio* ˚₊·\n\n` +
           `✦ responde a un *video con sonido* con *!${this.name}*\n` +
           `✦ o manda una foto/video con *!${this.name}* de texto, respondiendo a un *audio*\n` +
-          `✦ también sirve responder a una foto/video que cite un audio (o al revés)`,
+          `✦ también sirve responder a un audio que cite un sticker, foto o video (o al revés)`,
       );
       return;
     }
 
-    if (!plan.audio && plan.visualKind === 'image') {
+    const plan = planned.plan;
+
+    if (!plan.audio && plan.visualKind !== 'video') {
+      const what = plan.visualKind === 'sticker' ? 'Ese sticker' : 'Esa imagen';
       await ctx.reply(
-        `❌ Esa imagen no trae audio. Responde con *!${this.name}* al audio que quieres usar, ` +
-          `o mándala con *!${this.name}* de texto respondiendo a ese audio.`,
+        `❌ ${what} no trae audio. Responde con *!${this.name}* al audio que quieres usar, ` +
+          `o manda el visual con *!${this.name}* de texto respondiendo a ese audio.`,
       );
       return;
     }
@@ -146,12 +180,12 @@ export class AudioStickerCommand extends Command {
 
   /**
    * Decides where the visual and the audio come from. Supports the two
-   * direct flows and the same pair nested one level: an image/video whose
-   * own quote points at an audio, and the reverse. Quoted media can only be
-   * downloaded from the cache, so the cached original is preferred over the
-   * stripped quoted stub.
+   * direct flows and the same pair nested one level: an image/video/sticker
+   * whose own quote points at an audio, and the reverse. Quoted media can
+   * only be downloaded from the cache, so the cached original is preferred
+   * over the stripped quoted stub.
    */
-  private buildPlan(ctx: MessageContext): MediaPlan | null {
+  private buildPlan(ctx: MessageContext): PlanResult {
     const direct = ctx.message.message;
     const quoted = this.quotedContent(ctx);
     const context = getContextInfo(quoted);
@@ -161,6 +195,12 @@ export class AudioStickerCommand extends Command {
     const quotedKind = mediaKind(quoted);
     const nestedKind = mediaKind(nested);
 
+    // A sticker that already carries audio is not a source: its track cannot
+    // be replaced without the owner asking for it.
+    if ([directKind, quotedKind, nestedKind].includes('audioSticker')) {
+      return { type: 'has-audio' };
+    }
+
     const directSource: MediaSource = { message: ctx.message };
     const quotedSource: MediaSource = { id: ctx.quotedMessageId, content: quoted };
     const nestedSource: MediaSource = {
@@ -168,20 +208,29 @@ export class AudioStickerCommand extends Command {
       content: nested ?? undefined,
     };
 
-    if (directKind && directKind !== 'audio' && quotedKind === 'audio') {
-      return { visual: directSource, visualKind: directKind, audio: quotedSource };
-    }
-    if (quotedKind === 'image' || quotedKind === 'video') {
+    if (isVisualKind(directKind) && quotedKind === 'audio') {
       return {
-        visual: quotedSource,
-        visualKind: quotedKind,
-        audio: nestedKind === 'audio' ? nestedSource : undefined,
+        type: 'ready',
+        plan: { visual: directSource, visualKind: directKind, audio: quotedSource },
       };
     }
-    if (quotedKind === 'audio' && (nestedKind === 'image' || nestedKind === 'video')) {
-      return { visual: nestedSource, visualKind: nestedKind, audio: quotedSource };
+    if (isVisualKind(quotedKind)) {
+      return {
+        type: 'ready',
+        plan: {
+          visual: quotedSource,
+          visualKind: quotedKind,
+          audio: nestedKind === 'audio' ? nestedSource : undefined,
+        },
+      };
     }
-    return null;
+    if (quotedKind === 'audio' && isVisualKind(nestedKind)) {
+      return {
+        type: 'ready',
+        plan: { visual: nestedSource, visualKind: nestedKind, audio: quotedSource },
+      };
+    }
+    return { type: 'unsupported' };
   }
 
   /** Full quoted message when cached; the stripped stub as last resort. */

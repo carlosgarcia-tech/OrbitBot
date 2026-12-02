@@ -99,6 +99,19 @@ Pendiente de verificación en teléfono (no lo puede hacer el agente): que Whats
 
 Suite completa: **126 archivos / 1438 tests pasan**; `tsc` y `npm run build` limpios, y ESLint/Prettier de los archivos tocados sin avisos.
 
+## 4.1 Stickers existentes como visual (2026-12-01)
+
+`!saudio` / `!saudiohd` aceptan ahora un sticker ya enviado como visual:
+
+- `sticker ← audio ← .sa`: `.sa` responde al audio que cita al sticker.
+- `audio ← sticker ← .sa`: `.sa` responde al sticker que cita al audio.
+- `.sa` respondiendo a un sticker sin audio: pide el audio, no mezcla.
+- Un sticker que ya trae audio (`audioStickerMessage`) se rechaza.
+
+`ffmpeg` 6.1 no decodifica webp animado (`image data not found`), así que el sticker no entra a la escalera de frames: se conserva el webp original (con su alfa y sus delays) y solo se reescala/recomprime con `sharp` si el audio le deja poco presupuesto. Los stickers estáticos siguen el camino de imagen de siempre.
+
+Tests: cadenas en ambos sentidos, sticker sin audio, sticker con audio, webp animado (cabe, sobre presupuesto, audio largo, HD a 10 s), webp estático y `isAnimatedWebp` (animado, estático, buffer basura).
+
 ## 5. Desviaciones del documento original
 
 1. **Envío nativo implementado**: el documento preveía solo fallback si Baileys no soportaba el formato. El humano pidió buscar alternativas y crear una instancia propia; se hizo extendiendo el proto en runtime, sin parchear `node_modules` ni cambiar la dependencia.

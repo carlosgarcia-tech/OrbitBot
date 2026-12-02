@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [8.6.0] - 2026-12-01
+
+### Added
+
+- `!saudio` and `!saudiohd` now accept an **existing sticker** as the visual: reply to the audio that quotes a sticker (`sticker ← audio ← .sa`) or to the sticker that quotes an audio (`audio ← sticker ← .sa`). An animated sticker keeps its own frames, timing and transparency; it is only rescaled and recompressed (512 → 192px, quality 80 → 1) when the audio leaves it no room. Stickers already carrying audio are refused, and a sticker quoted without audio asks for one.
+
 ## [8.5.0] - 2026-11-30
 
 ### Added
