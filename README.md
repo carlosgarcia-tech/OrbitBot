@@ -1,4 +1,4 @@
-# OrbitBot
+# OrbitBot - latest version
 
 A production-grade WhatsApp automation system built with TypeScript — featuring 300+ commands across 15 categories, 20 service modules, a middleware pipeline that every message traverses, multi-instance SubBot orchestration, and a test suite of ~1300 unit and end-to-end tests that run in CI.
 
