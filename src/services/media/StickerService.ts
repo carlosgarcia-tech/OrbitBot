@@ -25,7 +25,6 @@ import {
 import { join, resolve } from 'path';
 import { spawn } from 'child_process';
 import { randomUUID } from 'crypto';
-import sharp from 'sharp';
 import { logError, logger } from '@/utils/logger.js';
 import { processSlots } from '@/utils/processSlots.js';
 import { runProcess } from '@/utils/runProcess.js';
@@ -460,10 +459,37 @@ export class StickerService {
     if (sticker.length <= maxBytes) return sticker;
 
     for (const quality of STATIC_RECOMPRESS_QUALITIES) {
-      sticker = await sharp(sticker).webp({ quality }).toBuffer();
+      sticker = await this.recompressStaticWebp(sticker, quality);
       if (sticker.length <= maxBytes) return sticker;
     }
     throw new Error('AUDIO_STICKER_TOO_BIG');
+  }
+
+  /**
+   * Re-encodes a still webp at a lower quality with ffmpeg.
+   *
+   * This used to go through sharp, which is not available on Termux. ffmpeg is
+   * already a hard requirement of the sticker pipeline, so keeping the
+   * recompression there removes a native dependency from the hot path.
+   *
+   * @param buffer Webp bytes to recompress.
+   * @param quality libwebp quality (1–100).
+   * @returns The recompressed webp.
+   */
+  private async recompressStaticWebp(buffer: Buffer, quality: number): Promise<Buffer> {
+    const input = join(StickerService.TEMP_DIR, `re-${randomUUID()}.webp`);
+    const output = join(StickerService.TEMP_DIR, `re-${randomUUID()}.webp`);
+    try {
+      writeFileSync(input, buffer);
+      await runProcess(
+        'ffmpeg',
+        ['-y', '-i', input, '-c:v', 'libwebp', '-quality', String(quality), '-f', 'webp', output],
+        { timeoutMs: StickerService.PROCESS_TIMEOUT_MS },
+      );
+      return readFileSync(output);
+    } finally {
+      this.cleanup(input, output);
+    }
   }
 
   /**
@@ -471,9 +497,10 @@ export class StickerService {
    * when the audio leaves it no room.
    *
    * The webp already carries its own frames, timing and alpha, so it is never
-   * decoded: passing it through keeps the original quality and avoids the
-   * 1-bit transparency of a GIF detour. A sticker that does not fit loses
-   * canvas size first, then quality.
+   * decoded to a GIF (that would lose the smooth transparency). ffmpeg reads
+   * the animation, scales it inside the target box and writes it back with the
+   * animated webp encoder, preserving the frame count and timing. A sticker
+   * that does not fit loses canvas size first, then quality.
    *
    * @param visual Original animated webp bytes.
    * @param maxBytes Byte budget left by the audio.
@@ -485,10 +512,7 @@ export class StickerService {
 
     for (const size of WEBP_STICKER_SIZES) {
       for (const quality of WEBP_STICKER_QUALITIES) {
-        const sticker = await sharp(visual, { animated: true })
-          .resize(size, size, { fit: 'inside', withoutEnlargement: true })
-          .webp({ quality })
-          .toBuffer();
+        const sticker = await this.reencodeAnimatedWebp(visual, size, quality);
         if (sticker.length <= maxBytes) return sticker;
       }
     }
@@ -496,21 +520,74 @@ export class StickerService {
   }
 
   /**
+   * Scales and recompresses an animated webp with ffmpeg.
+   *
+   * `min(size, iw/ih)` keeps the original "inside, without enlargement"
+   * behaviour, so a sticker smaller than the rung is not blown up just to be
+   * recompressed again.
+   *
+   * @param buffer Animated webp bytes.
+   * @param size Longest side of the target box.
+   * @param quality libwebp quality (1–100).
+   * @returns The scaled and recompressed animation.
+   */
+  private async reencodeAnimatedWebp(
+    buffer: Buffer,
+    size: number,
+    quality: number,
+  ): Promise<Buffer> {
+    const input = join(StickerService.TEMP_DIR, `anim-${randomUUID()}.webp`);
+    const output = join(StickerService.TEMP_DIR, `anim-${randomUUID()}.webp`);
+    try {
+      writeFileSync(input, buffer);
+      // Fits the animation inside the box without enlarging it: `min(size, iw)`
+      // caps both axes, and `force_original_aspect_ratio=decrease` preserves
+      // the original aspect ratio for landscape and portrait alike.
+      const scale =
+        `scale='min(${size},iw)':'min(${size},ih)':` +
+        'force_original_aspect_ratio=decrease:flags=lanczos';
+      await runProcess(
+        'ffmpeg',
+        [
+          '-y',
+          '-i',
+          input,
+          '-vf',
+          scale,
+          '-c:v',
+          'libwebp_anim',
+          '-quality',
+          String(quality),
+          '-loop',
+          '0',
+          '-an',
+          output,
+        ],
+        { timeoutMs: StickerService.PROCESS_TIMEOUT_MS },
+      );
+      return readFileSync(output);
+    } finally {
+      this.cleanup(input, output);
+    }
+  }
+
+  /**
    * Real canvas size of an encoded sticker.
    *
-   * Animated webp stores every frame stacked vertically, so the per-frame
-   * height is `pageHeight`; a fixed video collapses to a static webp and
-   * reports its plain height (320, not the 512 of an image sticker).
+   * ffprobe reports the logical frame size of an animated webp directly, so
+   * unlike sharp's stacked-frame metadata there is no `pageHeight` to unwrap.
    *
    * @param sticker Encoded webp.
    * @returns Width and per-frame height in pixels.
    */
   private async stickerDimensions(sticker: Buffer): Promise<{ width: number; height: number }> {
-    const metadata = await sharp(sticker).metadata();
-    return {
-      width: metadata.width ?? 0,
-      height: metadata.pageHeight ?? metadata.height ?? 0,
-    };
+    const input = join(StickerService.TEMP_DIR, `dims-${randomUUID()}.webp`);
+    try {
+      writeFileSync(input, sticker);
+      return (await this.probeDimensions(input)) ?? { width: 0, height: 0 };
+    } finally {
+      this.cleanup(input);
+    }
   }
 
   /**

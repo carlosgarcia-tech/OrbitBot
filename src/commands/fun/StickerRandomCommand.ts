@@ -9,7 +9,7 @@
 
 import { Command } from '../Command.js';
 import { logError } from '@/utils/logger.js';
-import { MEDIA } from '@/utils/constants.js';
+import { StickerHelper } from '@/utils/StickerHelper.js';
 import {
   CommandCategory,
   CommandContext,
@@ -99,20 +99,10 @@ export class StickerRandomCommand extends Command {
       const arrayBuffer = await response.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
 
-      const { Jimp } = await import('jimp');
-      const image = await Jimp.read(buffer);
-      image.resize({ w: MEDIA.STICKER_SIZE, h: MEDIA.STICKER_SIZE });
-
-      const finalBuffer = await image.getBuffer('image/png');
-
-      const { Sticker, StickerTypes } = await import('wa-sticker-formatter');
-      const sticker = new Sticker(finalBuffer, {
-        pack: '🎲 Random Sticker',
-        author: 'OrbitBot',
-        type: StickerTypes.DEFAULT,
-      });
-
-      const stickerBuffer = await sticker.toBuffer();
+      // StickerService already scales to 512px and stamps the pack metadata;
+      // the old Jimp + wa-sticker-formatter detour was only there to do the
+      // same work through sharp, which Termux cannot run.
+      const stickerBuffer = await StickerHelper.imageToSticker(buffer);
 
       await ctx.sock.sendMessage(ctx.chat.jid, { sticker: stickerBuffer });
       await ctx.react('✅');

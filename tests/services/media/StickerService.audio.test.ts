@@ -19,12 +19,12 @@ import {
 } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import sharp from 'sharp';
 import {
   StickerService,
   audioBitrateForSeconds,
   isAnimatedWebp,
 } from '@/services/media/StickerService.js';
+import { webpAnimationDuration, webpFrameDelays } from '../../helpers/image.js';
 
 const TEMP_DIR = './data/temp';
 /** WhatsApp's combined limit for a sticker message. */
@@ -78,8 +78,7 @@ function duration(file: string): number {
 
 /** Total animation duration in seconds, from the webp frame delays. */
 async function stickerSeconds(webp: Buffer): Promise<number> {
-  const { delay = [] } = await sharp(webp).metadata();
-  return delay.reduce((total, ms) => total + ms, 0) / 1000;
+  return webpAnimationDuration(webp) / 1000;
 }
 
 function audioStream(file: string): string {
@@ -389,7 +388,10 @@ beforeAll(() => {
     '-o',
     animatedStickerPath,
   ]);
-  if (animated.status !== 0) throw new Error(animated.stderr.toString());
+  if (animated.error) throw animated.error;
+  if (animated.status !== 0) {
+    throw new Error(animated.stderr?.toString() ?? `img2webp exited with ${animated.status}`);
+  }
 
   // Busy two-second sticker: over any audio budget, so it must be re-encoded.
   const noisyFrames = join(dir, 'noisy-sticker-frames');
@@ -542,7 +544,7 @@ describe('StickerService.createAudioSticker', () => {
       audio: thirtySecondAudio,
     });
 
-    const { delay = [] } = await sharp(parts.sticker).metadata();
+    const delay = webpFrameDelays(parts.sticker);
     const total = delay.reduce((sum, ms) => sum + ms, 0) / 1000;
     expect(parts.seconds).toBe(30);
     expect(total).toBeGreaterThanOrEqual(4.5);
@@ -553,7 +555,7 @@ describe('StickerService.createAudioSticker', () => {
   it('measures the video stream, not a longer audio track in the same file', async () => {
     const parts = await service.createAudioSticker({ visual: mixedLength });
 
-    const { delay = [] } = await sharp(parts.sticker).metadata();
+    const delay = webpFrameDelays(parts.sticker);
     expect(parts.seconds).toBe(10);
     expect(delay.reduce((sum, ms) => sum + ms, 0) / 1000).toBeLessThanOrEqual(2.5);
     expect(Math.max(...delay)).toBeLessThanOrEqual(500);
@@ -603,7 +605,7 @@ describe('StickerService.createAudioSticker', () => {
       audio: thirtySecondAudio,
     });
 
-    const { delay = [] } = await sharp(parts.sticker).metadata();
+    const delay = webpFrameDelays(parts.sticker);
     const total = delay.reduce((sum, ms) => sum + ms, 0) / 1000;
     expect(parts.seconds).toBe(30);
     expect(total).toBeGreaterThanOrEqual(1.8);
@@ -644,7 +646,7 @@ describe('StickerService.createAudioSticker', () => {
   it('does not freeze a short webm video under a longer audio track', async () => {
     const parts = await service.createAudioSticker({ visual: mixedWebm });
 
-    const { delay = [] } = await sharp(parts.sticker).metadata();
+    const delay = webpFrameDelays(parts.sticker);
     expect(parts.seconds).toBe(10);
     expect(delay.reduce((sum, ms) => sum + ms, 0) / 1000).toBeLessThanOrEqual(2.5);
     expect(Math.max(...delay)).toBeLessThanOrEqual(500);

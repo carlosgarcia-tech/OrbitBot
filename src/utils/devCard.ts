@@ -19,7 +19,6 @@
 
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import sharp from 'sharp';
 import opentype from 'opentype.js';
 
 /** Bare usernames (no URLs, no @). Edit these when a handle changes. */
@@ -260,13 +259,27 @@ async function buildOverlay(p: DevProfile, width: number, height: number): Promi
 
 /** Renders the creator card as a JPEG buffer. */
 export async function buildDevCard(profile: DevProfile): Promise<Buffer> {
-  const base = sharp(path.join(ASSET_DIR, 'dev-base.png'));
-  const { width, height } = await base.metadata();
+  // Loaded lazily so a device without the native canvas/resvg build still
+  // starts the bot; !dev then falls back to its text card.
+  const [{ Resvg }, { createCanvas, loadImage }] = await Promise.all([
+    import('@resvg/resvg-js'),
+    import('@napi-rs/canvas'),
+  ]);
+
+  const base = await loadImage(path.join(ASSET_DIR, 'dev-base.png'));
+  const { width, height } = base;
   if (!width || !height) throw new Error('devCard: could not read base image size');
 
   const svg = await buildOverlay(profile, width, height);
-  return base
-    .composite([{ input: Buffer.from(svg), top: 0, left: 0 }])
-    .jpeg({ quality: 92, mozjpeg: true })
-    .toBuffer();
+  // resvg turns the vector overlay into a transparent PNG; canvas composites
+  // it over the artwork and encodes the final JPEG. Both are already runtime
+  // dependencies with Android/arm64 builds, so Termux no longer needs sharp.
+  const overlay = new Resvg(svg, { fitTo: { mode: 'original' } }).render().asPng();
+  const overlayImage = await loadImage(Buffer.from(overlay));
+
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(base, 0, 0);
+  ctx.drawImage(overlayImage, 0, 0);
+  return canvas.toBuffer('image/jpeg', 92);
 }

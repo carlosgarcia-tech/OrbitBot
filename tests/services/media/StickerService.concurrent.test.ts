@@ -10,8 +10,8 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
-import sharp from 'sharp';
 import { StickerService } from '@/services/media/StickerService.js';
+import { centrePixel, solidPng } from '../../helpers/image.js';
 
 const COLORS = [
   { r: 200, g: 20, b: 20 },
@@ -22,30 +22,13 @@ const COLORS = [
   { r: 20, g: 200, b: 200 },
 ];
 
-async function solidPng(color: { r: number; g: number; b: number }): Promise<Buffer> {
-  return sharp({ create: { width: 64, height: 64, channels: 3, background: color } })
-    .png()
-    .toBuffer();
-}
-
-/** RGB of the centre pixel of a sticker. */
-async function centrePixel(webp: Buffer): Promise<{ r: number; g: number; b: number }> {
-  const { data, info } = await sharp(webp).ensureAlpha().raw().toBuffer({
-    resolveWithObject: true,
-  });
-  const x = Math.floor(info.width / 2);
-  const y = Math.floor(info.height / 2);
-  const i = (y * info.width + x) * 4;
-  return { r: data[i], g: data[i + 1], b: data[i + 2] };
-}
-
 describe('StickerService concurrency', () => {
   it('keeps concurrent conversions independent when time is frozen', async () => {
     const clock = vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
     const service = new StickerService();
 
     try {
-      const sources = await Promise.all(COLORS.map(solidPng));
+      const sources = COLORS.map(color => solidPng(64, 64, color));
       const stickers = await Promise.all(sources.map(source => service.imageToSticker(source)));
 
       for (const [index, sticker] of stickers.entries()) {

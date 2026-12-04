@@ -170,6 +170,7 @@ An optional Express 5 panel (`PanelServer`) exposes health metrics and webhook r
 | PDF → DOCX         | `pdf2docx`                       | Editable text/table reconstruction            |
 | PDF → PPTX         | `python-pptx`                    | Slide generation from rendered pages          |
 | Image → PDF        | pdf-lib + ffmpeg                 | Lightweight, no subprocess for common formats |
+| Media / stickers   | ffmpeg + libwebp + resvg/canvas  | No sharp; works on Termux/arm64               |
 | Logging            | Pino                             | Structured, low-overhead logging              |
 | Validation         | Zod                              | Runtime schema validation of env + config     |
 | Testing            | Vitest                           | ~1300 unit + end-to-end tests                 |
@@ -236,6 +237,7 @@ OrbitBot/
 - Your own WhatsApp number added to `OWNERS` / `OWNER_JIDS` (the bot only turns on for its owners)
 - FFmpeg, Python 3 and LibreOffice (document/media commands)
 - WebP tools (`img2webp`, from the `webp` / `libwebp-tools` package) for `!saudio` and `!saudiohd`
+- No `sharp` build is required: stickers use FFmpeg/libwebp and the cards use `@resvg/resvg-js` + `@napi-rs/canvas`
 - A [Groq API key](https://console.groq.com/keys) (free tier available — optional, for AI features)
 
 ### Quick start (script)
