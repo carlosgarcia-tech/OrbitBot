@@ -38,6 +38,12 @@ if [[ "$RAW_MODE" == "" ]]; then
   esac
 fi
 IMAGE="ghcr.io/carlosgarcia-tech/orbitbot:${VERSION}"
+# Imagen de Redis usada por el stack. Se puede sobreescribir, por ejemplo:
+#   REDIS_IMAGE=redis:7.2-alpine ./deploy.sh develop update
+#   REDIS_IMAGE=mirror.local/redis:7-alpine ./deploy.sh develop update
+REDIS_IMAGE="${REDIS_IMAGE:-redis:7-alpine}"
+REDIS_PULL_RETRIES="${REDIS_PULL_RETRIES:-5}"
+REDIS_PULL_TIMEOUT="${REDIS_PULL_TIMEOUT:-180}"
 SOURCE_LABEL="build local"
 IMAGE_PROTO="IMAGE·BUILD"
 if [[ "$DEPLOY_ENV" == "production" ]]; then
@@ -295,34 +301,38 @@ check_persistence() {
   local vol_name="$1"
   local check_path="$2"
   local file_count
-  file_count=$(docker run --rm -v "${vol_name}:/check" alpine sh -c "ls -1 /check${check_path} 2>/dev/null | wc -l" 2>/dev/null || echo "0")
+  # find counts real entries (including dotfiles) instead of `ls -1`, which
+  # skips hidden files and made every volume look empty.
+  file_count=$(docker run --rm -v "${vol_name}:/check" alpine sh -c "find /check${check_path} -mindepth 1 -maxdepth 1 2>/dev/null | wc -l" 2>/dev/null || echo "0")
   echo "$file_count"
 }
 
 migrate_subbot_sessions() {
   info "${GHOST}verifying subbot session migration...${NC}"
-  local OLD_PATH="/app/data/subbot-sessions"
-  local NEW_PATH="/app/subbot-sessions"
+  # orbit_database is mounted at /app/data, so its volume root contains the
+  # old `subbot-sessions/` directory. orbit_subbot_sessions is mounted at
+  # /app/subbot-sessions, so its volume root *is* the sessions directory.
+  local OLD_PATH="/subbot-sessions"
+  local NEW_PATH=""
 
   local old_count
-  old_count=$(docker run --rm -v orbit_database:/check alpine sh -c "ls -1 /check${OLD_PATH} 2>/dev/null | wc -l" 2>/dev/null || echo "0")
+  old_count=$(check_persistence "orbit_database" "$OLD_PATH")
   local new_count
-  new_count=$(docker run --rm -v orbit_subbot_sessions:/check alpine sh -c "ls -1 /check${NEW_PATH} 2>/dev/null | wc -l" 2>/dev/null || echo "0")
+  new_count=$(check_persistence "orbit_subbot_sessions" "$NEW_PATH")
 
-  if [ "$old_count" -gt 2 ] && [ "$new_count" -le 2 ]; then
-    info "${NEON_YELLOW}Migrating sessions from ${OLD_PATH} → ${NEW_PATH}${NC}"
+  if [ "$old_count" -gt 0 ] && [ "$new_count" -eq 0 ]; then
+    info "${NEON_YELLOW}Migrating sessions from /app/data${OLD_PATH} → /app/subbot-sessions${NC}"
     docker run --rm \
       -v orbit_database:/old \
       -v orbit_subbot_sessions:/new \
       alpine sh -c "
-        mkdir -p /new/subbot-sessions
-        cp -a /old${OLD_PATH}/. /new${NEW_PATH}/ 2>/dev/null || true
-        chown -R 1001:1001 /new${NEW_PATH} 2>/dev/null || true
+        cp -a /old${OLD_PATH}/. /new/ 2>/dev/null || true
+        chown -R 1001:1001 /new 2>/dev/null || true
       " 2>/dev/null \
-      && ok "Sessions migrated: ${NEON_GREEN}${BOLD}$((old_count-2)) sessions${NC}" \
+      && ok "Sessions migrated: ${NEON_GREEN}${BOLD}${old_count} sessions${NC}" \
       || warn "Migration failed — original sessions intact"
-  elif [ "$new_count" -gt 2 ]; then
-    ok "Sessions already in place: ${NEON_GREEN}${BOLD}$((new_count-2)) sessions${NC}"
+  elif [ "$new_count" -gt 0 ]; then
+    ok "Sessions already in place: ${NEON_GREEN}${BOLD}${new_count} sessions${NC}"
   else
     info "${GHOST}No previous sessions to migrate${NC}"
   fi
@@ -348,13 +358,66 @@ acquire_image() {
   fi
 }
 
+REDIS_PULL_ERR=""
+redis_image_present() {
+  docker image inspect "$REDIS_IMAGE" >/dev/null 2>&1
+}
+
+ensure_redis_image() {
+  if redis_image_present; then
+    ok "Imagen ${HOT_PINK}${BOLD}${REDIS_IMAGE}${NC} disponible  ${GHOST}(local)${NC}"
+    return 0
+  fi
+
+  local i delay=3 pull_cmd
+  for ((i=1; i<=REDIS_PULL_RETRIES; i++)); do
+    pull_cmd=(docker pull "$REDIS_IMAGE")
+    if command -v timeout >/dev/null 2>&1; then
+      pull_cmd=(timeout "$REDIS_PULL_TIMEOUT" "${pull_cmd[@]}")
+    fi
+
+    info "descargando ${HOT_PINK}${BOLD}${REDIS_IMAGE}${NC}  ${GHOST}(intento ${i}/${REDIS_PULL_RETRIES})${NC}"
+    if REDIS_PULL_ERR=$("${pull_cmd[@]}" 2>&1); then
+      ok "Imagen ${HOT_PINK}${BOLD}${REDIS_IMAGE}${NC} descargada  ${GHOST}+$(elapsed)${NC}"
+      break
+    fi
+
+    if (( i < REDIS_PULL_RETRIES )); then
+      warn "Fallo al descargar ${REDIS_IMAGE} — reintentando en ${delay}s"
+      sleep "$delay"
+      delay=$(( delay * 2 ))
+      (( delay > 15 )) && delay=15
+    fi
+  done
+
+  if ! redis_image_present; then
+    blank
+    echo -e "  ${RED}${BOLD}No se pudo descargar la imagen ${REDIS_IMAGE}:${NC}"
+    echo "$REDIS_PULL_ERR" | sed 's/^/    /'
+    blank
+    echo -e "  ${GHOST}Sugerencias:${NC}"
+    echo -e "    ${DIM}·${NC} revisa la conexión a Docker Hub / proxy del daemon"
+    echo -e "    ${DIM}·${NC} o usa una imagen local/mirror: ${BOLD}REDIS_IMAGE=tu/redis:tag ./deploy.sh ...${NC}"
+    return 1
+  fi
+
+  # Verifica que la imagen realmente ejecuta redis-server antes de usarla.
+  if ! docker run --rm "$REDIS_IMAGE" redis-server --version >/dev/null 2>&1; then
+    warn "La imagen ${REDIS_IMAGE} se descargó pero no ejecuta redis-server correctamente"
+    return 1
+  fi
+  return 0
+}
+
 launch_redis() {
-  docker run -d \
+  local err
+  redis_image_present || ensure_redis_image || return 1
+  if ! err=$(docker run -d \
     --name orbit-redis \
     --network orbit-network \
     --restart unless-stopped \
     -v orbit-redis-data:/data \
-    redis:7-alpine \
+    "$REDIS_IMAGE" \
     redis-server \
       --appendonly yes \
       --appendfsync everysec \
@@ -362,11 +425,17 @@ launch_redis() {
       --save 60 1 \
       --save 300 1 \
       --dir /data \
-      --loglevel notice > /dev/null 2>&1
+      --loglevel notice 2>&1); then
+    blank
+    echo -e "  ${RED}${BOLD}No se pudo crear el contenedor orbit-redis:${NC}"
+    echo "$err" | sed 's/^/    /'
+    return 1
+  fi
 }
 
 launch_orbit() {
-  docker run -d \
+  local err
+  if ! err=$(docker run -d \
     --name orbit \
     --network orbit-network \
     --restart unless-stopped \
@@ -393,17 +462,101 @@ launch_orbit() {
     --cpus=1.5 \
     --stop-signal=SIGTERM \
     --stop-timeout=15 \
-    "$IMAGE" > /dev/null 2>&1
+    "$IMAGE" 2>&1); then
+    blank
+    echo -e "  ${RED}${BOLD}No se pudo crear el contenedor orbit:${NC}"
+    echo "$err" | sed 's/^/    /'
+    return 1
+  fi
+}
+
+# En modo update se asume que Redis sigue vivo. Si no lo está (primer update
+# en un host limpio, reinicio del host, contenedor eliminado…), lo arrancamos
+# antes de crear `orbit` para que USE_REDIS=true no arranque contra la nada.
+wait_redis_pong() {
+  local MAX=30 attempt=0
+  until docker exec orbit-redis redis-cli ping 2>/dev/null | grep -q PONG; do
+    attempt=$(( attempt + 1 ))
+    (( attempt >= MAX )) && return 1
+    spin_msg "$attempt" "Awaiting Redis PONG..." "$attempt" "$MAX"
+    sleep 1
+  done
+  printf "\n"
+  return 0
+}
+
+ensure_redis() {
+  if docker ps --filter "name=^orbit-redis$" --filter "status=running" | grep -q orbit-redis; then
+    if docker exec orbit-redis redis-cli ping 2>/dev/null | grep -q PONG; then
+      ok "orbit-redis ${NEON_GREEN}${BOLD}● RUNNING${NC}  ${GHOST}(datos intactos)${NC}"
+      return 0
+    fi
+    warn "orbit-redis está corriendo pero no responde — reiniciándolo"
+    docker restart orbit-redis >/dev/null 2>&1 || true
+  else
+    warn "orbit-redis no estaba corriendo — arrancándolo"
+    docker rm -f orbit-redis >/dev/null 2>&1 || true
+    launch_redis || return 1
+  fi
+
+  wait_redis_pong || return 1
+  ok "orbit-redis ${NEON_GREEN}${BOLD}● PONG${NC}  ${GHOST}·${NC}  ${DIM}AOF+RDB persistence active${NC}"
+}
+
+# Verifica que .env exista y tenga lo mínimo antes de tocar nada.
+# Sin este chequeo, `docker run --env-file .env` fallaba en silencio (su salida
+# iba a /dev/null) y en modo update el contenedor viejo ya se había eliminado.
+ensure_env() {
+  local env_file=".env"
+  local example=".env.example"
+
+  if [[ ! -f "$env_file" ]]; then
+    if [[ -f "$example" ]]; then
+      cp "$example" "$env_file"
+      warn "No existía ${BOLD}.env${NC} — creado desde ${BOLD}.env.example${NC}"
+    else
+      fail "Falta ${BOLD}.env${NC} y no hay ${BOLD}.env.example${NC} para generarlo"
+    fi
+  fi
+
+  local owners phone
+  owners=$(grep -E '^OWNERS=' "$env_file" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'" | xargs || true)
+  phone=$(grep -E '^PHONE_NUMBER=' "$env_file" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"' | tr -d "'" | xargs || true)
+
+  if [[ -z "$owners" || "$owners" == *"your_number"* ]]; then
+    fail "Configura tu número en ${BOLD}OWNERS${NC} dentro de .env  ·  ej: OWNERS=5215512345678"
+  fi
+
+  # En Docker el contenedor arranca en modo QR salvo que se exporte AUTH_MODE=code.
+  if [[ "${AUTH_MODE:-qr}" == "code" && ( -z "$phone" || "$phone" == *"5215512345678"* ) ]]; then
+    fail "Configura ${BOLD}PHONE_NUMBER${NC} con el número del bot en .env  ·  ej: PHONE_NUMBER=+5215512345678"
+  fi
+
+  ok "Configuración ${BOLD}.env${NC} validada"
+}
+
+ensure_docker() {
+  if ! command -v docker >/dev/null 2>&1; then
+    fail "Docker no está instalado o no está en el PATH"
+  fi
+  if ! docker info >/dev/null 2>&1; then
+    fail "El daemon de Docker no responde — inícialo (systemctl start docker) y reintenta"
+  fi
+  ok "Docker ${NEON_GREEN}${BOLD}● READY${NC}  ${GHOST}·${NC}  ${DIM}v${_DOCKER}${NC}"
 }
 
 boot_screen
+ensure_docker
+ensure_env
 
 if $UPDATE_MODE; then
 
-  step 1 "Obteniendo imagen"
+  step 1 "Obteniendo imágenes"
   info "${GHOST}imagen  :${NC} ${NEON_ORANGE}${BOLD}${IMAGE}${NC}  ${GHOST}(${SOURCE_LABEL})${NC}"
+  info "${GHOST}redis   :${NC} ${HOT_PINK}${BOLD}${REDIS_IMAGE}${NC}  ${GHOST}(docker hub / cache local)${NC}"
   blank
   acquire_image
+  ensure_redis_image || fail "No se pudo preparar la imagen de Redis"
 
   step 2 "Verificando persistencia y creando backup"
   info "${GHOST}verificando datos existentes...${NC}"
@@ -413,34 +566,34 @@ if $UPDATE_MODE; then
   DB_COUNT=$(check_persistence "orbit_database" "")
   STORAGE_COUNT=$(check_persistence "orbit_storage" "")
 
-  OLD_SUBBOT_COUNT=$(check_persistence "orbit_database" "/data/subbot-sessions")
+  OLD_SUBBOT_COUNT=$(check_persistence "orbit_database" "/subbot-sessions")
   NEW_SUBBOT_COUNT=$(check_persistence "orbit_subbot_sessions" "")
-  if [ "$NEW_SUBBOT_COUNT" -gt 2 ]; then
+  if [ "$NEW_SUBBOT_COUNT" -gt 0 ]; then
     SUBBOT_COUNT=$NEW_SUBBOT_COUNT
   else
     SUBBOT_COUNT=$OLD_SUBBOT_COUNT
   fi
 
-  if [ "$SESSION_COUNT" -gt 2 ]; then
-    ok "Sessions found: ${NEON_GREEN}${BOLD}$((SESSION_COUNT-2)) files${NC}"
+  if [ "$SESSION_COUNT" -gt 0 ]; then
+    ok "Sessions found: ${NEON_GREEN}${BOLD}${SESSION_COUNT} files${NC}"
   else
     warn "No previous sessions - a new one will be generated"
   fi
 
-  if [ "$DB_COUNT" -gt 1 ]; then
-    ok "Datos en /app/data: ${NEON_GREEN}${BOLD}$((DB_COUNT-1)) archivos${NC}"
+  if [ "$DB_COUNT" -gt 0 ]; then
+    ok "Datos en /app/data: ${NEON_GREEN}${BOLD}${DB_COUNT} archivos${NC}"
   else
     warn "/app/data volume is empty"
   fi
 
-  if [ "$STORAGE_COUNT" -gt 1 ]; then
-    ok "Base de datos SQLite encontrada en storage: ${NEON_GREEN}${BOLD}$((STORAGE_COUNT-1)) archivos${NC}"
+  if [ "$STORAGE_COUNT" -gt 0 ]; then
+    ok "Base de datos SQLite encontrada en storage: ${NEON_GREEN}${BOLD}${STORAGE_COUNT} archivos${NC}"
   else
     warn "No previous DB in storage — a new one will be created on start"
   fi
 
-  if [ "$SUBBOT_COUNT" -gt 1 ]; then
-    ok "Subbot sessions found: ${NEON_GREEN}${BOLD}$((SUBBOT_COUNT-1)) sessions${NC}"
+  if [ "$SUBBOT_COUNT" -gt 0 ]; then
+    ok "Subbot sessions found: ${NEON_GREEN}${BOLD}${SUBBOT_COUNT} sessions${NC}"
   else
     warn "No previous subbot sessions — they will be created when subbots register"
   fi
@@ -482,6 +635,17 @@ if $UPDATE_MODE; then
   info "${GHOST}scope    :${NC} ${DIM}only 'orbit' — redis and volumes intact${NC}"
   blank
 
+  # Prepara red, volúmenes y Redis ANTES de tumbar orbit. Así un fallo de
+  # imagen/red/permisos no deja el bot apagado.
+  docker network inspect orbit-network >/dev/null 2>&1 \
+    || docker network create orbit-network >/dev/null 2>&1 \
+    || warn "No se pudo verificar/crear orbit-network"
+  for vol in orbit_session orbit_database orbit_storage orbit_subbot_sessions orbit_temp orbit-redis-data; do
+    docker volume create "$vol" >/dev/null 2>&1 || true
+  done
+
+  ensure_redis || fail "No se pudo preparar Redis (ver error arriba)"
+
   docker stop orbit 2>/dev/null \
     && ok "orbit ${GHOST}stopped${NC}" \
     || warn "orbit was not running"
@@ -499,17 +663,19 @@ if $UPDATE_MODE; then
     || info "nada que remover"
   blank
 
-  docker volume create orbit_storage          2>/dev/null || true
-  docker volume create orbit_subbot_sessions  2>/dev/null || true
-
-  launch_orbit
+  launch_orbit || fail "No se pudo arrancar el contenedor orbit (ver error arriba)"
   ok "OrbitBot ${LIME}${BOLD}ONLINE${NC}  ${GHOST}·${NC}  ${NEON_YELLOW}${BOLD}v${VERSION}${NC}  ${GHOST}·${NC}  ${GHOST}:3000${NC}"
 
   step 4 "Verificando datos post-deploy"
   MAX=30; attempt=0
   until docker ps --filter "name=^orbit$" --filter "status=running" | grep -q orbit; do
     attempt=$(( attempt + 1 ))
-    (( attempt >= MAX )) && fail "Container did not come up in ${MAX}s"
+    if (( attempt >= MAX )); then
+      blank
+      echo -e "  ${RED}${BOLD}Últimos logs de orbit:${NC}"
+      docker logs --tail 40 orbit 2>&1 | sed 's/^/    /'
+      fail "Container did not come up in ${MAX}s"
+    fi
     spin_msg "$attempt" "Waiting for status=running..." "$attempt" "$MAX"
     sleep 1
   done
@@ -609,12 +775,13 @@ else
   fi
 
   step 5 "Starting Redis with AOF+RDB persistence"
-  info "${GHOST}imagen  :${NC} ${DIM}redis:7-alpine${NC}"
+  info "${GHOST}imagen  :${NC} ${HOT_PINK}${BOLD}${REDIS_IMAGE}${NC}  ${GHOST}(descarga automática si falta)${NC}"
   info "${GHOST}red     :${NC} ${DIM}orbit-network${NC}"
   info "${GHOST}storage :${NC} ${DIM}orbit-redis-data  ·  AOF everysec + RDB snapshots${NC}"
   info "${GHOST}reason  :${NC} ${DIM}subbot data in Redis survives server restarts${NC}"
   blank
-  launch_redis
+  ensure_redis_image || fail "No se pudo preparar la imagen de Redis"
+  launch_redis || fail "No se pudo arrancar el contenedor orbit-redis (ver error arriba)"
   ok "Contenedor ${HOT_PINK}${BOLD}orbit-redis${NC} online  ${GHOST}·${NC}  ${DIM}AOF+RDB persistence active${NC}"
 
   step 6 "Verificando salud de Redis"
@@ -666,7 +833,7 @@ else
   blank
   acquire_image
   blank
-  launch_orbit
+  launch_orbit || fail "No se pudo arrancar el contenedor orbit (ver error arriba)"
   ok "OrbitBot ${LIME}${BOLD}ONLINE${NC}  ${GHOST}·${NC}  ${NEON_YELLOW}${BOLD}:3000${NC}"
   blank; sleep 0.2
   matrix_rain 3; blank
