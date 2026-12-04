@@ -1,4 +1,4 @@
-FROM node:20-bookworm-slim AS deps
+FROM node:24-bookworm-slim AS deps
 
 WORKDIR /app
 
@@ -19,7 +19,7 @@ ENV SHARP_IGNORE_GLOBAL_LIBVIPS=1
 # warm). The mount is not committed to the image, only /app/node_modules is.
 RUN --mount=type=cache,target=/root/.npm,sharing=locked npm ci
 
-FROM node:20-bookworm-slim AS runner
+FROM node:24-bookworm-slim AS runner
 
 LABEL org.opencontainers.image.title="OrbitBot IA"
 LABEL org.opencontainers.image.authors="Carlos Garcia"

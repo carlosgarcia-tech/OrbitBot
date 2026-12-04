@@ -5,7 +5,7 @@ A production-grade WhatsApp automation system built with TypeScript — featurin
 [![CI](https://github.com/carlosgarcia-tech/OrbitBot/actions/workflows/ci.yml/badge.svg)](https://github.com/carlosgarcia-tech/OrbitBot/actions/workflows/ci.yml)
 [![Code coverage](https://codecov.io/gh/carlosgarcia-tech/OrbitBot/branch/main/graph/badge.svg)](https://codecov.io/gh/carlosgarcia-tech/OrbitBot)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-007ACC?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Node.js](https://img.shields.io/badge/Node.js-20+-43853D?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-24+-43853D?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2DD4BF?style=flat-square)](LICENSE)
 
 ---
@@ -158,7 +158,7 @@ An optional Express 5 panel (`PanelServer`) exposes health metrics and webhook r
 | Layer              | Technology                       | Why                                           |
 | ------------------ | -------------------------------- | --------------------------------------------- |
 | Language           | TypeScript 5 (ESM)               | Type safety across the whole codebase         |
-| Runtime            | Node.js 20+                      |                                               |
+| Runtime            | Node.js 24+                      |                                               |
 | WhatsApp           | Baileys v7                       | Low-level WA Web multi-device protocol        |
 | AI                 | Groq SDK (LLaMA 3)               | Circuit-breaker protected provider            |
 | Primary DB         | SQLite (sql.js)                  | Zero-config repositories layer                |
@@ -231,7 +231,7 @@ OrbitBot/
 
 ### Requirements
 
-- Node.js 20+
+- Node.js 24+
 - A WhatsApp account for the bot
 - Your own WhatsApp number added to `OWNERS` / `OWNER_JIDS` (the bot only turns on for its owners)
 - FFmpeg, Python 3 and LibreOffice (document/media commands)
@@ -254,7 +254,7 @@ One command from a fresh Termux install (F-Droid or GitHub build):
 pkg install -y git && git clone https://github.com/carlosgarcia-tech/OrbitBot.git && cd OrbitBot && bash install-termux.sh
 ```
 
-The script installs system dependencies (Node.js 20+, Python 3, FFmpeg, yt-dlp), the npm dependencies, applies the `whatsapp-rust-bridge` patch, creates a starter `.env` (pairing-code auth ready) and verifies the whole installation. Flags: `--minimal` for low-resource devices, `--skip-npm`, `--help`.
+The script installs system dependencies (Node.js 24+, Python 3, FFmpeg, yt-dlp), the npm dependencies, applies the `whatsapp-rust-bridge` patch, creates a starter `.env` (pairing-code auth ready) and verifies the whole installation. Flags: `--minimal` for low-resource devices, `--skip-npm`, `--help`.
 
 Termux caveats: LibreOffice does not exist on Android, so `docx→pdf` and `ppt→pdf` conversions are unavailable there (`pdf→img`, `pdf→docx` and `pdf→pptx` work when PyMuPDF installs successfully). To keep the bot alive 24/7 use `termux-wake-lock` plus PM2 — the installer prints the exact commands when it finishes.
 
@@ -503,7 +503,7 @@ MONGODB_URI=mongodb://localhost:27017/orbit
 <details>
 <summary>Termux: Node.js version errors</summary>
 
-The project requires Node.js 20+. Check with `node -v` and upgrade with:
+The project requires Node.js 24+. Check with `node -v` and upgrade with:
 
 ```bash
 pkg update -y && pkg upgrade -y nodejs

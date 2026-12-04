@@ -21,7 +21,6 @@ import {
   TikTokBlockedError,
   envNumber,
 } from '../../../src/services/download/TikTokGuard.js';
-import type { JsonFileStore } from '../../../src/utils/JsonFileStore.js';
 import type { TikTokBreakerState } from '../../../src/services/download/TikTokGuard.js';
 import { JsonFileStore } from '../../../src/utils/JsonFileStore.js';
 

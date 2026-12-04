@@ -71,7 +71,9 @@ describe('TTSService.synthesize (Edge TTS)', () => {
     (inst.toStream as ReturnType<typeof vi.fn>).mockReturnValue({
       audioStream: Readable.from([Buffer.from('aaa'), Buffer.from('bbb')]),
     });
-    MockedTTS.mockImplementation(() => inst);
+    MockedTTS.mockImplementation(function () {
+      return inst;
+    });
 
     const audio = await ttsService.synthesize('hola orbit');
 
@@ -88,7 +90,9 @@ describe('TTSService.synthesize (Edge TTS)', () => {
     (inst.toStream as ReturnType<typeof vi.fn>).mockReturnValue({
       audioStream: Readable.from([]),
     });
-    MockedTTS.mockImplementation(() => inst);
+    MockedTTS.mockImplementation(function () {
+      return inst;
+    });
 
     await expect(ttsService.synthesize('nada')).rejects.toThrow('Empty');
   });
@@ -96,7 +100,9 @@ describe('TTSService.synthesize (Edge TTS)', () => {
   it('propagates connection failures to the caller', async () => {
     const inst = mockInstance();
     (inst.setMetadata as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('403'));
-    MockedTTS.mockImplementation(() => inst);
+    MockedTTS.mockImplementation(function () {
+      return inst;
+    });
 
     await expect(ttsService.synthesize('hola')).rejects.toThrow('403');
   });
@@ -150,7 +156,9 @@ describe('TTSCommand', () => {
     (inst.toStream as ReturnType<typeof vi.fn>).mockReturnValue({
       audioStream: Readable.from(chunks),
     });
-    MockedTTS.mockImplementation(() => inst);
+    MockedTTS.mockImplementation(function () {
+      return inst;
+    });
     const ctx = createCtx(['hola']);
     await new TTSCommand().execute(ctx);
     return ctx;
@@ -170,7 +178,9 @@ describe('TTSCommand', () => {
   it('reports a synthesis failure instead of staying silent', async () => {
     const inst = mockInstance();
     (inst.setMetadata as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('TTS timeout'));
-    MockedTTS.mockImplementation(() => inst);
+    MockedTTS.mockImplementation(function () {
+      return inst;
+    });
 
     const ctx = createCtx(['hola']);
     await new TTSCommand().execute(ctx);
