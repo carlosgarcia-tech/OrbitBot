@@ -5,6 +5,32 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [9.0.0] - 2026-12-04
+
+### Added
+
+- `npm run build` compiles the project to `dist/` with `tsc` + `tsc-alias` (the alias step is required because Node does not resolve the `@/` paths). `npm run start:dist` runs that build locally, and `ORBIT_RUNTIME=dist` makes the supervisor launch `dist/index.js` instead of `tsx`.
+- The Docker image is now built in two stages: one compiles `dist/` and prunes dev dependencies, the other ships only production modules and the compiled output. `src/` and the TypeScript toolchain are no longer present at runtime.
+- CI gained a production audit job (`npm audit --omit=dev --audit-level=high`), a Prettier check, coverage floors (35% statements, 23.5% branches, 35% functions, 35.5% lines), a smoke test of the compiled entry and a guard against unresolved path aliases.
+- Dependabot opens grouped weekly PRs for npm minor/patch updates and GitHub Actions. Major npm bumps stay manual.
+
+### Changed
+
+- **BREAKING:** Node.js **24+** is now required (Node 20 is end-of-life). `engines`, the Dockerfile, every CI job and the Termux installer were updated together.
+- `vitest` and `@vitest/coverage-v8` 2 → 5, `zod` 3 → 4, `sharp` 0.34 → 0.35, `wa-sticker-formatter` 4 → 5 and `file-type` 19 → 22.
+- `docker-compose.yml` volumes, network, Redis service and resource limits now match what `deploy.sh` actually creates, so a plain `docker compose up` no longer writes to different volumes than the deploy script.
+- SQLite now runs on **`node:sqlite` with WAL** instead of sql.js. Every commit is durable (no 30-second whole-file export), readers no longer block the writer, `forceSave()` only checkpoints the WAL, and the runtime no longer ships a WebAssembly engine or a native module. The existing `orbit.db` opens as-is.
+- Zod 4 applies `.default()` after `.transform()` as an output value; the numeric and boolean env defaults now use their real types.
+
+### Fixed
+
+- Video stickers use `-fps_mode passthrough` instead of the removed `-vsync 0`, so sticker generation works on ffmpeg 9+ (`Unrecognized option 'vsync'` is gone).
+- Vitest 5 test migrations: options moved to the second argument, the function-scoped `vi.mock` helper removed, the duplicated import merged and the `msedge-tts` mock made constructable.
+
+### Security
+
+- `npm audit` goes from **42 advisories (1 critical, 37 high)** to **0** in both production and development dependencies: `sharp` clears the libvips/libheif CVEs, `wa-sticker-formatter` 5 removes the vulnerable `axios`/`image-size` chain, `zod` 4.6.7 fixes oversized-collection memory exhaustion, and Vitest 5 clears the `tinypool`/`vite` advisories.
+
 ## [8.6.2] - 2026-12-04
 
 ### Security
