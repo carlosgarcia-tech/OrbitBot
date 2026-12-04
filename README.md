@@ -46,7 +46,7 @@ flowchart TD
 
 **The key benefit:** adding a new command means creating one file. The `PluginLoader` discovers and registers it automatically at startup (lazy-loading non-critical categories), and a static uniqueness test guarantees that no two commands ever collide on a name or an alias — so no command can silently shadow another.
 
-**Resilient lifecycle:** the bot process is supervised — crashes restart with backoff, flood-limit restart storms, and the renderer (tsx) reports "ready" over IPC only after a real WhatsApp handshake.
+**Resilient lifecycle:** the bot process is supervised — crashes restart with backoff, flood-limit restart storms, and the bot child (tsx in development, compiled `dist` in production) reports "ready" over IPC only after a real WhatsApp handshake.
 
 ---
 
@@ -294,6 +294,8 @@ Useful scripts:
 | `npm start`                   | Supervisor + bot (interactive auth menu) |
 | `npm run qr` / `npm run code` | start with QR or pairing code            |
 | `npm run dev`                 | tsx watch, hot-reload                    |
+| `npm run build`               | compile TypeScript to `dist/`            |
+| `npm run start:dist`          | run the compiled build (`ORBIT_RUNTIME=dist`) |
 | `npm run check`               | typecheck + lint + format check          |
 | `npm test`                    | full Vitest suite (~1300 tests)          |
 | `npm run test:coverage`       | coverage report                          |

@@ -29,6 +29,14 @@ jobs:
       - name: Build project
         run: npm run build
 
+      - name: Smoke-test compiled entry
+        run: |
+          node --input-type=module -e "import('./dist/utils/runtimeEntry.js').then(m => { if (typeof m.resolveBotEntry !== 'function') process.exit(1); })"
+          if grep -REn "from ['\"]@(/|config/|core/|commands/|services/|utils/|types/)|import\\(['\"]@(/|config/|core/|commands/|services/|utils/|types/)" --include='*.js' dist; then
+            echo "Compiled output still contains unresolved path aliases" >&2
+            exit 1
+          fi
+
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -59,7 +67,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
 
       - name: Install dependencies

@@ -1,4 +1,4 @@
-FROM node:24-bookworm-slim AS deps
+FROM node:24-bookworm-slim AS build
 
 WORKDIR /app
 
@@ -18,6 +18,12 @@ ENV SHARP_IGNORE_GLOBAL_LIBVIPS=1
 # disk instead of re-downloading 600+ packages (~527s on a slow link, ~12s
 # warm). The mount is not committed to the image, only /app/node_modules is.
 RUN --mount=type=cache,target=/root/.npm,sharing=locked npm ci
+
+# Compile once in the build stage so the runner ships JavaScript, not tsx.
+# The prune afterwards drops the compiler and test tooling from the runtime layer.
+COPY tsconfig.json ./
+COPY src/ ./src/
+RUN npm run build && npm prune --omit=dev
 
 FROM node:24-bookworm-slim AS runner
 
@@ -73,10 +79,10 @@ RUN groupadd --system --gid 1001 orbit \
     && chmod 777 /var/cache/fontconfig \
     && fc-cache -f
 
-COPY --from=deps /app/node_modules ./node_modules
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
 COPY tsconfig.json ./
 COPY package.json ./
-COPY src/ ./src/
 COPY panel/ ./panel/
 COPY data/ ./data/
 
@@ -94,6 +100,7 @@ ARG REDIS_PORT=6379
 
 ENV NODE_ENV=production \
     AUTH_MODE=qr \
+    ORBIT_RUNTIME=dist \
     FONTCONFIG_CACHE=/home/orbit/.cache/fontconfig \
     DOCKER_MODE=true \
     USE_REDIS=${USE_REDIS} \
@@ -106,4 +113,4 @@ ENV ASSETS_DIR=/app/data/assets
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
     CMD curl -f http://localhost:3000/api/health || exit 1
 
-CMD ["node_modules/.bin/tsx", "src/orbit.ts", "qr"]
+CMD ["node", "dist/orbit.js", "qr"]
