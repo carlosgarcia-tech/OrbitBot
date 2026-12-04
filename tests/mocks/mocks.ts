@@ -186,17 +186,3 @@ export const createMockGroup = (overrides: Partial<GroupSettings> = {}): GroupSe
   updatedAt: Date.now(),
   ...overrides,
 });
-
-export const mockServiceManager = (services: MockServices): void => {
-  vi.mock('../../src/services/system/Servicemanager.js', () => ({
-    serviceManager: {
-      userService: services.userService,
-      levelService: services.levelService,
-      groupService: {
-        getGroup: vi.fn().mockResolvedValue({
-          antiSpam: { enabled: true, maxMessages: 5, timeWindow: 60 },
-        }),
-      },
-    },
-  }));
-};

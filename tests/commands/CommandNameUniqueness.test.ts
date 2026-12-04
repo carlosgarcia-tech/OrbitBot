@@ -221,6 +221,7 @@ describe('Command name and alias uniqueness', () => {
 
   it(
     'the full PluginLoader registry produces no name/alias collisions',
+    { timeout: 120_000 },
     async () => {
       const { PluginLoader } = await import('../../src/core/PluginLoader');
       const loader = PluginLoader.getInstance();
@@ -247,6 +248,5 @@ describe('Command name and alias uniqueness', () => {
       expect(dupNames, 'names duplicados en el registro real').toEqual([]);
       expect(dupAliases, 'aliases duplicados en el registro real').toEqual([]);
     },
-    { timeout: 120_000 },
   );
 });

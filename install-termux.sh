@@ -6,7 +6,7 @@
 #
 # Author: Carlos G (@carlosgarcia-tech)
 # Version: read dynamically from package.json
-# Compatibility: Termux (Android 7.0+), Node.js 20+
+# Compatibility: Termux (Android 7.0+), Node.js 24+
 #
 # One-command install (freshly installed Termux):
 #   pkg install -y git && git clone https://github.com/carlosgarcia-tech/OrbitBot.git && cd OrbitBot && bash install-termux.sh
@@ -37,7 +37,7 @@ INSTALL_MODE="full"
 TERMUX_SHARE="/data/data/com.termux/files/usr"
 CURRENT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOG_FILE="$CURRENT_DIR/install-termux.log"
-NODE_MAJOR_MIN=20
+NODE_MAJOR_MIN=24
 
 # Bot version, read from package.json (without depending on node/jq,
 # which may not be installed yet when the installer starts)
@@ -282,7 +282,7 @@ install_nodejs_deps() {
 
     cd "$CURRENT_DIR"
 
-    # Check Node.js version (the project requires >= 20)
+    # Check Node.js version (the project requires >= 24)
     if command -v node &> /dev/null; then
         NODE_MAJOR=$(node -p 'process.versions.node.split(".")[0]')
         if [ "$NODE_MAJOR" -lt "$NODE_MAJOR_MIN" ]; then
@@ -505,7 +505,7 @@ ${BOLD}🐛 Troubleshooting:${NC}
    • Permission errors: termux-setup-storage
    • View logs: cat install-termux.log
    • Reinstall deps: rm -rf node_modules && npm install && npm run postinstall
-   • Old Node: pkg upgrade nodejs  (Node 20+ required)
+   • Old Node: pkg upgrade nodejs  (Node 24+ required)
 
 EOF
 }
