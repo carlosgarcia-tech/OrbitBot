@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [8.6.2] - 2026-12-04
+
+### Security
+
+- The web panel now requires `PANEL_WEBHOOK_TOKEN` on every `/api` endpoint except `/api/health`, which stays public for container healthchecks. Previously the stats, slots, logs, command metrics and settings reads were unauthenticated and exposed runtime data, masked phone numbers and slot ownership.
+- CORS no longer defaults to `*`. An unset `PANEL_ALLOWED_ORIGINS` now means same-origin only; cross-origin hosts must be listed explicitly, and configuring `*` logs a startup warning.
+
 ## [8.6.1] - 2026-12-04
 
 ### Fixed
