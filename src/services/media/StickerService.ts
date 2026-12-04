@@ -959,8 +959,10 @@ export class StickerService {
       '-loop',
       '0',
       '-an',
-      '-vsync',
-      '0',
+      // ffmpeg 5.1+ renamed -vsync to -fps_mode, and ffmpeg 9 removed the old
+      // flag entirely. `passthrough` is the equivalent of the old `-vsync 0`.
+      '-fps_mode',
+      'passthrough',
       '-t',
       String(seconds),
       output,
