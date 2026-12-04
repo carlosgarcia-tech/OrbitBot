@@ -25,15 +25,15 @@ const testSchema = z.object({
   MAX_RECONNECT_ATTEMPTS: z
     .string()
     .transform(val => parseInt(val) || 10)
-    .default('10'),
+    .default(10),
   AUTO_RECONNECT: z
     .string()
     .transform(val => val === 'true')
-    .default('true'),
+    .default(true),
   CACHE_ENABLED: z
     .string()
     .transform(val => val === 'true')
-    .default('true'),
+    .default(true),
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('info'),
 });
 
