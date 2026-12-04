@@ -161,7 +161,7 @@ An optional Express 5 panel (`PanelServer`) exposes health metrics and webhook r
 | Runtime            | Node.js 24+                      |                                               |
 | WhatsApp           | Baileys v7                       | Low-level WA Web multi-device protocol        |
 | AI                 | Groq SDK (LLaMA 3)               | Circuit-breaker protected provider            |
-| Primary DB         | SQLite (sql.js)                  | Zero-config repositories layer                |
+| Primary DB         | SQLite (node:sqlite, WAL)        | Zero-config repositories layer                |
 | Alternative DB     | JSON stores / MongoDB            | `DB_TYPE` switchable adapters                 |
 | Cache              | In-memory LRU · Redis (optional) | Rate limiting, dedupe, AI response cache      |
 | Panel / webhooks   | Express 5 + helmet + cors        | Metrics and integration endpoints             |

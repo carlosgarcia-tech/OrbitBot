@@ -72,7 +72,7 @@ export class SQLiteAdapter extends Database {
   /** No-op: the shared engine is already open by the time this runs. */
   async connect(): Promise<void> {}
 
-  /** Flushes the in-memory engine to disk, since sql.js is not write-through. */
+  /** Flushes pending WAL pages before shutdown; statements are already durable. */
   async disconnect(): Promise<void> {
     this.getDb().forceSave();
   }

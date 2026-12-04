@@ -285,9 +285,9 @@ free → reserved → pending → linking → connected
 
 ### 5.1 Motor y archivo
 
-- **SQLite vía `sql.js` (WebAssembly)**, en memoria, volcada a disco — no es better-sqlite3.
+- **SQLite vía `node:sqlite` (`DatabaseSync`) con WAL**, integrado en Node 24 — sin módulo nativo, compatible con Termux/arm64.
 - Archivo único: **`./storage/database/orbit.db`** (`DB_PATH`).
-- Autosave cada 30s si hubo cambios + `forceSave()`; guardado atómico (tmp + rename).
+- Cada commit es durable (WAL); `forceSave()` solo hace checkpoint antes de apagar.
 - Migraciones append-only en tabla `_migrations` (versiones 1–24), `src/repositories/Database.ts`.
 
 ### 5.2 ¿Bot principal y subbots comparten DB?

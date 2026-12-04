@@ -9,7 +9,7 @@
  * 2. The process runs in an isolated temp cwd: the empty session, the
  *    database (`storage/`) and the JSON stores of `data/` land there and not
  *    in the repository. `DB_TYPE=json` avoids starting the SQLite engine of
- *    ServiceManager; the repository manager (sql.js) does initialize
+ *    ServiceManager; the repository manager (node:sqlite) does initialize
  *    because the pipeline uses it (dedupe, runtime state).
  *
  * The resulting bot is the production one: same middlewares, same command
