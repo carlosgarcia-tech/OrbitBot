@@ -2,6 +2,10 @@
 set -e
 # Single source of truth for the version: package.json (overridable as 2nd arg).
 PKG_VERSION=$(node -p "require('./package.json').version" 2>/dev/null || echo "8.3.0")
+# The web panel is internal by default: publish it on loopback only. Override
+# PANEL_BIND (e.g. a LAN IP) in the shell or .env-compatible environment.
+PANEL_BIND="${PANEL_BIND:-127.0.0.1}"
+PANEL_PORT="${PANEL_PORT:-3000}"
 NEON_GREEN='\033[38;5;82m'
 MATRIX='\033[38;5;46m'
 ELECTRIC='\033[38;5;51m'
@@ -451,12 +455,13 @@ launch_orbit() {
     -e DATA_PATH=/app/data \
     -e SUBBOT_SESSIONS_PATH=/app/subbot-sessions \
     -e ASSETS_DIR=/app/static/assets \
+    -e PANEL_HOST=0.0.0.0 \
     -v orbit_session:/app/orbitsession \
     -v orbit_database:/app/data \
     -v orbit_storage:/app/storage \
     -v orbit_subbot_sessions:/app/subbot-sessions \
     -v orbit_temp:/app/temp \
-    -p 3000:3000 \
+    -p "${PANEL_BIND}:${PANEL_PORT}:3000" \
     --user 1001:1001 \
     --memory=4g \
     --cpus=1.5 \
@@ -664,7 +669,7 @@ if $UPDATE_MODE; then
   blank
 
   launch_orbit || fail "No se pudo arrancar el contenedor orbit (ver error arriba)"
-  ok "OrbitBot ${LIME}${BOLD}ONLINE${NC}  ${GHOST}·${NC}  ${NEON_YELLOW}${BOLD}v${VERSION}${NC}  ${GHOST}·${NC}  ${GHOST}:3000${NC}"
+  ok "OrbitBot ${LIME}${BOLD}ONLINE${NC}  ${GHOST}·${NC}  ${NEON_YELLOW}${BOLD}v${VERSION}${NC}  ${GHOST}·${NC}  ${GHOST}${PANEL_BIND}:${PANEL_PORT}${NC}"
 
   step 4 "Verificando datos post-deploy"
   MAX=30; attempt=0
@@ -834,7 +839,7 @@ else
   acquire_image
   blank
   launch_orbit || fail "No se pudo arrancar el contenedor orbit (ver error arriba)"
-  ok "OrbitBot ${LIME}${BOLD}ONLINE${NC}  ${GHOST}·${NC}  ${NEON_YELLOW}${BOLD}:3000${NC}"
+  ok "OrbitBot ${LIME}${BOLD}ONLINE${NC}  ${GHOST}·${NC}  ${NEON_YELLOW}${BOLD}${PANEL_BIND}:${PANEL_PORT}${NC}"
   blank; sleep 0.2
   matrix_rain 3; blank
   box_top    "$NEON_GREEN"
@@ -843,7 +848,7 @@ else
   box_empty  "$NEON_GREEN"
   box_divider "$NEON_GREEN"
   box_line   "$NEON_GREEN" "${GHOST}orbit    ${NC}${NEON_GREEN}${BOLD}● RUNNING${NC}    ${GHOST}·${NC}  ${GHOST}orbit-redis ${NC}${NEON_GREEN}${BOLD}● RUNNING${NC}"
-  box_line   "$NEON_GREEN" "${GHOST}port        ${NC}${NEON_YELLOW}${BOLD}:3000${NC}        ${GHOST}·${NC}  ${GHOST}version     ${NC}${ELECTRIC}${BOLD}v${VERSION}${NC}"
+  box_line   "$NEON_GREEN" "${GHOST}port        ${NC}${NEON_YELLOW}${BOLD}${PANEL_BIND}:${PANEL_PORT}${NC}        ${GHOST}·${NC}  ${GHOST}version     ${NC}${ELECTRIC}${BOLD}v${VERSION}${NC}"
   box_line   "$NEON_GREEN" "${GHOST}network     ${NC}${DIM}orbit-network${NC}   ${GHOST}·${NC}  ${GHOST}elapsed     ${NC}${DIM}$(elapsed)${NC}"
   box_line   "$NEON_GREEN" "${GHOST}persist     ${NC}${LIME}${BOLD}● ENABLED${NC}     ${GHOST}·${NC}  ${GHOST}volumes     ${NC}${NEON_GREEN}${BOLD}● ACTIVE${NC}"
   box_line   "$NEON_GREEN" "${GHOST}subbots     ${NC}${LIME}${BOLD}● VOLUMEN DEDICADO${NC}  ${GHOST}·${NC}  ${GHOST}redis-aof   ${NC}${NEON_GREEN}${BOLD}● ON${NC}"

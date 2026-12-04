@@ -41,10 +41,13 @@ export interface PanelConfig {
  * Evaluated per call (not at module load) so tests and late `process.env`
  * mutations see the current values.
  */
-function buildDefaultConfig(): PanelConfig {
+export function buildDefaultConfig(): PanelConfig {
   return {
     port: process.env.PANEL_PORT ? parseInt(process.env.PANEL_PORT) : 3000,
-    host: process.env.PANEL_HOST || '0.0.0.0',
+    // Internal by default: bare-metal installs bind loopback. Containers opt
+    // into 0.0.0.0 explicitly because the published host port needs it, and
+    // both Compose and deploy.sh publish that port on 127.0.0.1 only.
+    host: process.env.PANEL_HOST || '127.0.0.1',
     webhookToken: env.PANEL_WEBHOOK_TOKEN || '',
     // Empty means same-origin only; operators opt into cross-origin hosts with
     // an explicit comma-separated allow-list.
