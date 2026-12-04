@@ -41,31 +41,31 @@ const envSchema = z.object({
   MIN_BET_AMOUNT: z
     .string()
     .transform(val => parseInt(val) || 50)
-    .default('50'),
+    .default(50),
 
   /** Maximum bet amount for economy commands */
   MAX_BET_AMOUNT: z
     .string()
     .transform(val => parseInt(val) || 100000)
-    .default('100000'),
+    .default(100000),
 
   /** VIP max bet amount */
   VIP_MAX_BET_AMOUNT: z
     .string()
     .transform(val => parseInt(val) || 500000)
-    .default('500000'),
+    .default(500000),
 
   /** Minimum transfer amount */
   MIN_TRANSFER_AMOUNT: z
     .string()
     .transform(val => parseInt(val) || 100)
-    .default('100'),
+    .default(100),
 
   /** Maximum transfer amount */
   MAX_TRANSFER_AMOUNT: z
     .string()
     .transform(val => parseInt(val) || 50000)
-    .default('50000'),
+    .default(50000),
 
   /** Bot display name */
   BOT_NAME: z.string().default('OrbitBot'),
@@ -105,7 +105,7 @@ const envSchema = z.object({
   USE_PAIRING_CODE: z
     .string()
     .transform(val => val === 'true')
-    .default('false'),
+    .default(false),
 
   /** Phone number for pairing code authentication (include country code) */
   PHONE_NUMBER: z.string().default(''),
@@ -123,25 +123,25 @@ const envSchema = z.object({
   MAX_RECONNECT_ATTEMPTS: z
     .string()
     .transform(val => parseInt(val) || 10)
-    .default('10'),
+    .default(10),
 
   /** Enable automatic reconnection */
   AUTO_RECONNECT: z
     .string()
     .transform(val => val === 'true')
-    .default('true'),
+    .default(true),
 
   /** Enable in-memory caching */
   CACHE_ENABLED: z
     .string()
     .transform(val => val === 'true')
-    .default('true'),
+    .default(true),
 
   /** Enable anti-spam middleware */
   ANTI_SPAM: z
     .string()
     .transform(val => val === 'true')
-    .default('true'),
+    .default(true),
 
   /** Groq API key for AI features (get free at https://console.groq.com/keys) */
   GROQ_API_KEY: z.string().optional(),
@@ -171,97 +171,97 @@ const envSchema = z.object({
   CONNECT_TIMEOUT: z
     .string()
     .transform(val => parseInt(val) || 90000)
-    .default('90000'),
+    .default(90000),
 
   /** Keep-alive interval in milliseconds */
   KEEP_ALIVE_INTERVAL: z
     .string()
     .transform(val => parseInt(val) || 25000)
-    .default('25000'),
+    .default(25000),
 
   /** Maximum quick restarts before forced delay (orbit.ts) */
   MAX_QUICK_RESTARTS: z
     .string()
     .transform(val => parseInt(val) || 5)
-    .default('5'),
+    .default(5),
 
   /** Time window for quick restarts in milliseconds */
   RESTART_WINDOW_MS: z
     .string()
     .transform(val => parseInt(val) || 120000)
-    .default('120000'),
+    .default(120000),
 
   /** Maximum restart delay in milliseconds */
   MAX_RESTART_DELAY_MS: z
     .string()
     .transform(val => parseInt(val) || 30000)
-    .default('30000'),
+    .default(30000),
 
   /** Forced restart wait time after too many quick restarts */
   FORCE_RESTART_WAIT_MS: z
     .string()
     .transform(val => parseInt(val) || 60000)
-    .default('60000'),
+    .default(60000),
 
   /** Retry delay in milliseconds */
   RETRY_DELAY: z
     .string()
     .transform(val => parseInt(val) || 200)
-    .default('200'),
+    .default(200),
 
   /** Maximum database cache size */
   DB_CACHE_MAX_SIZE: z
     .string()
     .transform(val => parseInt(val) || 10000)
-    .default('10000'),
+    .default(10000),
 
   /** Database save delay in milliseconds */
   DB_SAVE_DELAY: z
     .string()
     .transform(val => parseInt(val) || 2000)
-    .default('2000'),
+    .default(2000),
 
   /** Database force save interval in milliseconds */
   DB_FORCE_SAVE_INTERVAL: z
     .string()
     .transform(val => parseInt(val) || 30000)
-    .default('30000'),
+    .default(30000),
 
   /** Maximum commands per minute per user */
   MAX_COMMANDS_PER_MINUTE: z
     .string()
     .transform(val => parseInt(val) || 10)
-    .default('10'),
+    .default(10),
 
   /** Maximum media file size in bytes (default: 50MB) */
   MAX_MEDIA_SIZE: z
     .string()
     .transform(val => parseInt(val) || 52428800)
-    .default('52428800'),
+    .default(52428800),
 
   /** Automatically mark messages as read */
   AUTO_READ: z
     .string()
     .transform(val => val === 'true')
-    .default('false'),
+    .default(false),
 
   /** Enable self-reply for bot messages */
   SELF_REPLY: z
     .string()
     .transform(val => val === 'true')
-    .default('false'),
+    .default(false),
 
   /** Maximum messages per minute per group (global rate limit) */
   GROUP_RATE_LIMIT_MAX_MESSAGES: z
     .string()
     .transform(val => parseInt(val) || 30)
-    .default('30'),
+    .default(30),
 
   /** Rate limit window in milliseconds (default: 1 minute) */
   GROUP_RATE_LIMIT_WINDOW_MS: z
     .string()
     .transform(val => parseInt(val) || 60000)
-    .default('60000'),
+    .default(60000),
 
   /** Whitelisted group JIDs (comma separated) */
   RATE_LIMIT_WHITELIST_GROUPS: z
@@ -281,25 +281,25 @@ const envSchema = z.object({
   FLOOD_MAX_MESSAGES_PER_SECOND: z
     .string()
     .transform(val => parseInt(val) || 3)
-    .default('3'),
+    .default(3),
 
   /** Flood check window in milliseconds */
   FLOOD_WINDOW_MS: z
     .string()
     .transform(val => parseInt(val) || 1000)
-    .default('1000'),
+    .default(1000),
 
   /** Maximum AI conversation sessions */
   MAX_AI_SESSIONS: z
     .string()
     .transform(val => parseInt(val) || 1000)
-    .default('1000'),
+    .default(1000),
 
   /** Enable Redis for cache and persistence (use in Docker) */
   USE_REDIS: z
     .string()
     .transform(val => val === 'true')
-    .default('false'),
+    .default(false),
 
   /** Redis connection URL */
   REDIS_URL: z.string().default('redis://localhost:6379'),
