@@ -22,7 +22,7 @@
   - `sqlite` (**default**) → `src/services/database/SQLiteAdapter.ts`
   - `json` → `src/services/database/JsonDatabase.ts` → escribe `data/database.json`
   - `mongodb` → `src/services/database/MongoDatabase.ts`
-- **Motor SQLite real:** `src/repositories/Database.ts` — `getDatabase()`/`DatabaseManager` usa **sql.js en memoria** volcado a disco en `./storage/database/orbit.db` (guardado periódico + `forceSave()` al apagar, escritura atómica tmp+rename). Versionado de esquema en la tabla `_migrations`, migraciones append-only v1–v24.
+- **Motor SQLite real:** `src/repositories/Database.ts` — `getDatabase()`/`DatabaseManager` usa **`node:sqlite` (`DatabaseSync`) con WAL** sobre `./storage/database/orbit.db`. Las escrituras son durables al commitear (sin autosave ni volcado completo); `forceSave()` solo hace checkpoint del WAL. Versionado de esquema en la tabla `_migrations`, migraciones append-only v1–v24.
 - **Durabilidad en modo JSON:** `src/services/database/BatchWriter.ts` agrupa escrituras pequeñas (cada 2s, máx 50) en un WAL en `data/wal/pending_writes.json`, que se re-playa al arrancar (WAL corrupto se descarta).
 
 ### A.2. Tablas SQLite (por migración)

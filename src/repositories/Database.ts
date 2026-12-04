@@ -5,16 +5,17 @@
  * Provides connection management, migrations, and query helpers.
  *
  * NO Redis dependency - SQLite as single source of truth.
- * Uses sql.js (WebAssembly) for cross-platform compatibility (Termux/Docker/Linux).
+ * Uses Node's built-in `node:sqlite` (DatabaseSync) with WAL enabled, so writes
+ * are durable without the export-every-30s cycle sql.js needed. It also avoids
+ * a native module, which keeps Termux/arm64 installs working.
  *
  * @author **Carlos G**
  * @created 2026-04-07
  */
 
-import initSqlJs from 'sql.js';
-import type { Database as SqlJsDatabase } from 'sql.js';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, rmSync } from 'fs';
-import { join } from 'path';
+import { DatabaseSync } from 'node:sqlite';
+import { existsSync, mkdirSync } from 'fs';
+import { dirname, join } from 'path';
 import { logger, logError } from '@/utils/logger.js';
 
 const DB_DIR = './storage/database';
@@ -38,7 +39,7 @@ export interface Migration {
    * Optional JS runner for statements SQLite cannot make idempotent
    * (e.g. ALTER TABLE ADD COLUMN, which throws if the column exists).
    */
-  custom?: (db: SqlJsDatabase) => void;
+  custom?: (db: DatabaseSync) => void;
 }
 
 /**
@@ -473,12 +474,14 @@ const MIGRATIONS: Migration[] = [
     version: 23,
     name: 'add_quiz_stats_column',
     up: '',
-    custom: (db: SqlJsDatabase): void => {
+    custom: (db: DatabaseSync): void => {
       // ADD COLUMN is not idempotent in SQLite: check before altering.
-      const cols = db.exec('PRAGMA table_info(users)');
-      const existing: string[] = cols.length > 0 ? cols[0].values.map(row => String(row[1])) : [];
+      const existing = db
+        .prepare('PRAGMA table_info(users)')
+        .all()
+        .map(row => String((row as { name: unknown }).name));
       if (existing.length > 0 && !existing.includes('quizStats')) {
-        db.run('ALTER TABLE users ADD COLUMN quizStats TEXT');
+        db.exec('ALTER TABLE users ADD COLUMN quizStats TEXT');
       }
     },
   },
@@ -486,11 +489,13 @@ const MIGRATIONS: Migration[] = [
     version: 24,
     name: 'add_bot_runtime_state_missing_columns',
     up: '',
-    custom: (db: SqlJsDatabase): void => {
+    custom: (db: DatabaseSync): void => {
       // Columns used by RuntimeStateRepository (Watchdog/Recovery/Quarantine)
       // that were never created by migration v9.
-      const cols = db.exec('PRAGMA table_info(bot_runtime_state)');
-      const existing: string[] = cols.length > 0 ? cols[0].values.map(row => String(row[1])) : [];
+      const existing = db
+        .prepare('PRAGMA table_info(bot_runtime_state)')
+        .all()
+        .map(row => String((row as { name: unknown }).name));
       if (existing.length === 0) return;
       const additions: Array<[string, string]> = [
         ['error_count_total', 'INTEGER DEFAULT 0'],
@@ -500,7 +505,7 @@ const MIGRATIONS: Migration[] = [
       ];
       for (const [column, definition] of additions) {
         if (!existing.includes(column)) {
-          db.run(`ALTER TABLE bot_runtime_state ADD COLUMN ${column} ${definition}`);
+          db.exec(`ALTER TABLE bot_runtime_state ADD COLUMN ${column} ${definition}`);
         }
       }
     },
@@ -518,22 +523,21 @@ export interface QueryOptions {
   params?: unknown[];
 }
 
+/** Values accepted by `node:sqlite` bound parameters. */
+type SqlValue = string | number | bigint | null | Uint8Array;
+
 /**
- * Singleton wrapper around an in-memory sql.js database backed by a file.
+ * Singleton wrapper around a SQLite database opened with `node:sqlite`.
  *
- * sql.js keeps the whole database in memory and requires an explicit export to
- * disk, so durability is handled here: writes mark the instance dirty and a
- * timer flushes them, with every mutation also bumping the dirty flag so nothing
- * is lost when `close()` runs.
+ * WAL mode is enabled on open, so every committed statement is already on disk:
+ * there is no export timer, no dirty flag and no whole-file rewrite. `forceSave`
+ * only checkpoints the WAL to keep the main file compact before shutdown.
  */
 class DatabaseManager {
   private static _instance: DatabaseManager;
-  private db: SqlJsDatabase | null = null;
+  private db: DatabaseSync | null = null;
   private config: DatabaseConfig;
   private _initialized = false;
-  private saveInterval: ReturnType<typeof setInterval> | null = null;
-  /** True when in-memory state has diverged from the file on disk. */
-  private dirty = false;
 
   private constructor(config: DatabaseConfig = {}) {
     this.config = {
@@ -550,34 +554,48 @@ class DatabaseManager {
     return DatabaseManager._instance;
   }
 
+  /** Builds an independent manager, for tests and tooling that need their own file. */
+  static create(config?: DatabaseConfig): DatabaseManager {
+    return new DatabaseManager(config);
+  }
+
   async initialize(): Promise<void> {
     if (this._initialized) return;
 
     try {
-      const SQL = await initSqlJs();
-
-      if (!existsSync(DB_DIR)) {
-        mkdirSync(DB_DIR, { recursive: true });
-      }
-
       const dbPath = this.config.path ?? DB_PATH;
-      if (existsSync(dbPath)) {
-        const buffer = readFileSync(dbPath);
-        this.db = new SQL.Database(buffer);
-        logger.debug('📂 Database loaded from disk');
-      } else {
-        this.db = new SQL.Database();
-        logger.debug('🆕 New database created');
+
+      if (!existsSync(dbPath)) {
+        if (this.config.mustExist) {
+          throw new Error(`Database file not found: ${dbPath}`);
+        }
+        mkdirSync(dirname(dbPath), { recursive: true });
       }
 
+      this.db = new DatabaseSync(dbPath);
+      this.applyPragmas();
       await this.runMigrations();
-      this.startAutoSave();
       this._initialized = true;
       logger.debug('✅ Database initialized');
     } catch (error) {
       logError('[Database] Initialization failed', error);
       throw error;
     }
+  }
+
+  /**
+   * WAL keeps readers and the writer from blocking each other and makes every
+   * commit durable without a manual flush. `busy_timeout` absorbs the brief
+   * lock contention of concurrent repositories.
+   */
+  private applyPragmas(): void {
+    if (!this.db) return;
+    this.db.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA synchronous = NORMAL;
+      PRAGMA busy_timeout = 5000;
+      PRAGMA foreign_keys = ON;
+    `);
   }
 
   /**
@@ -589,7 +607,7 @@ class DatabaseManager {
     if (!this.db) return;
 
     try {
-      this.db.run(`
+      this.db.exec(`
         CREATE TABLE IF NOT EXISTS _migrations (
           version INTEGER PRIMARY KEY,
           name TEXT NOT NULL,
@@ -597,28 +615,24 @@ class DatabaseManager {
         );
       `);
 
-      const result = this.db.exec('SELECT version FROM _migrations ORDER BY version');
-      const appliedVersions =
-        result.length > 0
-          ? result[0].values.map((v: (number | string | null | Uint8Array)[]) => v[0] as number)
-          : [];
+      const applied = this.db
+        .prepare('SELECT version FROM _migrations ORDER BY version')
+        .all()
+        .map(row => Number((row as { version: unknown }).version));
 
       for (const migration of MIGRATIONS) {
-        if (!appliedVersions.includes(migration.version)) {
-          logger.debug(`🔄 Running migration v${migration.version}: ${migration.name}`);
-          if (migration.custom) {
-            migration.custom(this.db);
-          } else {
-            this.db.run(migration.up);
-          }
-          this.db.run('INSERT INTO _migrations (version, name, applied_at) VALUES (?, ?, ?)', [
-            migration.version,
-            migration.name,
-            new Date().toISOString(),
-          ]);
-          this.markDirty();
-          logger.debug(`✅ Migration v${migration.version} applied successfully`);
+        if (applied.includes(migration.version)) continue;
+
+        logger.debug(`🔄 Running migration v${migration.version}: ${migration.name}`);
+        if (migration.custom) {
+          migration.custom(this.db);
+        } else {
+          this.db.exec(migration.up);
         }
+        this.db
+          .prepare('INSERT INTO _migrations (version, name, applied_at) VALUES (?, ?, ?)')
+          .run(migration.version, migration.name, new Date().toISOString());
+        logger.debug(`✅ Migration v${migration.version} applied successfully`);
       }
     } catch (error) {
       logError('[Database] Migration failed', error);
@@ -626,53 +640,16 @@ class DatabaseManager {
     }
   }
 
-  private startAutoSave(): void {
-    this.saveInterval = setInterval(() => {
-      if (this.dirty) {
-        this.saveToFile();
-      }
-    }, 30000);
-  }
-
-  private markDirty(): void {
-    this.dirty = true;
-  }
-
-  forceSave(): void {
-    this.saveToFile();
-  }
-
   /**
-   * Exports the in-memory database to disk atomically (temp file + rename), so a
-   * crash mid-write can never leave a truncated database behind. A failed rename
-   * removes the orphaned temp file rather than leaking it on every flush.
+   * Checkpoints the WAL into the main database file. Statements are already
+   * durable; this only keeps the `-wal` sidecar from growing between restarts.
    */
-  private saveToFile(): void {
+  forceSave(): void {
     if (!this.db) return;
-    const dbPath = this.config.path ?? DB_PATH;
-    const tmpPath = `${dbPath}.tmp`;
     try {
-      const data = this.db.export();
-      const buffer = Buffer.from(data);
-      // Atomic write: write to a temp file then rename. If the process dies
-      // mid-write, the original DB file stays intact instead of being truncated.
-      writeFileSync(tmpPath, buffer);
-      try {
-        rmSync(dbPath, { force: true });
-      } catch (error) {
-        logger.debug(`[Database] Could not remove old db file before rename:`, error);
-      }
-      renameSync(tmpPath, dbPath);
-      this.dirty = false;
-      logger.debug('💾 Database saved to disk');
+      this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
     } catch (error) {
-      logError('[Database] Save to file failed', error);
-      // Clean up the orphaned temp file if rename did not happen.
-      try {
-        if (existsSync(tmpPath)) rmSync(tmpPath, { force: true });
-      } catch (cleanupError) {
-        logger.debug(`[Database] Orphaned tmp cleanup failed:`, cleanupError);
-      }
+      logger.debug('[Database] WAL checkpoint failed:', error);
     }
   }
 
@@ -684,44 +661,29 @@ class DatabaseManager {
     if (!this.db) throw new Error('Database not initialized');
 
     try {
-      this.db.run(sql, options.params as (string | number | Uint8Array | null)[]);
-      const lastIdResult = this.db.exec('SELECT last_insert_rowid()');
-      const changesResult = this.db.exec('SELECT changes()');
+      const statement = this.db.prepare(sql);
+      const params = (options.params ?? []) as SqlValue[];
+      const result = statement.run(...params);
 
-      const lastInsertRowid = lastIdResult.length > 0 ? Number(lastIdResult[0].values[0][0]) : 0;
-      const changes = changesResult.length > 0 ? Number(changesResult[0].values[0][0]) : 0;
-
-      this.markDirty();
-      return { changes, lastInsertRowid };
+      return {
+        changes: Number(result.changes),
+        lastInsertRowid: Number(result.lastInsertRowid),
+      };
     } catch (error) {
       logError('[Database] Query failed', error);
       throw error;
     }
   }
 
-  /**
-   * Reads a single row, mapped from sql.js's column/value arrays into an object.
-   * Returns null for an empty result, and also on error (logged) so a broken
-   * query degrades to "no data" instead of taking down the caller.
-   */
+  /** Reads a single row, or null when there is no match. */
   fetchOne<T>(sql: string, options: QueryOptions = {}): T | null {
     if (!this.db) throw new Error('Database not initialized');
 
     try {
-      const result = this.db.exec(sql, options.params as (string | number | Uint8Array | null)[]);
-      if (result.length === 0 || result[0].values.length === 0) {
-        return null;
-      }
-
-      const columns = result[0].columns;
-      const values = result[0].values[0];
-      const row: Record<string, unknown> = {};
-
-      for (let i = 0; i < columns.length; i++) {
-        row[columns[i]] = values[i];
-      }
-
-      return row as T;
+      const statement = this.db.prepare(sql);
+      const params = (options.params ?? []) as SqlValue[];
+      const row = statement.get(...params);
+      return (row as T | undefined) ?? null;
     } catch (error) {
       logError('[Database] fetchOne failed', error);
       return null;
@@ -733,34 +695,19 @@ class DatabaseManager {
     if (!this.db) throw new Error('Database not initialized');
 
     try {
-      const result = this.db.exec(sql, options.params as (string | number | Uint8Array | null)[]);
-      if (result.length === 0) {
-        return [];
-      }
-
-      const columns = result[0].columns;
-      return result[0].values.map(values => {
-        const row: Record<string, unknown> = {};
-        for (let i = 0; i < columns.length; i++) {
-          row[columns[i]] = values[i];
-        }
-        return row as T;
-      });
+      const statement = this.db.prepare(sql);
+      const params = (options.params ?? []) as SqlValue[];
+      return statement.all(...params) as T[];
     } catch (error) {
       logError('[Database] fetchAll failed', error);
       return [];
     }
   }
 
-  /** Flushes pending writes, stops the autosave timer and releases the engine. */
+  /** Checkpoints pending WAL pages and releases the engine. */
   close(): void {
-    if (this.saveInterval) {
-      clearInterval(this.saveInterval);
-    }
-    if (this.dirty) {
-      this.saveToFile();
-    }
     if (this.db) {
+      this.forceSave();
       this.db.close();
       this.db = null;
     }
@@ -776,7 +723,7 @@ class DatabaseManager {
     return true;
   }
 
-  getDb(): SqlJsDatabase {
+  getDb(): DatabaseSync {
     if (!this.db) throw new Error('Database not initialized');
     return this.db;
   }
