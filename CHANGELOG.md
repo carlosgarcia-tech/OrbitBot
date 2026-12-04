@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [8.6.1] - 2026-12-04
+
+### Fixed
+
+- `deploy.sh` no longer leaves the bot down when Redis is missing or unhealthy: it resolves and validates the Redis image (`REDIS_IMAGE`, with retries and a timeout), starts or restarts `orbit-redis` **before** swapping `orbit`, and waits for `PONG` so update mode never starts the bot against a missing Redis.
+- Subbot session migration now reads the volumes at their real mount points (`orbit_database/subbot-sessions` → `orbit_subbot_sessions`) and counts entries with `find`, so hidden files are included and empty volumes are no longer reported as populated.
+- `deploy.sh` validates Docker and `.env` before touching containers, creates the network and volumes up front, and prints the last 40 `orbit` logs when the container does not come up. Docker errors are surfaced instead of being discarded.
+
 ## [8.6.0] - 2026-12-01
 
 ### Added
