@@ -12,6 +12,15 @@ export default defineConfig({
       reporter: ['text', 'html', 'lcov'],
       include: ['src/**/*.ts'],
       exclude: ['src/**/*.test.ts', 'src/types/**', 'tests/**'],
+      // Floors sit just under the current suite (35.7% statements, 24.3%
+      // branches, 35.7% functions, 36.2% lines) so a new untested module or a
+      // dropped test fails CI instead of silently lowering coverage.
+      thresholds: {
+        statements: 35,
+        branches: 23.5,
+        functions: 35,
+        lines: 35.5,
+      },
     },
   },
   resolve: {
