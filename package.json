@@ -76,7 +76,7 @@
   "devDependencies": {
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
-    "@types/mathjs": "^9.4.1",
+    "@types/mathjs": "^9.4.2",
     "@types/node": "^24.19.4",
     "@types/qrcode-terminal": "^0.12.2",
     "@typescript-eslint/eslint-plugin": "^8.57.0",
