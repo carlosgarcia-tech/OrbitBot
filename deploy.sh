@@ -3,7 +3,8 @@ set -e
 # Single source of truth for the version: package.json (overridable as 2nd arg).
 PKG_VERSION=$(node -p "require('./package.json').version" 2>/dev/null || echo "8.3.0")
 # The web panel is internal by default: publish it on loopback only. Override
-# PANEL_BIND (e.g. a LAN IP) in the shell or .env-compatible environment.
+# PANEL_BIND (e.g. a LAN IP) when invoking the script, e.g.
+# `PANEL_BIND=192.168.1.10 ./deploy.sh`.
 PANEL_BIND="${PANEL_BIND:-127.0.0.1}"
 PANEL_PORT="${PANEL_PORT:-3000}"
 NEON_GREEN='\033[38;5;82m'
