@@ -13,6 +13,7 @@ import { createInterface } from 'readline';
 import { displayOrbitBanner, selectAuthMethod, ink } from './utils/cli.js';
 import { env } from './config/env.js';
 import { logger, logError } from '@/utils/logger.js';
+import { resolveBotEntry } from './utils/runtimeEntry.js';
 
 const SESSION_DIR = env.SESSION_PATH;
 const SESSION_CREDS = `${SESSION_DIR}/creds.json`;
@@ -93,7 +94,15 @@ function startBot(authMode: 'qr' | 'code'): void {
     }
   }
 
-  childProcess = spawn('node_modules/.bin/tsx', ['src/index.ts'], {
+  let entry;
+  try {
+    entry = resolveBotEntry();
+  } catch (error) {
+    logError('[orbit] Cannot resolve the bot entrypoint', error);
+    process.exit(1);
+  }
+
+  childProcess = spawn(entry.command, entry.args, {
     stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
     env: {
       ...process.env,
