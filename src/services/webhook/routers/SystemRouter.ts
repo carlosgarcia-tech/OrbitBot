@@ -27,6 +27,10 @@ export function createSystemRouter(webhookToken: string): Router {
     res.json({ status: 'ok', timestamp: Date.now(), uptime: process.uptime() });
   });
 
+  // Every remaining endpoint exposes runtime, infrastructure or PII data, so it
+  // requires the panel token. `/health` stays public for container probes.
+  router.use(requireApiToken(webhookToken));
+
   router.get('/health/detailed', async (_req: Request, res: Response) => {
     try {
       const memory = process.memoryUsage();
@@ -195,8 +199,8 @@ export function createSystemRouter(webhookToken: string): Router {
     });
   });
 
-  // Mutating endpoint: requires the API token (header or ?token= query).
-  router.post('/settings', requireApiToken(webhookToken), (req: Request, res: Response) => {
+  // The router-wide token gate above already covers this mutation.
+  router.post('/settings', (req: Request, res: Response) => {
     const { publicRequests, maxSlots } = req.body;
     if (typeof publicRequests === 'boolean') subBotDatabase.setPublicRequests(publicRequests);
     if (typeof maxSlots === 'number' && maxSlots > 0 && maxSlots <= 50)

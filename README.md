@@ -345,6 +345,8 @@ The old names (`.orbiton`, `.orbitoff`, `.orbitstatus`, `.boton`, `.botoff`, `.e
 | `USE_PAIRING_CODE`        | Pairing code instead of QR             | `true`       |
 | `PANEL_DISABLED`          | Disable the web panel                  | `false`      |
 | `PANEL_PORT`              | Panel HTTP port                        | `3000`       |
+| `PANEL_WEBHOOK_TOKEN`     | Panel API token (required for `/api`)  | —            |
+| `PANEL_ALLOWED_ORIGINS`   | Comma-separated CORS origins (`*` = any) | same-origin |
 | `ANTI_SPAM`               | Anti-spam/anti-flood enforcement       | `true`       |
 | `MAX_COMMANDS_PER_MINUTE` | Per-user command rate                  | `10`         |
 | `LOG_LEVEL`               | `error` / `warn` / `info` / `debug`    | `info`       |

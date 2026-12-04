@@ -24,6 +24,7 @@ import { createWebhookRouter } from './routers/WebhookRouter.js';
 import { createSlotRouter } from './routers/SlotRouter.js';
 import { createModerationRouter } from './routers/ModerationRouter.js';
 import { createGroupRouter } from './routers/GroupRouter.js';
+import { isOriginAllowed, parseAllowedOrigins } from './corsPolicy.js';
 
 export interface PanelConfig {
   port: number;
@@ -34,26 +35,36 @@ export interface PanelConfig {
   callbackSecret?: string;
 }
 
-const DEFAULT_CONFIG: PanelConfig = {
-  port: process.env.PANEL_PORT ? parseInt(process.env.PANEL_PORT) : 3000,
-  host: process.env.PANEL_HOST || '0.0.0.0',
-  webhookToken: env.PANEL_WEBHOOK_TOKEN || '',
-  allowedOrigins: process.env.PANEL_ALLOWED_ORIGINS?.split(',') || ['*'],
-  panelPath: process.env.PANEL_PATH || './panel',
-  callbackSecret: process.env.PANEL_CALLBACK_SECRET,
-};
+/**
+ * Builds the panel configuration from environment variables.
+ *
+ * Evaluated per call (not at module load) so tests and late `process.env`
+ * mutations see the current values.
+ */
+function buildDefaultConfig(): PanelConfig {
+  return {
+    port: process.env.PANEL_PORT ? parseInt(process.env.PANEL_PORT) : 3000,
+    host: process.env.PANEL_HOST || '0.0.0.0',
+    webhookToken: env.PANEL_WEBHOOK_TOKEN || '',
+    // Empty means same-origin only; operators opt into cross-origin hosts with
+    // an explicit comma-separated allow-list.
+    allowedOrigins: parseAllowedOrigins(process.env.PANEL_ALLOWED_ORIGINS),
+    panelPath: process.env.PANEL_PATH || './panel',
+    callbackSecret: process.env.PANEL_CALLBACK_SECRET,
+  };
+}
 
 function loadPanelConfig(): PanelConfig {
   const configPath = './data/panel-config.json';
   if (existsSync(configPath)) {
     try {
       const loaded = JSON.parse(readFileSync(configPath, 'utf-8'));
-      return { ...DEFAULT_CONFIG, ...loaded };
+      return { ...buildDefaultConfig(), ...loaded };
     } catch (error) {
       logError('[PanelServer]', error);
     }
   }
-  return DEFAULT_CONFIG;
+  return buildDefaultConfig();
 }
 
 export class PanelServer {
@@ -67,6 +78,11 @@ export class PanelServer {
     // env (zod-validated, reads .env) takes precedence over panel-config.json
     // so the dashboard and the routers always agree on the token.
     if (env.PANEL_WEBHOOK_TOKEN) this.config.webhookToken = env.PANEL_WEBHOOK_TOKEN;
+    if (this.config.allowedOrigins.includes('*')) {
+      logger.warn(
+        '[PanelServer] PANEL_ALLOWED_ORIGINS=* allows any website to call the API; set an explicit list in production',
+      );
+    }
     this.app = express();
     this.setupMiddleware();
     this.setupRoutes();
@@ -94,15 +110,7 @@ export class PanelServer {
           origin: string | undefined,
           callback: (err: Error | null, allow: boolean) => void,
         ) => {
-          if (
-            !origin ||
-            this.config.allowedOrigins.includes('*') ||
-            this.config.allowedOrigins.includes(origin)
-          ) {
-            callback(null, true);
-          } else {
-            callback(null, false);
-          }
+          callback(null, isOriginAllowed(origin, this.config.allowedOrigins));
         },
         credentials: true,
       }),
