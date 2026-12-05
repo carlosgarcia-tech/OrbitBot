@@ -173,6 +173,9 @@ jobs:
       - name: Install ffmpeg and webp
         run: sudo apt-get update && sudo apt-get install -y ffmpeg webp
 
+      - name: Run the Node-to-Rust integration test
+        run: npx vitest run tests/services/media/stickerSidecar.integration.test.ts
+
       - name: Run sticker baseline
         run: npm run sticker:benchmark -- --iterations 1 --out reports/sticker-baseline.json
 
