@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [10.1.0] - 2026-12-04
+
+### Added
+
+- Sticker pipeline metrics: p50/p95/p99 latency, Node CPU seconds, peak RSS, failure rate and output-size buckets, exposed at `GET /api/metrics/stickers` and shared with the benchmark CLI.
+- `npm run sticker:benchmark` measures the committed golden fixtures and writes a JSON report; `npm run sticker:parity` compares two outputs or self-checks TS against itself with SHA-256, duration and SSIM thresholds.
+- Nine golden fixtures (static, alpha, odd dimensions, oversize, 1 frame, animation, 60 frames, video, audio) plus their manifest and regeneration instructions.
+- `STICKER_ENGINE=ts|rust` flag. TypeScript remains the default; `rust` resolves to TS with an explicit fallback reason until the sidecar lands.
+- `docs/STICKER_BASELINE.md` (reference numbers and methodology) and `docs/STICKER_SIDECAR.md` (stdio framing, handshake, limits, error codes, packaging matrix and rollback plan).
+
+### Changed
+
+- Callers of the sticker pipeline now get a sample per public call; nested helpers are not counted twice.
+
 ## [10.0.0] - 2026-12-04
 
 ### Added

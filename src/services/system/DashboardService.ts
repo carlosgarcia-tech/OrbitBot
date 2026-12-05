@@ -27,6 +27,7 @@ import { logger, logError } from '@/utils/logger.js';
 import { serviceManager } from '@/services/system/Servicemanager.js';
 import { healthCheckService } from '@/services/system/HealthCheckService.js';
 import { cacheManager } from '@/core/CacheManager.js';
+import { stickerMetricsHandler } from '@/services/media/stickerMetricsEndpoint.js';
 import type { WhatsAppClient } from '@/core/Client.js';
 import os from 'os';
 
@@ -620,6 +621,9 @@ export class DashboardService {
     app.get('/api/cache/stats', (_req: Request, res: Response) => {
       res.json(cacheManager.getStats());
     });
+
+    /** Sticker pipeline latency, CPU, RSS, failures and output-size buckets. */
+    app.get('/api/metrics/stickers', stickerMetricsHandler);
 
     /** SPA fallback: any unmatched route serves the panel entry point. */
     app.get('*', (_req: Request, res: Response) => {

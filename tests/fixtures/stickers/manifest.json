@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "description": "Golden sticker inputs. Generated with ffmpeg; see README.md for the exact commands.",
+  "fixtures": [
+    {
+      "id": "static",
+      "file": "static.png",
+      "kind": "image",
+      "expect": {
+        "animated": false,
+        "alpha": false
+      }
+    },
+    {
+      "id": "alpha",
+      "file": "alpha.png",
+      "kind": "image",
+      "expect": {
+        "animated": false,
+        "alpha": true
+      }
+    },
+    {
+      "id": "odd",
+      "file": "odd.png",
+      "kind": "image",
+      "expect": {
+        "animated": false,
+        "alpha": false
+      }
+    },
+    {
+      "id": "oversize",
+      "file": "oversize.png",
+      "kind": "image",
+      "expect": {
+        "animated": false,
+        "alpha": false
+      }
+    },
+    {
+      "id": "one-frame",
+      "file": "one-frame.gif",
+      "kind": "animation",
+      "expect": {
+        "animated": false
+      }
+    },
+    {
+      "id": "animation",
+      "file": "animation.gif",
+      "kind": "animation",
+      "expect": {
+        "animated": true
+      }
+    },
+    {
+      "id": "many-frames",
+      "file": "many-frames.gif",
+      "kind": "animation",
+      "expect": {
+        "animated": true,
+        "minFrames": 20
+      }
+    },
+    {
+      "id": "video",
+      "file": "video.mp4",
+      "kind": "video",
+      "expect": {
+        "animated": true
+      }
+    },
+    {
+      "id": "audio",
+      "file": "audio.ogg",
+      "visual": "animation.gif",
+      "kind": "audio",
+      "expect": {
+        "animated": true
+      }
+    }
+  ]
+}

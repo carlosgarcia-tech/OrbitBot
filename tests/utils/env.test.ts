@@ -29,6 +29,13 @@ describe('environment schema', () => {
     expect(parseEnv({ DB_TYPE: 'mongodb' }).DB_TYPE).toBe('mongodb');
   });
 
+  it('selects the sticker engine and falls back to TS for unknown values', () => {
+    expect(parseEnv({}).STICKER_ENGINE).toBe('ts');
+    expect(parseEnv({ STICKER_ENGINE: 'rust' }).STICKER_ENGINE).toBe('rust');
+    expect(parseEnv({ STICKER_ENGINE: ' RUST ' }).STICKER_ENGINE).toBe('rust');
+    expect(parseEnv({ STICKER_ENGINE: 'wasm' }).STICKER_ENGINE).toBe('ts');
+  });
+
   it('falls back to SQLite for the removed json backend', () => {
     expect(parseEnv({ DB_TYPE: 'json' }).DB_TYPE).toBe('sqlite');
   });

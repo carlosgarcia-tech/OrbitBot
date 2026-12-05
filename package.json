@@ -1,6 +1,6 @@
 {
   "name": "orbit",
-  "version": "10.0.0",
+  "version": "10.1.0",
   "description": "OrbitBot — production-grade WhatsApp automation system built with TypeScript",
   "repository": {
     "type": "git",
@@ -29,7 +29,9 @@
     "postinstall": "node -e \"try{const p=require('./node_modules/whatsapp-rust-bridge/package.json');if(!p.main){p.main='./dist/index.js';if(!p.exports['.'].require)p.exports['.'].require='./dist/index.js';require('fs').writeFileSync('./node_modules/whatsapp-rust-bridge/package.json',JSON.stringify(p,null,4)+'\\n')}}catch(e){console.log('[postinstall] whatsapp-rust-bridge patch skipped:',e.message)}\"",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "sticker:benchmark": "tsx scripts/sticker-benchmark.ts",
+    "sticker:parity": "tsx scripts/sticker-parity.ts"
   },
   "keywords": [
     "whatsapp",
