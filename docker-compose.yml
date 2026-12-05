@@ -52,13 +52,18 @@ services:
       - DATA_PATH=/app/data
       - SUBBOT_SESSIONS_PATH=/app/subbot-sessions
       - ASSETS_DIR=/app/static/assets
+      # The container must listen on every interface for the loopback-only
+      # host port mapping to reach it.
+      - PANEL_HOST=0.0.0.0
 
     depends_on:
       orbit-redis:
         condition: service_healthy
 
     ports:
-      - "3000:3000"
+      # Internal only: reachable from the Docker host's loopback, never from
+      # the Internet. Set PANEL_BIND to a LAN IP if you need LAN access.
+      - '${PANEL_BIND:-127.0.0.1}:${PANEL_PORT:-3000}:3000'
 
     networks:
       - orbit-network

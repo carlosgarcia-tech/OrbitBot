@@ -47,4 +47,13 @@ describe('docker-compose stack', () => {
     expect(compose).toContain("['CMD', 'curl', '-f', 'http://localhost:3000/api/health']");
     expect(compose).not.toContain('wget');
   });
+
+  it('publishes the panel on loopback only by default', () => {
+    expect(compose).toContain("'${PANEL_BIND:-127.0.0.1}:${PANEL_PORT:-3000}:3000'");
+    expect(compose).not.toMatch(/^\s*-\s*["']?3000:3000/m);
+  });
+
+  it('lets the container listen on every interface behind the loopback mapping', () => {
+    expect(compose).toContain('PANEL_HOST=0.0.0.0');
+  });
 });
