@@ -123,8 +123,9 @@ async function ensureRustEngine(): Promise<void> {
  * Encodes one fixture and verifies the engine that actually ran.
  *
  * `StickerService` falls back to TS on any Rust failure, so comparing its two
- * outputs would compare TS against TS and pass unless the engine is asserted.
- * Static images never reach the sidecar, so only animated fixtures are checked.
+ * outputs could compare TS against TS and pass unless the engine is asserted.
+ * Only `audio` fixtures reach the sidecar: plain image/video stickers encode
+ * with ffmpeg, so their engine is always TS.
  */
 async function encodeOnEngine(
   service: StickerService,
@@ -133,7 +134,7 @@ async function encodeOnEngine(
 ): Promise<Buffer> {
   stickerMetrics.reset();
   const output = await encode(service, fixture.id);
-  if (fixture.expect.animated) {
+  if (fixture.kind === 'audio') {
     const sample = stickerMetrics.getSamples().at(-1);
     if (sample?.engine !== expected) {
       throw new Error(
