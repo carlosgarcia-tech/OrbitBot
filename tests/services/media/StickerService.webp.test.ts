@@ -1,16 +1,21 @@
 /**
  * StickerService.webp.test.ts
  *
- * Regression tests for the ffmpeg-only webp re-encoding that replaced sharp:
- * static recompression, animated resize (keeping frames and timing) and
- * dimension probing.
+ * Regression tests for the webp re-encoding that replaced sharp: static
+ * recompression through ffmpeg, animated resize through node-webpmux/canvas
+ * (keeping frames, timing and alpha) and dimension probing.
  *
  * @author **Carlos G**
  */
 
 import { spawnSync } from 'child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { createCanvas } from '@napi-rs/canvas';
 import { describe, expect, it } from 'vitest';
-import { StickerService } from '@/services/media/StickerService.js';
+import { isAnimatedWebp, StickerService } from '@/services/media/StickerService.js';
+import { reencodeWebpAnimation } from '@/services/media/webpAnimation.js';
 import {
   dimensions,
   pixel,
@@ -20,10 +25,9 @@ import {
   webpFrameDelays,
 } from '../../helpers/image.js';
 
-/** Narrow view over the private ffmpeg helpers, which have no public caller. */
+/** Narrow view over the private webp helpers, which have no public caller. */
 interface StickerInternals {
   recompressStaticWebp(buffer: Buffer, quality: number): Promise<Buffer>;
-  reencodeAnimatedWebp(buffer: Buffer, size: number, quality: number): Promise<Buffer>;
   stickerDimensions(buffer: Buffer): Promise<{ width: number; height: number }>;
   webpStickerWithinBudget(buffer: Buffer, maxBytes: number): Promise<Buffer>;
 }
@@ -85,7 +89,53 @@ function animatedWebp(
   return result.stdout;
 }
 
-describe('StickerService webp helpers (ffmpeg)', () => {
+/** Animated webp with a transparent background and a centred red square. */
+function animatedAlphaWebp(width: number, height: number, frames: number, fps: number): Buffer {
+  const dir = mkdtempSync(join(tmpdir(), 'orbit-webp-alpha-'));
+  try {
+    const size = Math.max(2, Math.floor(Math.min(width, height) / 4));
+    for (let index = 0; index < frames; index++) {
+      const canvas = createCanvas(width, height);
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = '#ff0000';
+      ctx.fillRect(
+        Math.floor((width - size) / 2) + (index % 2),
+        Math.floor((height - size) / 2),
+        size,
+        size,
+      );
+      writeFileSync(join(dir, `frame-${index}.png`), canvas.toBuffer('image/png'));
+    }
+
+    const result = spawnSync('ffmpeg', [
+      '-v',
+      'error',
+      '-framerate',
+      String(fps),
+      '-i',
+      join(dir, 'frame-%d.png'),
+      '-c:v',
+      'libwebp_anim',
+      '-quality',
+      '80',
+      '-loop',
+      '0',
+      '-f',
+      'webp',
+      'pipe:1',
+    ]);
+    if (result.error) throw result.error;
+    if (result.status !== 0) {
+      throw new Error(result.stderr?.toString() ?? `ffmpeg exited with ${result.status}`);
+    }
+    return result.stdout;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe('StickerService webp helpers', () => {
   it('recompresses a still webp without changing its dimensions', async () => {
     const original = noisyWebp(128, 128);
     const recompressed = await internals.recompressStaticWebp(original, 20);
@@ -98,7 +148,7 @@ describe('StickerService webp helpers (ffmpeg)', () => {
 
   it('scales an animation down while keeping every frame and its duration', async () => {
     const original = animatedWebp(64, 64, 10, 5);
-    const resized = await internals.reencodeAnimatedWebp(original, 32, 60);
+    const resized = await reencodeWebpAnimation(original, 32, 60);
 
     expect(await dimensions(resized)).toEqual({ width: 32, height: 32 });
     expect(webpFrameDelays(resized)).toHaveLength(webpFrameDelays(original).length);
@@ -107,12 +157,23 @@ describe('StickerService webp helpers (ffmpeg)', () => {
 
   it('does not enlarge an animation smaller than the target box', async () => {
     const original = animatedWebp(16, 16, 4, 5);
-    const resized = await internals.reencodeAnimatedWebp(original, 512, 80);
+    const resized = await reencodeWebpAnimation(original, 512, 80);
 
     expect(await dimensions(resized)).toEqual({ width: 16, height: 16 });
   });
 
-  it('reads still and animated dimensions with ffprobe', async () => {
+  it('keeps animation transparency and the VP8X alpha flag', async () => {
+    const original = animatedAlphaWebp(64, 64, 4, 5);
+    const resized = await reencodeWebpAnimation(original, 32, 60);
+
+    expect(await dimensions(resized)).toEqual({ width: 32, height: 32 });
+    expect(webpFrameDelays(resized)).toHaveLength(4);
+    expect((await pixel(resized, 0, 0)).a).toBeLessThan(40);
+    expect((await pixel(resized, 16, 16)).a).toBeGreaterThan(200);
+    expect(resized[20]! & 0x10).toBe(0x10);
+  });
+
+  it('reads still and animated dimensions from the webp header', async () => {
     expect(await internals.stickerDimensions(solidWebp(40, 30, '#123456'))).toEqual({
       width: 40,
       height: 30,
@@ -123,10 +184,12 @@ describe('StickerService webp helpers (ffmpeg)', () => {
     });
   });
 
-  it('keeps transparency when recompressing a still sticker', async () => {
+  it('keeps a transparent still sticker still and transparent', async () => {
     const sticker = await service.imageToSticker(transparentPng(64, 64, '#ff0000'));
     const recompressed = await internals.recompressStaticWebp(sticker, 20);
 
+    expect(isAnimatedWebp(sticker)).toBe(false);
+    expect(isAnimatedWebp(recompressed)).toBe(false);
     expect((await pixel(recompressed, 0, 0)).a).toBeLessThan(40);
     expect((await pixel(recompressed, 256, 256)).a).toBeGreaterThan(200);
   });

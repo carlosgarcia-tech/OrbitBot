@@ -36,6 +36,7 @@ import {
   frameDurations,
   type StickerProfile,
 } from './animatedStickerFitter.js';
+import { ensureWebpAlphaFlag, readWebpSize, reencodeWebpAnimation } from './webpAnimation.js';
 
 export interface AudioStickerOptions {
   /** Image or video that will be the sticker. */
@@ -254,7 +255,7 @@ export class StickerService {
         waveform,
         width,
         height,
-        isAnimated: sticker.includes('ANIM'),
+        isAnimated: isAnimatedWebp(sticker),
       };
     } finally {
       this.cleanup(src, out);
@@ -472,6 +473,11 @@ export class StickerService {
    * already a hard requirement of the sticker pipeline, so keeping the
    * recompression there removes a native dependency from the hot path.
    *
+   * `-frames:v 1` is deliberate: without it, ffmpeg's webp muxer wraps a
+   * single alpha frame in an `ANIM`/`ANMF` container. That container is
+   * unreadable by ffmpeg 8's decoder, and `isAnimatedWebp` would mistake the
+   * still sticker for an animation.
+   *
    * @param buffer Webp bytes to recompress.
    * @param quality libwebp quality (1–100).
    * @returns The recompressed webp.
@@ -483,7 +489,20 @@ export class StickerService {
       writeFileSync(input, buffer);
       await runProcess(
         'ffmpeg',
-        ['-y', '-i', input, '-c:v', 'libwebp', '-quality', String(quality), '-f', 'webp', output],
+        [
+          '-y',
+          '-i',
+          input,
+          '-frames:v',
+          '1',
+          '-c:v',
+          'libwebp',
+          '-quality',
+          String(quality),
+          '-f',
+          'webp',
+          output,
+        ],
         { timeoutMs: StickerService.PROCESS_TIMEOUT_MS },
       );
       return readFileSync(output);
@@ -497,10 +516,10 @@ export class StickerService {
    * when the audio leaves it no room.
    *
    * The webp already carries its own frames, timing and alpha, so it is never
-   * decoded to a GIF (that would lose the smooth transparency). ffmpeg reads
-   * the animation, scales it inside the target box and writes it back with the
-   * animated webp encoder, preserving the frame count and timing. A sticker
-   * that does not fit loses canvas size first, then quality.
+   * decoded to a GIF (that would lose the smooth transparency).
+   * `reencodeWebpAnimation` composes the frames, scales them inside the target
+   * box and writes them back with node-webpmux, preserving the frame count and
+   * timing. A sticker that does not fit loses canvas size first, then quality.
    *
    * @param visual Original animated webp bytes.
    * @param maxBytes Byte budget left by the audio.
@@ -512,7 +531,7 @@ export class StickerService {
 
     for (const size of WEBP_STICKER_SIZES) {
       for (const quality of WEBP_STICKER_QUALITIES) {
-        const sticker = await this.reencodeAnimatedWebp(visual, size, quality);
+        const sticker = await reencodeWebpAnimation(visual, size, quality);
         if (sticker.length <= maxBytes) return sticker;
       }
     }
@@ -520,67 +539,19 @@ export class StickerService {
   }
 
   /**
-   * Scales and recompresses an animated webp with ffmpeg.
-   *
-   * `min(size, iw/ih)` keeps the original "inside, without enlargement"
-   * behaviour, so a sticker smaller than the rung is not blown up just to be
-   * recompressed again.
-   *
-   * @param buffer Animated webp bytes.
-   * @param size Longest side of the target box.
-   * @param quality libwebp quality (1–100).
-   * @returns The scaled and recompressed animation.
-   */
-  private async reencodeAnimatedWebp(
-    buffer: Buffer,
-    size: number,
-    quality: number,
-  ): Promise<Buffer> {
-    const input = join(StickerService.TEMP_DIR, `anim-${randomUUID()}.webp`);
-    const output = join(StickerService.TEMP_DIR, `anim-${randomUUID()}.webp`);
-    try {
-      writeFileSync(input, buffer);
-      // Fits the animation inside the box without enlarging it: `min(size, iw)`
-      // caps both axes, and `force_original_aspect_ratio=decrease` preserves
-      // the original aspect ratio for landscape and portrait alike.
-      const scale =
-        `scale='min(${size},iw)':'min(${size},ih)':` +
-        'force_original_aspect_ratio=decrease:flags=lanczos';
-      await runProcess(
-        'ffmpeg',
-        [
-          '-y',
-          '-i',
-          input,
-          '-vf',
-          scale,
-          '-c:v',
-          'libwebp_anim',
-          '-quality',
-          String(quality),
-          '-loop',
-          '0',
-          '-an',
-          output,
-        ],
-        { timeoutMs: StickerService.PROCESS_TIMEOUT_MS },
-      );
-      return readFileSync(output);
-    } finally {
-      this.cleanup(input, output);
-    }
-  }
-
-  /**
    * Real canvas size of an encoded sticker.
    *
-   * ffprobe reports the logical frame size of an animated webp directly, so
-   * unlike sharp's stacked-frame metadata there is no `pageHeight` to unwrap.
+   * The webp header carries the logical canvas size, so there is no
+   * `pageHeight` to unwrap like sharp's stacked-frame metadata. ffprobe stays
+   * as a fallback for a file node-webpmux cannot parse.
    *
    * @param sticker Encoded webp.
    * @returns Width and per-frame height in pixels.
    */
   private async stickerDimensions(sticker: Buffer): Promise<{ width: number; height: number }> {
+    const parsed = await readWebpSize(sticker);
+    if (parsed) return parsed;
+
     const input = join(StickerService.TEMP_DIR, `dims-${randomUUID()}.webp`);
     try {
       writeFileSync(input, sticker);
@@ -796,7 +767,15 @@ export class StickerService {
 
       await img.load(buffer);
       img.exif = exif;
-      return await img.save(null);
+      // node-webpmux writes the ALPH chunk of lossy animation frames but does
+      // not set the VP8X alpha flag for them; restore it so clients that trust
+      // the flag composite the sticker correctly.
+      const hasAlpha =
+        img.hasAlpha ||
+        (img.frames?.some(frame => Boolean(frame.alph || frame.vp8?.alpha || frame.vp8l?.alpha)) ??
+          false);
+      const saved = await img.save(null);
+      return hasAlpha ? ensureWebpAlphaFlag(saved) : saved;
     } catch (e) {
       logError('[StickerService] addExifManual error', e);
       return buffer;
@@ -821,7 +800,25 @@ export class StickerService {
 
   private async ffmpegImageProcess(input: string, output: string): Promise<void> {
     const filter = await this.buildImageFilter(input);
-    const args = ['-y', '-i', input, '-vf', filter, '-f', 'webp', '-quality', '100', output];
+    // `-frames:v 1` keeps alpha images in a plain VP8X+ALPH+VP8 container:
+    // without it ffmpeg wraps a single transparent frame in ANIM/ANMF, which
+    // older ffmpeg builds cannot decode and `isAnimatedWebp` misclassifies.
+    const args = [
+      '-y',
+      '-i',
+      input,
+      '-vf',
+      filter,
+      '-frames:v',
+      '1',
+      '-c:v',
+      'libwebp',
+      '-f',
+      'webp',
+      '-quality',
+      '100',
+      output,
+    ];
 
     await new Promise<void>((resolve, reject) => {
       const ffmpeg = spawn('ffmpeg', args);
