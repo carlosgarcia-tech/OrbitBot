@@ -16,8 +16,8 @@ import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DatabaseManager } from '../../../src/repositories/Database.js';
-import { SQLiteAdapter } from '../../../src/services/database/SQLiteAdapter.js';
+import { DatabaseManager } from '../../src/repositories/Database.js';
+import { SQLiteAdapter } from '../../src/services/database/SQLiteAdapter.js';
 
 describe('SQLiteAdapter', () => {
   let dir: string;
@@ -71,7 +71,13 @@ describe('SQLiteAdapter', () => {
       loans: [],
       savedAt: 1_700_000_000_000,
     };
-    const nsfw = { key: 'global', scope: 'global', enabled: true, changedBy: 'owner', changedAt: 5 };
+    const nsfw = {
+      key: 'global',
+      scope: 'global',
+      enabled: true,
+      changedBy: 'owner',
+      changedAt: 5,
+    };
 
     await adapter.set('game_state', 'state', gameState);
     await adapter.set('nsfw_toggle', 'global', nsfw);
