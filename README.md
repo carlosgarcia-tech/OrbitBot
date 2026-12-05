@@ -258,6 +258,8 @@ pkg install -y git && git clone https://github.com/carlosgarcia-tech/OrbitBot.gi
 
 The script installs system dependencies (Node.js 24+, Python 3, FFmpeg, yt-dlp), the npm dependencies, applies the `whatsapp-rust-bridge` patch, creates a starter `.env` (pairing-code auth ready) and verifies the whole installation. Flags: `--minimal` for low-resource devices, `--skip-npm`, `--help`.
 
+On Termux the installer runs `npm ci --omit=peer` and keeps `package-lock.json`. That stops npm from building Baileys' `sharp` peer (no Android build) while still installing the optional `canvas`/`resvg` binaries that `!dev` and the media pipeline need.
+
 Termux caveats: LibreOffice does not exist on Android, so `docx→pdf` and `ppt→pdf` conversions are unavailable there (`pdf→img`, `pdf→docx` and `pdf→pptx` work when PyMuPDF installs successfully). To keep the bot alive 24/7 use `termux-wake-lock` plus PM2 — the installer prints the exact commands when it finishes.
 
 ### Docker (recommended for production)

@@ -299,28 +299,46 @@ install_nodejs_deps() {
         exit 1
     fi
 
-    # Clean node_modules if it exists for a clean reinstall
+    # Clean node_modules for a clean reinstall, but keep package-lock.json:
+    # npm ci needs it for reproducible installs and to pick the right
+    # platform binaries (canvas/resvg).
     if [ -d "node_modules" ]; then
         warn "Cleaning previous node_modules..."
-        rm -rf node_modules package-lock.json
+        rm -rf node_modules
     fi
 
-    # Install dependencies
-    log "Installing npm dependencies (this may take several minutes)..."
-    echo "Command: npm install --prefer-offline"
+    # baileys declares sharp as a peer dependency. sharp has no Android build
+    # and Termux cannot compile it; baileys falls back to jimp, which is a
+    # direct dependency. --omit=peer stops npm from trying to install sharp.
+    # vite is also a peer (of vitest), so it stays in devDependencies to keep
+    # `npm test` working on Termux. Do not use --no-optional: canvas and resvg
+    # ship their native binaries as optional dependencies, and without them
+    # !dev and the media pipeline break.
+    local npm_flags=(--omit=peer --prefer-offline)
 
-    if [ "$INSTALL_MODE" = "minimal" ]; then
-        # Minimal install without heavy optional dependencies
-        log "Minimal mode: skipping heavy dependencies..."
-        npm install --ignore-scripts --no-optional 2>&1 | tee -a "$LOG_FILE" || INSTALL_FAILED=true
+    log "Installing npm dependencies (this may take several minutes)..."
+    if [ -f "package-lock.json" ]; then
+        echo "Command: npm ci ${npm_flags[*]}"
+        if [ "$INSTALL_MODE" = "minimal" ]; then
+            log "Minimal mode: skipping install scripts..."
+            npm ci "${npm_flags[@]}" --ignore-scripts 2>&1 | tee -a "$LOG_FILE" || INSTALL_FAILED=true
+        else
+            npm ci "${npm_flags[@]}" 2>&1 | tee -a "$LOG_FILE" || INSTALL_FAILED=true
+        fi
     else
-        npm install --prefer-offline 2>&1 | tee -a "$LOG_FILE" || INSTALL_FAILED=true
+        echo "Command: npm install ${npm_flags[*]}"
+        if [ "$INSTALL_MODE" = "minimal" ]; then
+            log "Minimal mode: skipping install scripts..."
+            npm install "${npm_flags[@]}" --ignore-scripts 2>&1 | tee -a "$LOG_FILE" || INSTALL_FAILED=true
+        else
+            npm install "${npm_flags[@]}" 2>&1 | tee -a "$LOG_FILE" || INSTALL_FAILED=true
+        fi
     fi
 
     if [ "${INSTALL_FAILED:-false}" = "true" ]; then
         error "Error installing npm dependencies"
         warn "Trying minimal install..."
-        npm install --ignore-scripts 2>&1 | tee -a "$LOG_FILE" || true
+        npm install --omit=peer --ignore-scripts 2>&1 | tee -a "$LOG_FILE" || true
     fi
 
     # Apply the whatsapp-rust-bridge patch (postinstall in package.json).

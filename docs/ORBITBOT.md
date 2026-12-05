@@ -90,7 +90,7 @@ visual (video, imagen o sticker existente) + audio (del video, del sticker o cit
   → addExif (pack/author) y envío nativo (o sticker + nota de voz como fallback)
 ```
 
-- Todo el pipeline de medios evita **sharp**: los stickers usan ffmpeg + libwebp (y `node-webpmux` para animaciones) y las tarjetas (`!dev`, canvas) usan `@resvg/resvg-js` + `@napi-rs/canvas`. Ambos tienen builds para Android/arm64, así que Termux no necesita compilar ni instalar sharp. `baileys` lo declara como peer y npm puede dejarlo en `node_modules`, pero OrbitBot no lo importa; si su binario no carga, baileys cae a Jimp.
+- Todo el pipeline de medios evita **sharp**: los stickers usan ffmpeg + libwebp (y `node-webpmux` para animaciones) y las tarjetas (`!dev`, canvas) usan `@resvg/resvg-js` + `@napi-rs/canvas`. Ambos tienen builds para Android/arm64, así que Termux no necesita compilar ni instalar sharp. En Termux el instalador usa `npm ci --omit=peer`, de modo que el peer `sharp` de baileys no se instala; en Docker puede seguir presente porque npm resuelve el peer, pero OrbitBot no lo importa y baileys cae a Jimp si su binario no carga.
 
 - También funciona la cadena `sticker ← audio ← .sa` (responder al audio que cita un sticker) y `audio ← sticker ← .sa` (responder al sticker que cita un audio). Un sticker que ya trae audio se rechaza: no se le pone otra pista encima.
 
