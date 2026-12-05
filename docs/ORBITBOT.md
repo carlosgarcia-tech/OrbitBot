@@ -83,11 +83,14 @@ visual (video, imagen o sticker existente) + audio (del video, del sticker o cit
            escalera de 16 escalones y más de 30 s con 9 a 8 fps fijos)
            + img2webp los ensambla con delays exactos; búsqueda binaria sobre
            los escalones; acortar es el último recurso
-  → sticker existente: se conserva tal cual si cabe; si no, se reescala y
-           recomprime sin decodificar sus cuadros (mantiene alfa y tiempos)
+  → sticker existente: se conserva tal cual si cabe; si no, node-webpmux
+           reescala cada cuadro (sin ampliar) y lo reencoda con libwebp WASM
+           manteniendo cuadros, transparencia y tiempos
   → imagen: 512×512; si no cabe, se recomprime a q80/q60/q40
   → addExif (pack/author) y envío nativo (o sticker + nota de voz como fallback)
 ```
+
+- Todo el pipeline de medios evita **sharp**: los stickers usan ffmpeg + libwebp (y `node-webpmux` para animaciones) y las tarjetas (`!dev`, canvas) usan `@resvg/resvg-js` + `@napi-rs/canvas`. Ambos tienen builds para Android/arm64, así que Termux no necesita compilar ni instalar sharp. `baileys` lo declara como peer y npm puede dejarlo en `node_modules`, pero OrbitBot no lo importa; si su binario no carga, baileys cae a Jimp.
 
 - También funciona la cadena `sticker ← audio ← .sa` (responder al audio que cita un sticker) y `audio ← sticker ← .sa` (responder al sticker que cita un audio). Un sticker que ya trae audio se rechaza: no se le pone otra pista encima.
 
@@ -95,7 +98,7 @@ visual (video, imagen o sticker existente) + audio (del video, del sticker o cit
 - Si el sticker usa menos del 95 % del presupuesto (97 % en clips de hasta 20 s), se sube solo la calidad WebP sin tocar tamaño, fps, filtro ni duración: pasos de 8, 4 y 2 en general, y de 16, 8, 4, 2 y 1 en clips cortos, con tope de calidad 95.
 - Hasta **20 s** manda `SHORT_CLIP_LADDER` (**18 escalones**): los diez primeros no desenfocan (solo filtro `light`), usan 20 o 15 fps y bajan un poco el tamaño antes de sacrificar calidad; el filtro fuerte y los 12 fps o menos quedan de respaldo para videos muy complejos. De **21 a 30 s** manda la escalera de **16 escalones** (320 px a 20 fps y calidad 55 hasta 128 px a 8 fps y calidad 0): la fluidez se gasta antes que la resolución. Por encima de 30 s manda `LONG_CLIP_LADDER` (**9 escalones, todos a 8 fps**, de 256 px y calidad 30 a 128 px y calidad 0): con tan pocos bytes por segundo, menos cuadros limpios se ven mejor que más cuadros llenos de bloques. El audio usa 64k hasta 10 s, 48k hasta 15 s, 40k hasta 20 s, 32k hasta 30 s, 28k hasta 45 s y 24k después.
 - `!saudiohd` recorta a **10 s** y usa `HD_LADDER`: lienzo de hasta 512 px en clips muy cortos, mantiene 15 fps en videos normales (12 o 10 solo si son muy cargados), desenfoque fuerte solo como respaldo, y aprovecha hasta el 98 % del presupuesto. Audio y límite de bytes iguales a `!saudio`.
-- Un sticker existente se pasa tal cual cuando cabe en el presupuesto; solo si no cabe se reescala (512 → 320 → 256 → 192 px) y se recomprime (q80 → q1). No se decodifica a GIF: así conserva su transparencia suave y sus tiempos, que es justo lo que ffmpeg no puede leer de un webp animado.
+- Un sticker existente se pasa tal cual cuando cabe en el presupuesto; solo si no cabe se reescala (512 → 320 → 256 → 192 px) y se recomprime (q80 → q1). No se decodifica a GIF: `node-webpmux` lee el webp animado, `@napi-rs/canvas` escala cada cuadro y libwebp (WASM, incluido en node-webpmux) lo reencoda conservando la transparencia suave, los tiempos y los desplazamientos de cada `ANMF`. Esto no depende del decoder `webp_anim` de ffmpeg, que falta en las versiones de Debian/Termux y en la imagen Docker.
 - El audio nuevo (48 kHz + `-application audio`) aún no se ha probado en teléfono; si falla, se vuelve a 16 kHz + `voip` conservando bitrates y limitador.
 - `img2webp` es dependencia de sistema nueva (`webp` en Debian, `libwebp-tools` en Fedora, `libwebp` en Arch/Termux); si falta, el comando responde `IMG2WEBP_MISSING`.
 - Cada intento de codificación toma un hueco del semáforo compartido (`src/utils/processSlots.ts`), así una descarga no espera a que termine toda la escalera.

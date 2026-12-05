@@ -8,7 +8,7 @@
  * runtime. To change a username or phone, edit PROFILE below — nothing else.
  * If the image can't be generated, it falls back to the plain text version.
  *
- * Requires: `sharp`, `opentype.js` and the folder `assets/dev/`
+ * Requires: `@resvg/resvg-js`, `@napi-rs/canvas`, `opentype.js` and the folder `assets/dev/`
  * (dev-base.png + fonts/) — see `@/utils/devCard.ts`.
  *
  * @author **Carlos G**

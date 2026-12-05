@@ -10,50 +10,10 @@
 
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'child_process';
-import sharp from 'sharp';
 import { StickerService } from '@/services/media/StickerService.js';
+import { dimensions, pixel, topStripedImage } from '../../helpers/image.js';
 
 const service = new StickerService();
-
-/** Dimensions of the first frame. */
-async function dimensions(webp: Buffer): Promise<{ width?: number; height?: number }> {
-  const { width, height } = await sharp(webp).metadata();
-  return { width, height };
-}
-
-/** RGBA of one pixel of the first frame. */
-async function pixel(
-  webp: Buffer,
-  x: number,
-  y: number,
-): Promise<{ r: number; g: number; b: number; a: number }> {
-  const { data, info } = await sharp(webp)
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  const i = (y * info.width + x) * 4;
-  return { r: data[i], g: data[i + 1], b: data[i + 2], a: data[i + 3] };
-}
-
-/** Image with a green strip at the top, red below: lets a test detect top cropping. */
-async function topStripedImage(width: number, height: number): Promise<Buffer> {
-  const strip = await sharp({
-    create: {
-      width,
-      height: Math.round(height * 0.15),
-      channels: 3,
-      background: { r: 0, g: 220, b: 0 },
-    },
-  })
-    .png()
-    .toBuffer();
-  return sharp({
-    create: { width, height, channels: 3, background: { r: 200, g: 30, b: 30 } },
-  })
-    .composite([{ input: strip, top: 0, left: 0 }])
-    .png()
-    .toBuffer();
-}
 
 /** Solid-colour webm clip of the given size. */
 function solidVideo(width: number, height: number): Buffer {

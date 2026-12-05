@@ -7,10 +7,10 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import sharp from 'sharp';
 import webp from 'node-webpmux';
 import { StickerService } from '@/services/media/StickerService.js';
 import { buildStickerBranding } from '@/utils/stickerBranding.js';
+import { solidWebp } from '../helpers/image.js';
 
 const EXIF_RESERVE_BYTES = 2048;
 
@@ -31,11 +31,7 @@ describe('buildStickerBranding', () => {
   });
 
   it('round-trips through the EXIF within the reserved bytes', async () => {
-    const plain = await sharp({
-      create: { width: 64, height: 64, channels: 3, background: '#000000' },
-    })
-      .webp()
-      .toBuffer();
+    const plain = solidWebp(64, 64, '#000000');
     const branding = buildStickerBranding('x'.repeat(60));
 
     const branded = await new StickerService().addExif(plain, branding.packname, branding.author);
