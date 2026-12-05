@@ -320,7 +320,8 @@ fn truncate_message(message: String) -> String {
     if message.len() <= LIMIT {
         message
     } else {
-        message[..LIMIT].to_string()
+        // Truncate on a char boundary; slicing by byte could panic on UTF-8.
+        message.chars().take(LIMIT).collect()
     }
 }
 
@@ -410,6 +411,13 @@ mod tests {
         value.quality = 101.0;
 
         assert_eq!(value.validate().unwrap_err().code(), "E_PROTOCOL");
+    }
+
+    #[test]
+    fn truncates_messages_on_a_char_boundary() {
+        let truncated = truncate_message("á".repeat(300));
+
+        assert_eq!(truncated.chars().count(), 200);
     }
 
     #[test]

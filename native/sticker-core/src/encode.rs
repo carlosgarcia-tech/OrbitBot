@@ -49,7 +49,11 @@ pub struct EncodedAnimation {
 /// unsupported bit depth, or is empty.
 pub fn decode_png(bytes: &[u8]) -> Result<DecodedFrame, EncodeError> {
     let mut decoder = png::Decoder::new(Cursor::new(bytes));
-    decoder.set_transformations(Transformations::ALPHA | Transformations::STRIP_16);
+    // EXPAND turns palette and sub-byte images into RGB/RGBA, ALPHA keeps tRNS
+    // and STRIP_16 narrows 16-bit channels.
+    decoder.set_transformations(
+        Transformations::EXPAND | Transformations::ALPHA | Transformations::STRIP_16,
+    );
     let mut reader = decoder
         .read_info()
         .map_err(|error| EncodeError::Decode(error.to_string()))?;
@@ -141,8 +145,17 @@ pub fn encode_animation(
     plan: &EncodePlan,
     payload: &[u8],
 ) -> Result<EncodedAnimation, EncodeError> {
-    let frames = decode_frames(plan, payload)?;
-    let bytes = encode_frames(plan, &frames)?;
+    if payload.len() != plan.payload_length {
+        return Err(EncodeError::Decode(format!(
+            "payload is {} bytes, expected {}",
+            payload.len(),
+            plan.payload_length
+        )));
+    }
+
+    // Frames are decoded one at a time and handed to libwebp immediately, so
+    // the peak stays at one RGBA buffer instead of the whole animation.
+    let bytes = encode_frames(plan, payload)?;
     if bytes.len() > MAX_OUTPUT_BYTES {
         return Err(EncodeError::OutputTooLarge {
             actual: bytes.len(),
@@ -153,35 +166,8 @@ pub fn encode_animation(
         bytes,
         width: plan.width,
         height: plan.height,
-        frames: frames.len(),
+        frames: plan.frames.len(),
     })
-}
-
-/// Splits the payload and decodes every frame, checking the advertised size.
-fn decode_frames(plan: &EncodePlan, payload: &[u8]) -> Result<Vec<DecodedFrame>, EncodeError> {
-    if payload.len() != plan.payload_length {
-        return Err(EncodeError::Decode(format!(
-            "payload is {} bytes, expected {}",
-            payload.len(),
-            plan.payload_length
-        )));
-    }
-
-    let mut offset = 0;
-    let mut frames = Vec::with_capacity(plan.frames.len());
-    for frame in &plan.frames {
-        let end = offset + frame.bytes;
-        let decoded = decode_png(&payload[offset..end])?;
-        if decoded.width != plan.width || decoded.height != plan.height {
-            return Err(EncodeError::Decode(format!(
-                "frame is {}x{}, expected {}x{}",
-                decoded.width, decoded.height, plan.width, plan.height
-            )));
-        }
-        frames.push(decoded);
-        offset = end;
-    }
-    Ok(frames)
 }
 
 /// Deletes a libwebp animation encoder when it goes out of scope.
@@ -205,8 +191,8 @@ impl Drop for PictureGuard {
     }
 }
 
-/// Runs libwebp's animation encoder over already-decoded frames.
-fn encode_frames(plan: &EncodePlan, frames: &[DecodedFrame]) -> Result<Vec<u8>, EncodeError> {
+/// Runs libwebp's animation encoder, decoding each payload frame in turn.
+fn encode_frames(plan: &EncodePlan, payload: &[u8]) -> Result<Vec<u8>, EncodeError> {
     // SAFETY: every libwebp call below is paired with its documented init,
     // free or delete counterpart. Buffers live until the encoder copies them.
     unsafe {
@@ -228,9 +214,26 @@ fn encode_frames(plan: &EncodePlan, frames: &[DecodedFrame]) -> Result<Vec<u8>, 
 
         let config = build_config(plan.quality)?;
         let mut timestamp = 0i32;
-        for (index, frame) in frames.iter().enumerate() {
-            add_frame(encoder.0, frame, timestamp, &config)?;
-            timestamp = timestamp.saturating_add(plan.frames[index].delay_ms);
+        let mut offset = 0usize;
+        for frame in &plan.frames {
+            let end = offset
+                .checked_add(frame.bytes)
+                .ok_or_else(|| EncodeError::Decode("frame offsets overflow".into()))?;
+            if end > payload.len() {
+                return Err(EncodeError::Decode(
+                    "payload is shorter than its frames".into(),
+                ));
+            }
+            let decoded = decode_png(&payload[offset..end])?;
+            if decoded.width != plan.width || decoded.height != plan.height {
+                return Err(EncodeError::Decode(format!(
+                    "frame is {}x{}, expected {}x{}",
+                    decoded.width, decoded.height, plan.width, plan.height
+                )));
+            }
+            add_frame(encoder.0, &decoded, timestamp, &config)?;
+            timestamp = timestamp.saturating_add(frame.delay_ms);
+            offset = end;
         }
 
         let total = plan
@@ -361,6 +364,24 @@ mod tests {
         }
         let decoded = decode_png(&out).unwrap();
         assert_eq!(decoded.rgba, vec![10, 20, 30, 255]);
+    }
+
+    #[test]
+    fn expands_palette_pngs_to_rgba() {
+        let mut out = Vec::new();
+        {
+            let mut encoder = png::Encoder::new(&mut out, 2, 1);
+            encoder.set_color(ColorType::Indexed);
+            encoder.set_depth(BitDepth::Eight);
+            encoder.set_palette(vec![255, 0, 0, 0, 255, 0]);
+            encoder.set_trns(vec![255, 128]);
+            let mut writer = encoder.write_header().unwrap();
+            writer.write_image_data(&[0, 1]).unwrap();
+        }
+
+        let decoded = decode_png(&out).unwrap();
+
+        assert_eq!(decoded.rgba, vec![255, 0, 0, 255, 0, 255, 0, 128]);
     }
 
     #[test]
