@@ -37,6 +37,7 @@ import {
   type StickerProfile,
 } from './animatedStickerFitter.js';
 import { ensureWebpAlphaFlag, readWebpSize, reencodeWebpAnimation } from './webpAnimation.js';
+import { stickerMetrics } from './stickerMetrics.js';
 
 export interface AudioStickerOptions {
   /** Image or video that will be the sticker. */
@@ -196,6 +197,13 @@ export class StickerService {
    * the two pieces always fit together with room for the pack EXIF.
    */
   async createAudioSticker(opts: AudioStickerOptions): Promise<AudioStickerParts> {
+    const inputBytes = opts.audio?.length ?? opts.visual.length;
+    return stickerMetrics.measure('audio', inputBytes, () => this.createAudioStickerInner(opts), {
+      outputBytes: parts => parts.sticker.length + parts.audio.length,
+    });
+  }
+
+  private async createAudioStickerInner(opts: AudioStickerOptions): Promise<AudioStickerParts> {
     const lengthLimit = opts.hd
       ? StickerService.HD_STICKER_MAX_SECONDS
       : StickerService.AUDIO_STICKER_MAX_SECONDS;
@@ -783,6 +791,10 @@ export class StickerService {
   }
 
   async imageToSticker(buffer: Buffer): Promise<Buffer> {
+    return stickerMetrics.measure('image', buffer.length, () => this.imageToStickerInner(buffer));
+  }
+
+  private async imageToStickerInner(buffer: Buffer): Promise<Buffer> {
     const tempInput = join(StickerService.TEMP_DIR, `input-${randomUUID()}.png`);
     const tempOutput = join(StickerService.TEMP_DIR, `output-${randomUUID()}.webp`);
     try {
@@ -940,6 +952,16 @@ export class StickerService {
     buffer: Buffer,
     seconds = 10,
     maxBytes = StickerService.MAX_VIDEO_STICKER_BYTES,
+  ): Promise<Buffer> {
+    return stickerMetrics.measure('video', buffer.length, () =>
+      this.videoToStickerInner(buffer, seconds, maxBytes),
+    );
+  }
+
+  private async videoToStickerInner(
+    buffer: Buffer,
+    seconds: number,
+    maxBytes: number,
   ): Promise<Buffer> {
     const type = await this.getFileType(buffer);
     const tempInput = join(StickerService.TEMP_DIR, `video-${randomUUID()}.${type?.ext || 'mp4'}`);
