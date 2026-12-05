@@ -1,5 +1,22 @@
 #!/bin/bash
 set -e
+# ---------------------------------------------------------------------------
+# Descargas y caché
+#
+# `prefetch_images` (más abajo) lanza en paralelo los pulls de `alpine` y de
+# `$REDIS_IMAGE` mientras `acquire_image` prepara la imagen de OrbitBot en
+# primer plano. Así una conexión lenta no se desperdicia en descargas en serie.
+# Cada pull de fondo reintenta con backoff (3s, 6s, 9s, 12s, 15s); si aun así
+# falla, solo se avisa y `ensure_redis_image` lo reintenta con su propia lógica.
+#
+# Docker puede bajar varias capas a la vez. Si la conexión lo soporta, sube el
+# límite en /etc/docker/daemon.json (este script no modifica el daemon):
+#   { "max-concurrent-downloads": 8 }
+# y reinicia el daemon (systemctl restart docker).
+#
+# Variables de entorno soportadas: REDIS_IMAGE, REDIS_PULL_RETRIES,
+# REDIS_PULL_TIMEOUT, PANEL_BIND, PANEL_PORT.
+# ---------------------------------------------------------------------------
 # Single source of truth for the version: package.json (overridable as 2nd arg).
 PKG_VERSION=$(node -p "require('./package.json').version" 2>/dev/null || echo "8.3.0")
 # The web panel is internal by default: publish it on loopback only. Override
@@ -25,15 +42,6 @@ BOLD='\033[1m'
 NC='\033[0m'
 
 DEPLOY_ENV="${1:-develop}"
-case "${DEPLOY_ENV}" in
-  develop|production) ;;
-  *)
-    echo -e "  ${RED}${BOLD}uso:${NC} ./deploy.sh [${NEON_GREEN}develop${NC}|${ELECTRIC}production${NC}] [versión] [update]" >&2
-    echo -e "       develop    → build local desde el Dockerfile del repo" >&2
-    echo -e "       production → pull de la imagen del registry" >&2
-    exit 1
-    ;;
-esac
 VERSION="${2:-$PKG_VERSION}"
 RAW_MODE="${3:-}"
 # ./deploy.sh production update — modo como 2º arg, versión default
@@ -356,7 +364,7 @@ acquire_image() {
     fi
     ok "Imagen ${NEON_ORANGE}${BOLD}${IMAGE}${NC} descargada del registro"
   else
-    if ! docker build -t "$IMAGE" .; then
+    if ! DOCKER_BUILDKIT=1 docker build -t "$IMAGE" .; then
       fail "Could not build image ${IMAGE}"
     fi
     ok "Imagen ${NEON_ORANGE}${BOLD}${IMAGE}${NC} construida localmente"
@@ -412,6 +420,39 @@ ensure_redis_image() {
     return 1
   fi
   return 0
+}
+
+# Descarga en paralelo las imágenes base mientras se prepara la de OrbitBot.
+# `alpine` se usa en casi todos los `docker run --rm`; tenerla local evita
+# pulls implícitos y silenciosos dentro de pasos con la salida redirigida.
+prefetch_images() {
+  local pids=() img i pid
+  info "descargando imágenes en paralelo..."
+
+  for img in alpine "$REDIS_IMAGE"; do
+    (
+      # Si ya está local no hace falta consultar el registro.
+      if docker image inspect "$img" >/dev/null 2>&1; then
+        exit 0
+      fi
+      for i in 1 2 3 4 5; do
+        if docker pull "$img" >/dev/null 2>&1; then
+          exit 0
+        fi
+        sleep $(( i * 3 ))
+      done
+      exit 1
+    ) &
+    pids+=("$!")
+  done
+
+  # La imagen de orbit en primer plano mientras las demás bajan.
+  acquire_image
+
+  for pid in "${pids[@]}"; do
+    wait "$pid" || warn "Falló un pull en segundo plano (se reintentará más adelante)"
+  done
+  ok "Imágenes base listas"
 }
 
 launch_redis() {
@@ -492,7 +533,7 @@ wait_redis_pong() {
 }
 
 ensure_redis() {
-  if docker ps --filter "name=^orbit-redis$" --filter "status=running" | grep -q orbit-redis; then
+  if [ "$(docker inspect -f '{{.State.Running}}' orbit-redis 2>/dev/null)" = "true" ]; then
     if docker exec orbit-redis redis-cli ping 2>/dev/null | grep -q PONG; then
       ok "orbit-redis ${NEON_GREEN}${BOLD}● RUNNING${NC}  ${GHOST}(datos intactos)${NC}"
       return 0
@@ -551,17 +592,80 @@ ensure_docker() {
   ok "Docker ${NEON_GREEN}${BOLD}● READY${NC}  ${GHOST}·${NC}  ${DIM}v${_DOCKER}${NC}"
 }
 
+# Exporta las imágenes del stack a un .tgz para llevarlas a un host sin buena
+# conexión. Uso: ./deploy.sh save-images [versión]
+save_images() {
+  local out="orbitbot-images-${VERSION}.tgz" tmp="orbitbot-images-${VERSION}.tar" img
+  local -a missing=()
+  for img in alpine "$REDIS_IMAGE" "$IMAGE"; do
+    docker image inspect "$img" >/dev/null 2>&1 || missing+=("$img")
+  done
+  if (( ${#missing[@]} > 0 )); then
+    fail "Faltan imágenes para exportar: ${missing[*]} · ejecuta primero el deploy"
+  fi
+
+  info "guardando ${NEON_GREEN}${BOLD}alpine${NC}, ${HOT_PINK}${BOLD}${REDIS_IMAGE}${NC} y ${NEON_ORANGE}${BOLD}${IMAGE}${NC}"
+  if docker save -o "$tmp" alpine "$REDIS_IMAGE" "$IMAGE" && gzip -c "$tmp" > "$out"; then
+    rm -f "$tmp"
+    ok "Imágenes exportadas a ${NEON_YELLOW}${BOLD}${out}${NC}"
+  else
+    rm -f "$tmp" "$out"
+    fail "No se pudieron exportar las imágenes"
+  fi
+}
+
+# Importa un .tgz creado por `save-images`.
+# Uso: ./deploy.sh load-images <archivo.tgz>
+load_images() {
+  local file="${1:-}"
+  if [[ -z "$file" || ! -f "$file" ]]; then
+    fail "Uso: ./deploy.sh load-images <archivo.tgz>"
+  fi
+  info "cargando imágenes desde ${NEON_YELLOW}${BOLD}${file}${NC}..."
+  if docker load -i "$file"; then
+    ok "Imágenes cargadas desde ${file}"
+  else
+    fail "No se pudo cargar ${file}"
+  fi
+}
+
+# Subcomandos de imágenes: se resuelven antes de validar el entorno.
+case "${1:-}" in
+  save-images)
+    ensure_docker
+    save_images
+    exit 0
+    ;;
+  load-images)
+    ensure_docker
+    load_images "${2:-}"
+    exit 0
+    ;;
+esac
+
+case "${DEPLOY_ENV}" in
+  develop|production) ;;
+  *)
+    echo -e "  ${RED}${BOLD}uso:${NC} ./deploy.sh [${NEON_GREEN}develop${NC}|${ELECTRIC}production${NC}] [versión] [update]" >&2
+    echo -e "       develop     → build local desde el Dockerfile del repo" >&2
+    echo -e "       production  → pull de la imagen del registry" >&2
+    echo -e "       save-images → exportar alpine, redis y orbit a un .tgz" >&2
+    echo -e "       load-images <archivo.tgz> → importar esas imágenes" >&2
+    exit 1
+    ;;
+esac
+
 boot_screen
 ensure_docker
 ensure_env
+prefetch_images
 
 if $UPDATE_MODE; then
 
-  step 1 "Obteniendo imágenes"
-  info "${GHOST}imagen  :${NC} ${NEON_ORANGE}${BOLD}${IMAGE}${NC}  ${GHOST}(${SOURCE_LABEL})${NC}"
-  info "${GHOST}redis   :${NC} ${HOT_PINK}${BOLD}${REDIS_IMAGE}${NC}  ${GHOST}(docker hub / cache local)${NC}"
+  step 1 "Verificando imágenes"
+  info "${GHOST}imagen  :${NC} ${NEON_ORANGE}${BOLD}${IMAGE}${NC}  ${GHOST}(${SOURCE_LABEL} · lista)${NC}"
+  info "${GHOST}redis   :${NC} ${HOT_PINK}${BOLD}${REDIS_IMAGE}${NC}  ${GHOST}(prefetch · cache local)${NC}"
   blank
-  acquire_image
   ensure_redis_image || fail "No se pudo preparar la imagen de Redis"
 
   step 2 "Verificando persistencia y creando backup"
@@ -674,7 +778,7 @@ if $UPDATE_MODE; then
 
   step 4 "Verificando datos post-deploy"
   MAX=30; attempt=0
-  until docker ps --filter "name=^orbit$" --filter "status=running" | grep -q orbit; do
+  until [ "$(docker inspect -f '{{.State.Running}}' orbit 2>/dev/null)" = "true" ]; do
     attempt=$(( attempt + 1 ))
     if (( attempt >= MAX )); then
       blank
@@ -688,7 +792,16 @@ if $UPDATE_MODE; then
   printf "\n"
   ok "Contenedor en estado ${NEON_GREEN}${BOLD}RUNNING${NC}"
 
-  sleep 6
+  # Espera a que la app cree sesiones o la DB, sin bloquear el deploy si tarda.
+  MAX=30; attempt=0
+  until docker exec orbit sh -c '
+    find /app/orbitsession -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null | grep -q . ||
+    find /app/storage -name "*.db" -print -quit 2>/dev/null | grep -q .
+  ' 2>/dev/null; do
+    attempt=$(( attempt + 1 ))
+    (( attempt >= MAX )) && break
+    sleep 1
+  done
   SESSION_AFTER=$(docker exec orbit ls -la /app/orbitsession/ 2>/dev/null | wc -l)
   STORAGE_AFTER=$(docker exec orbit find /app/storage -name "*.db" 2>/dev/null | wc -l)
   SUBBOT_AFTER=$(docker exec orbit ls -la /app/subbot-sessions/ 2>/dev/null | wc -l)
@@ -781,7 +894,7 @@ else
   fi
 
   step 5 "Starting Redis with AOF+RDB persistence"
-  info "${GHOST}imagen  :${NC} ${HOT_PINK}${BOLD}${REDIS_IMAGE}${NC}  ${GHOST}(descarga automática si falta)${NC}"
+  info "${GHOST}imagen  :${NC} ${HOT_PINK}${BOLD}${REDIS_IMAGE}${NC}  ${GHOST}(prefetch · cache local)${NC}"
   info "${GHOST}red     :${NC} ${DIM}orbit-network${NC}"
   info "${GHOST}storage :${NC} ${DIM}orbit-redis-data  ·  AOF everysec + RDB snapshots${NC}"
   info "${GHOST}reason  :${NC} ${DIM}subbot data in Redis survives server restarts${NC}"
@@ -832,12 +945,10 @@ else
   ok "${NEON_ORANGE}Estructura de directorios${NC} lista  ${GHOST}·${NC}  ${DIM}/app/subbot-sessions dedicado${NC}"
 
   step 8 "Deploying OrbitBot"
-  info "${GHOST}imagen    :${NC} ${NEON_ORANGE}${BOLD}${IMAGE}${NC}  ${GHOST}(local build)${NC}"
+  info "${GHOST}imagen    :${NC} ${NEON_ORANGE}${BOLD}${IMAGE}${NC}  ${GHOST}(${SOURCE_LABEL} · lista)${NC}"
   info "${GHOST}network   :${NC} ${NEON_ORANGE}orbit-network${NC}"
   info "${GHOST}recursos  :${NC} ${NEON_ORANGE}4g RAM${NC}  ${GHOST}·${NC}  ${NEON_ORANGE}1.5 CPUs${NC}"
   info "${GHOST}subbots   :${NC} ${NEON_ORANGE}/app/subbot-sessions${NC}  ${GHOST}→${NC}  ${DIM}orbit_subbot_sessions (persistent)${NC}"
-  blank
-  acquire_image
   blank
   launch_orbit || fail "No se pudo arrancar el contenedor orbit (ver error arriba)"
   ok "OrbitBot ${LIME}${BOLD}ONLINE${NC}  ${GHOST}·${NC}  ${NEON_YELLOW}${BOLD}${PANEL_BIND}:${PANEL_PORT}${NC}"
@@ -865,6 +976,8 @@ thin_line "${NEON_YELLOW}${BOLD}\$${NC}  ${DIM}docker stop orbit                
 thin_line "${NEON_YELLOW}${BOLD}\$${NC}  ${DIM}docker ps                            ${NC}  ${GHOST}→  estado general${NC}"
 thin_line "${NEON_YELLOW}${BOLD}\$${NC}  ${DIM}docker logs -f orbit-redis           ${NC}  ${GHOST}→  redis logs${NC}"
 thin_line "${NEON_YELLOW}${BOLD}\$${NC}  ${DIM}docker exec orbit-redis redis-cli DBSIZE  ${NC}  ${GHOST}→  keys in redis${NC}"
+thin_line "${NEON_YELLOW}${BOLD}\$${NC}  ${DIM}./deploy.sh save-images                 ${NC}  ${GHOST}→  exportar imágenes a .tgz${NC}"
+thin_line "${NEON_YELLOW}${BOLD}\$${NC}  ${DIM}./deploy.sh load-images <archivo.tgz>   ${NC}  ${GHOST}→  importar imágenes${NC}"
 thin_line "${GHOST}─────────────────────────────────────────────────────${NC}"
 thin_line "${GHOST}  RESPALDO MANUAL DE DATOS:${NC}"
 thin_line "  ${NEON_YELLOW}${BOLD}\$${NC}  ${DIM}docker run --rm -v orbit_storage:/src -v \$(pwd):/bk alpine tar czf /bk/db-backup.tar.gz -C /src .${NC}"
