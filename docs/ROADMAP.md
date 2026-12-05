@@ -89,7 +89,7 @@ Este documento ordena el trabajo que queda después de la semana 1. No es un cal
 ### Riesgos
 
 - Usuarios con `data/database.json` activo pueden perder datos si la migración no es cuidadosa.
-- El harness e2e depende hoy del backend JSON; hay que migrarlo antes de borrar el código.
+- El harness e2e dependía del backend JSON; ya usa una base SQLite temporal.
 
 ---
 

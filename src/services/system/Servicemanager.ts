@@ -135,7 +135,7 @@ export class ServiceManager {
    */
   private async initializeDatabase(): Promise<void> {
     if (isLegacyJsonRequested()) {
-      logger.warn('DB_TYPE=json ya no está soportado; se importará data/database.json a SQLite');
+      logger.warn('El backend JSON está retirado; se importará data/database.json a SQLite');
     }
 
     if (config.database.type === 'mongodb') {
