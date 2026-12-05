@@ -7,9 +7,13 @@
  * @author **Carlos G**
  */
 
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join, relative } from 'path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   encodeWithFallback,
+  img2webpStickerEncoder,
   type AnimationEncodeRequest,
   type AnimationEncoder,
   type EncoderFallback,
@@ -76,6 +80,39 @@ describe('encodeWithFallback', () => {
 
     expect(result.engine).toBe('ts');
     expect(result.fallbackCode).toBeUndefined();
+  });
+});
+
+describe('Img2WebpEncoder', () => {
+  it('resolves the output next to the frames when the directory is relative', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'sticker-encoder-'));
+    const frames = join(root, 'frames');
+    const bin = join(root, 'bin');
+    mkdirSync(frames);
+    mkdirSync(bin);
+    writeFileSync(join(frames, '00001.png'), 'png');
+    // Fake img2webp: writes the payload to the `-o` path and fails on any
+    // relative output, which is exactly what the real binary does.
+    writeFileSync(
+      join(bin, 'img2webp'),
+      '#!/bin/sh\nwhile [ $# -gt 0 ]; do\n  if [ "$1" = "-o" ]; then shift; printf "RIFFfakeWEBP" > "$1"; exit 0; fi\n  shift\ndone\nexit 1\n',
+    );
+    chmodSync(join(bin, 'img2webp'), 0o755);
+
+    const originalPath = process.env.PATH;
+    process.env.PATH = bin;
+    try {
+      const output = await img2webpStickerEncoder.encode({
+        ...request,
+        dir: relative(process.cwd(), frames),
+        frames: [{ name: '00001.png', delayMs: 100 }],
+      });
+
+      expect(output.toString()).toBe('RIFFfakeWEBP');
+    } finally {
+      process.env.PATH = originalPath;
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 

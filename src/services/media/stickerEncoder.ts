@@ -15,7 +15,7 @@
 
 import { readFileSync } from 'fs';
 import { readFile } from 'fs/promises';
-import { join } from 'path';
+import { join, resolve } from 'path';
 import { logger } from '@/utils/logger.js';
 import { runProcess } from '@/utils/runProcess.js';
 import type { StickerEngineId } from './stickerMetrics.js';
@@ -75,7 +75,9 @@ export class Img2WebpEncoder implements AnimationEncoder {
   readonly id: StickerEngineId = 'ts';
 
   async encode(request: AnimationEncodeRequest): Promise<Buffer> {
-    const output = join(request.dir, 'sticker.webp');
+    // The caller may pass a relative directory; `img2webp` runs with that
+    // directory as its cwd, so a relative `-o` would resolve twice.
+    const output = resolve(request.dir, 'sticker.webp');
     const args = ['-loop', String(request.loop ?? 0), '-min_size'];
     for (const frame of request.frames) {
       args.push(
