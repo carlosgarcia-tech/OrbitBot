@@ -40,6 +40,9 @@ describe('DatabaseManager (node:sqlite)', () => {
       .map(row => row.name);
     expect(tables).toContain('users');
     expect(tables).toContain('groups');
+    expect(tables).toContain('nsfw_toggle');
+    expect(tables).toContain('game_state');
+    expect(tables).toContain('legacy_migrations');
     expect(tables).toContain('_migrations');
   });
 
