@@ -36,6 +36,10 @@ describe.each(workflows)('%s', (_name, workflow) => {
     expect(workflow).toContain('platforms: linux/amd64,linux/arm64');
   });
 
+  it('lowercases the image reference for docker run', () => {
+    expect(workflow).toMatch(/\$\{(IMAGE_NAME|GITHUB_REPOSITORY),,\}/);
+  });
+
   it('smoke-tests the native media modules on arm64', () => {
     expect(workflow).toContain('--platform linux/arm64');
     expect(workflow).toContain('@napi-rs/canvas');

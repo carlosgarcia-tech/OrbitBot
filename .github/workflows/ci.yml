@@ -218,7 +218,7 @@ jobs:
       # the native media modules proves the optional binaries shipped.
       - name: Smoke-test the arm64 image
         run: |
-          IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.pkg.outputs.version }}"
+          IMAGE="${{ env.REGISTRY }}/${IMAGE_NAME,,}:${{ steps.pkg.outputs.version }}"
           docker run --rm --platform linux/arm64 "$IMAGE" \
             node --input-type=module -e "await import('@napi-rs/canvas'); await import('@resvg/resvg-js'); await import('node-webpmux');"
           docker run --rm --platform linux/arm64 "$IMAGE" ffmpeg -version
