@@ -21,7 +21,7 @@ Este documento ordena el trabajo que queda después de la semana 1. No es un cal
 | Medios | Sin `sharp` ni `wa-sticker-formatter`; WebP animado con `node-webpmux` + canvas/libwebp WASM |
 | Termux/arm64 | Código compatible; imagen arm64 validada; **falta dispositivo Termux real** |
 | `DB_TYPE=json` | Retirado en v10.0.0; migración automática a SQLite |
-| Rust | No iniciado; falta baseline y arnés de paridad |
+| Rust | Baseline, contrato y paridad listos; sidecar no iniciado |
 
 ## Resumen
 
@@ -30,7 +30,7 @@ Este documento ordena el trabajo que queda después de la semana 1. No es un cal
 | **1** | ✅ Cerrada | Plataforma, panel, SQLite, build, medios sin `sharp` | v9.1.0 en `main`, CI y release verdes |
 | **2** | 🟡 Casi cerrada | Termux/arm64, Docker multi-arch, `sharp` transitivo | Docker multi-arch y smoke arm64 verdes; falta dispositivo Termux real |
 | **3** | ✅ Cerrada | Retirar `DB_TYPE=json` y migrar a SQLite | Solo SQLite/Mongo; migración y e2e verdes (v10.0.0) |
-| **4** | ⏳ Pendiente | Baseline, paridad y contrato del sidecar | Métricas, fixtures y flag `STICKER_ENGINE` listos |
+| **4** | ✅ Cerrada | Baseline, paridad y contrato del sidecar | Métricas, fixtures, arnés y flag `STICKER_ENGINE` listos |
 | **5–6** | ⏳ Pendiente | Sidecar Rust v0 (WebP animado + ladder) | Shadow mode con paridad <0.1 % y fallback <1 % |
 | **7–8** | ⏳ Pendiente | Canary y retirada del path TS | 100 % durante 2 semanas con métricas objetivo |
 
@@ -99,12 +99,14 @@ Este documento ordena el trabajo que queda después de la semana 1. No es un cal
 
 ### Tareas
 
-- [ ] Instrumentar métricas del pipeline de stickers: p50/p95, CPU-segundos por sticker, RSS pico, tasa de fallo y distribución de tamaño de salida.
-- [ ] Crear fixtures doradas: estático, animado, alpha, con audio, oversize y casos límite (1 frame, muchos frames, dimensiones impares).
-- [ ] Definir el contrato del sidecar: framing stdio, handshake de versión, timeouts, límites de frames/píxeles/bytes y códigos de error.
-- [ ] Crear el esqueleto del flag `STICKER_ENGINE=rust|ts` con fallback automático a TS.
-- [ ] Definir la matriz CI amd64/arm64 y el empaquetado de binarios (musl/glibc, Termux/bionic).
-- [ ] Documentar el plan de rollback y el kill switch.
+- [x] Instrumentar métricas del pipeline de stickers: p50/p95, CPU-segundos por sticker, RSS pico, tasa de fallo y distribución de tamaño de salida.
+- [x] Crear fixtures doradas: estático, animado, alpha, con audio, oversize y casos límite (1 frame, muchos frames, dimensiones impares).
+- [x] Definir el contrato del sidecar: framing stdio, handshake de versión, timeouts, límites de frames/píxeles/bytes y códigos de error.
+- [x] Crear el esqueleto del flag `STICKER_ENGINE=rust|ts` con fallback automático a TS.
+- [x] Definir la matriz CI amd64/arm64 y el empaquetado de binarios (musl/glibc, Termux/bionic).
+- [x] Documentar el plan de rollback y el kill switch.
+
+**Resultado:** `sticker:benchmark` y `sticker:parity` reproducen la línea base y comparan SSIM/duración/hash sobre 9 fixtures. `STICKER_ENGINE` existe con fallback a TS y el panel expone `/api/metrics/stickers`. El contrato y la matriz de empaquetado están en `docs/STICKER_SIDECAR.md`; los números de referencia, en `docs/STICKER_BASELINE.md`.
 
 ### Criterio de salida
 

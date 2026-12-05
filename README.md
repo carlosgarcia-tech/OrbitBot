@@ -359,8 +359,15 @@ The old names (`.orbiton`, `.orbitoff`, `.orbitstatus`, `.boton`, `.botoff`, `.e
 | `PANEL_ALLOWED_ORIGINS`   | Comma-separated CORS origins (`*` = any) | same-origin |
 | `ANTI_SPAM`               | Anti-spam/anti-flood enforcement       | `true`       |
 | `MAX_COMMANDS_PER_MINUTE` | Per-user command rate                  | `10`         |
+| `STICKER_ENGINE`          | Sticker encoder: `ts` or `rust`        | `ts`         |
 | `LOG_LEVEL`               | `error` / `warn` / `info` / `debug`    | `info`       |
 | `NODE_ENV`                | `development` / `production`           | `production` |
+
+The sticker baseline and the Rust sidecar plan live in
+[`docs/STICKER_BASELINE.md`](docs/STICKER_BASELINE.md) and
+[`docs/STICKER_SIDECAR.md`](docs/STICKER_SIDECAR.md). The flag defaults to `ts`;
+setting `rust` without the sidecar installed falls back to TS and the panel
+reports the reason at `/api/metrics/stickers`.
 
 ### YouTube downloads
 
