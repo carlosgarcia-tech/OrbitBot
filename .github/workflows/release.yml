@@ -68,7 +68,7 @@ jobs:
       # the native media modules proves the optional binaries shipped.
       - name: Smoke-test the arm64 image
         run: |
-          IMAGE="ghcr.io/${{ github.repository }}:${{ steps.version.outputs.version }}"
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${{ steps.version.outputs.version }}"
           docker run --rm --platform linux/arm64 "$IMAGE" \
             node --input-type=module -e "await import('@napi-rs/canvas'); await import('@resvg/resvg-js'); await import('node-webpmux');"
           docker run --rm --platform linux/arm64 "$IMAGE" ffmpeg -version
