@@ -94,17 +94,21 @@ class FakeChild extends EventEmitter {
 function fakeSpawn(handler: Handler): {
   spawn: StickerSidecarSpawn;
   child: () => FakeChild;
+  children: () => FakeChild[];
 } {
-  let child: FakeChild | undefined;
+  const spawned: FakeChild[] = [];
   return {
     spawn: (_command, _args, _options) => {
-      child = new FakeChild(handler);
-      return child as unknown as ChildProcess;
+      const created = new FakeChild(handler);
+      spawned.push(created);
+      return created as unknown as ChildProcess;
     },
     child: () => {
-      if (!child) throw new Error('spawn was not called');
-      return child;
+      const created = spawned.at(-1);
+      if (!created) throw new Error('spawn was not called');
+      return created;
     },
+    children: () => spawned,
   };
 }
 
@@ -274,6 +278,91 @@ describe('StickerSidecarClient', () => {
     expect((error as StickerSidecarError).code).toBe('E_PROTOCOL');
     expect((error as StickerSidecarError).fatal).toBe(true);
     client.close();
+  });
+
+  it('ignores the exit of a child that was already replaced', async () => {
+    const { spawn, child } = fakeSpawn((header, _payload, reply) => {
+      if (header.op === 'hello') reply(helloReply(header));
+    });
+    const client = new StickerSidecarClient({ spawn, binaryPath: '/fake/orbit-sticker' });
+    await client.probe();
+    const first = child();
+    client.close();
+    await client.probe();
+
+    first.emit('exit', 1, null);
+
+    expect(client.isAvailable()).toBe(true);
+    client.close();
+  });
+
+  it('turns a stdin error into a fatal crash instead of killing the process', async () => {
+    const { spawn, child } = fakeSpawn((header, _payload, reply) => {
+      if (header.op === 'hello') reply(helloReply(header));
+    });
+    const client = new StickerSidecarClient({ spawn, binaryPath: '/fake/orbit-sticker' });
+    await client.probe();
+    const pending = client.encode({
+      frames: [{ data: Buffer.from('a'), delayMs: 100 }],
+      quality: 75,
+      width: 2,
+      height: 2,
+    });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    child().stdin.emit('error', new Error('write EPIPE'));
+
+    const error = await pending.catch((caught: unknown) => caught);
+
+    expect((error as StickerSidecarError).code).toBe('E_CRASH');
+    expect((error as StickerSidecarError).fatal).toBe(true);
+    expect(client.isAvailable()).toBe(false);
+    client.close();
+  });
+
+  it('rejects a non-integer payload length as a protocol error', async () => {
+    let op = 'hello';
+    const { spawn } = fakeSpawn((header, _payload, reply) => {
+      if (op === 'hello') {
+        reply(helloReply(header));
+        return;
+      }
+      reply(
+        { id: header.id, ok: true, protocol: 1, code: 'OK', payloadLength: 1.5 },
+        Buffer.alloc(4),
+      );
+    });
+    const client = new StickerSidecarClient({ spawn, binaryPath: '/fake/orbit-sticker' });
+    await client.probe();
+    op = 'encode';
+
+    const error = await client
+      .encode({ frames: [{ data: Buffer.from('a'), delayMs: 100 }], quality: 75, width: 2, height: 2 })
+      .catch((caught: unknown) => caught);
+
+    expect((error as StickerSidecarError).code).toBe('E_PROTOCOL');
+    expect((error as StickerSidecarError).fatal).toBe(true);
+    client.close();
+  });
+
+  it('rejects an oversized request before spawning the sidecar', async () => {
+    const spawn = vi.fn();
+    const client = new StickerSidecarClient({
+      spawn: spawn as unknown as StickerSidecarSpawn,
+      binaryPath: '/fake/orbit-sticker',
+    });
+
+    const error = await client
+      .encode({
+        frames: Array.from({ length: 1_001 }, () => ({ data: Buffer.from('a'), delayMs: 10 })),
+        quality: 75,
+        width: 2,
+        height: 2,
+      })
+      .catch((caught: unknown) => caught);
+
+    expect((error as StickerSidecarError).code).toBe('E_LIMIT_FRAMES');
+    expect((error as StickerSidecarError).fatal).toBe(false);
+    expect(spawn).not.toHaveBeenCalled();
   });
 
   it('enters cooldown after the restart budget is spent', async () => {

@@ -30,6 +30,14 @@ export const SIDECAR_PROTOCOL_VERSION = 1;
 export const SIDECAR_MAX_HEADER_BYTES = 64 * 1024;
 /** Largest WebP payload accepted from the sidecar. */
 export const SIDECAR_MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
+/** Wire limits mirrored from `native/sticker-core/src/protocol.rs`. */
+const MAX_FRAMES = 1_000;
+const MAX_FRAME_DIMENSION = 1_024;
+const MAX_PIXELS_PER_FRAME = 1_048_576;
+const MAX_FRAME_BYTES = 16 * 1024 * 1024;
+const MAX_INPUT_BYTES = 64 * 1024 * 1024;
+const MAX_DELAY_MS = 60_000;
+const MAX_TOTAL_DELAY_MS = 600_000;
 /** Codes that only invalidate the current request. */
 const REQUEST_CODES = new Set([
   'E_LIMIT_FRAMES',
@@ -224,8 +232,10 @@ export class StickerSidecarClient {
    * @throws {@link StickerSidecarError} on any protocol or encoder failure.
    */
   encode(request: StickerEncodeRequest): Promise<Buffer> {
-    validateRequest(request);
-    const run = this.queue.then(async () => await this.sendEncode(request));
+    const run = this.queue.then(async () => {
+      validateRequest(request);
+      return this.sendEncode(request);
+    });
     this.queue = run.then(
       () => undefined,
       () => undefined,
@@ -311,15 +321,31 @@ export class StickerSidecarClient {
   }
 
   private attach(child: ChildProcess): void {
-    child.stdout?.on('data', (chunk: Buffer) => this.onData(chunk));
+    // Every handler ignores events from a child that was already replaced.
+    // A killed child can emit `exit` after the next one is up, and without
+    // this guard it would clear the new handshake and reject its requests.
+    child.stdout?.on('data', (chunk: Buffer) => {
+      if (this.child !== child) return;
+      this.onData(chunk);
+    });
     child.stderr?.on('data', (chunk: Buffer) => {
       this.stderrTail = `${this.stderrTail}${chunk.toString('utf8')}`.slice(-2_000);
     });
+    // Writing to a dead child fails asynchronously with EPIPE; without a
+    // listener that error event would take the whole Node process down.
+    child.stdin?.on('error', (error: Error) => {
+      if (this.child !== child) return;
+      this.lastError = `sidecar stdin error: ${error.message}`;
+      this.failAll(this.fatal('E_CRASH', `sidecar stdin error: ${error.message}`));
+      this.stopChild();
+    });
     child.on('error', (error: Error) => {
+      if (this.child !== child) return;
       this.lastError = error.message;
       this.failAll(this.fatal('E_CRASH', `sidecar error: ${error.message}`));
     });
     child.on('exit', (code, signal) => {
+      if (this.child !== child) return;
       this.info = undefined;
       this.child = undefined;
       const detail = signal ?? String(code ?? 'unknown');
@@ -425,17 +451,30 @@ export class StickerSidecarClient {
 
       let header: SidecarResponse;
       try {
-        header = JSON.parse(
+        const parsed: unknown = JSON.parse(
           this.stdoutBuffer.subarray(4, 4 + headerLength).toString('utf8'),
-        ) as SidecarResponse;
+        );
+        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+          throw new Error('header is not a JSON object');
+        }
+        header = parsed as SidecarResponse;
       } catch (error) {
         this.failAll(this.fatal('E_PROTOCOL', `unparsable sidecar header: ${errorMessage(error)}`));
         this.stopChild();
         return;
       }
 
+      if (typeof header.id !== 'number' || !Number.isInteger(header.id)) {
+        this.failAll(this.fatal('E_PROTOCOL', 'sidecar response has no integer id'));
+        this.stopChild();
+        return;
+      }
       const payloadLength = header.payloadLength ?? 0;
-      if (payloadLength < 0 || payloadLength > SIDECAR_MAX_OUTPUT_BYTES) {
+      if (
+        !Number.isInteger(payloadLength) ||
+        payloadLength < 0 ||
+        payloadLength > SIDECAR_MAX_OUTPUT_BYTES
+      ) {
         this.failAll(this.fatal('E_PROTOCOL', `sidecar announced ${payloadLength} output bytes`));
         this.stopChild();
         return;
@@ -470,9 +509,13 @@ export class StickerSidecarClient {
 
   private stopChild(): void {
     this.info = undefined;
+    this.stdoutBuffer = Buffer.alloc(0);
     const child = this.child;
     this.child = undefined;
     if (!child) return;
+    // Anything still waiting belongs to this child. Reject it now instead of
+    // leaving it to its timeout; late events from this child are ignored.
+    this.failAll(new StickerSidecarError('E_CRASH', 'sidecar was stopped', true));
     try {
       child.stdin?.end();
       child.kill('SIGKILL');
@@ -498,12 +541,53 @@ export class StickerSidecarClient {
 
 /** Rejects requests the sidecar would reject anyway, before spawning it. */
 function validateRequest(request: StickerEncodeRequest): void {
-  if (request.frames.length === 0) throw new Error('at least one frame is required');
-  if (!(request.quality >= 0 && request.quality <= 100)) {
-    throw new Error('quality must be between 0 and 100');
+  const limit = (code: string, message: string): StickerSidecarError =>
+    new StickerSidecarError(code, message, false);
+  const invalid = (message: string): StickerSidecarError =>
+    new StickerSidecarError('E_PROTOCOL', message, false);
+
+  if (request.frames.length === 0) {
+    throw limit('E_LIMIT_FRAMES', 'at least one frame is required');
+  }
+  if (request.frames.length > MAX_FRAMES) {
+    throw limit('E_LIMIT_FRAMES', `${request.frames.length} frames exceed ${MAX_FRAMES}`);
   }
   if (request.width <= 0 || request.height <= 0) {
-    throw new Error('width and height must be positive');
+    throw invalid('width and height must be positive');
+  }
+  if (request.width > MAX_FRAME_DIMENSION || request.height > MAX_FRAME_DIMENSION) {
+    throw limit(
+      'E_LIMIT_PIXELS',
+      `${request.width}x${request.height} exceeds the ${MAX_FRAME_DIMENSION}px side`,
+    );
+  }
+  if (request.width * request.height > MAX_PIXELS_PER_FRAME) {
+    throw limit('E_LIMIT_PIXELS', `${request.width * request.height} pixels exceed the cap`);
+  }
+  if (!(request.quality >= 0 && request.quality <= 100) || !Number.isFinite(request.quality)) {
+    throw invalid('quality must be between 0 and 100');
+  }
+  if (request.loop !== undefined && (!Number.isInteger(request.loop) || request.loop < 0)) {
+    throw invalid('loop must be zero or a positive integer');
+  }
+
+  let totalBytes = 0;
+  let totalDelay = 0;
+  for (const frame of request.frames) {
+    if (frame.data.length === 0 || frame.data.length > MAX_FRAME_BYTES) {
+      throw limit('E_LIMIT_BYTES', `frame of ${frame.data.length} bytes exceeds the cap`);
+    }
+    if (!Number.isInteger(frame.delayMs) || frame.delayMs <= 0 || frame.delayMs > MAX_DELAY_MS) {
+      throw invalid(`delay of ${frame.delayMs} ms is outside 1..=${MAX_DELAY_MS}`);
+    }
+    totalBytes += frame.data.length;
+    totalDelay += frame.delayMs;
+  }
+  if (totalBytes > MAX_INPUT_BYTES) {
+    throw limit('E_LIMIT_BYTES', `${totalBytes} payload bytes exceed ${MAX_INPUT_BYTES}`);
+  }
+  if (totalDelay > MAX_TOTAL_DELAY_MS) {
+    throw invalid(`total delay exceeds ${MAX_TOTAL_DELAY_MS} ms`);
   }
 }
 
