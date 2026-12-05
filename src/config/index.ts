@@ -87,12 +87,10 @@ export const config: BotConfig = {
 
   /** Database configuration */
   database: {
-    /** Database type: 'json' or 'mongodb' */
+    /** Database type: 'sqlite' or 'mongodb' */
     type: env.DB_TYPE,
     /** MongoDB connection URI (if using mongodb) */
     uri: env.DB_URI,
-    /** JSON database file path */
-    path: './data/database.json',
   },
 
   /** Rate limiting configuration */

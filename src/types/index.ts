@@ -167,9 +167,8 @@ export interface IMiddleware {
 
 /** Which storage backend the bot should use. */
 export interface DatabaseConfig {
-  type: 'json' | 'mongodb' | 'sqlite';
+  type: 'mongodb' | 'sqlite';
   uri?: string;
-  path?: string;
 }
 
 /** Fully resolved runtime configuration assembled in config/index.ts. */

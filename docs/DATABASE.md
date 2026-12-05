@@ -7,7 +7,7 @@
 
 | Capa | Mecanismo | Ubicación | Qué guarda |
 |---|---|---|---|
-| **A. Base de datos principal** | `IDatabase` (SQLite por defecto, también JSON y MongoDB) | `storage/database/orbit.db` | usuarios/economía, grupos, sub-bots (slots), moderación, recordatorios, IA, estado del bot principal |
+| **A. Base de datos principal** | `IDatabase` (SQLite por defecto, MongoDB opcional) | `storage/database/orbit.db` | usuarios/economía, grupos, sub-bots (slots), moderación, recordatorios, IA, estado del bot principal |
 | **B. Stores JSON sueltos** | `JsonFileStore` (escritura atómica) | `database/*.json` y `data/*.json` | moderación específica, torneos, lotería, buffers de chat, configs de features |
 | **C. Sesiones y artefactos** | Baileys + backups | `orbitsession/`, `data/subbot-sessions/`, `data/backups/` | credenciales de WhatsApp del bot principal y de cada sub-bot |
 
@@ -20,10 +20,10 @@
 - **Abstracción:** `src/services/database/Database.ts` — interfaz `IDatabase` (colecciones clave/valor: `get/set/delete/find/update/getPaginated/count/clear/flush`).
 - **Backend elegido por `env.DB_TYPE`** (`src/config/env.ts`, `src/services/system/Servicemanager.ts`):
   - `sqlite` (**default**) → `src/services/database/SQLiteAdapter.ts`
-  - `json` → `src/services/database/JsonDatabase.ts` → escribe `data/database.json`
   - `mongodb` → `src/services/database/MongoDatabase.ts`
-- **Motor SQLite real:** `src/repositories/Database.ts` — `getDatabase()`/`DatabaseManager` usa **`node:sqlite` (`DatabaseSync`) con WAL** sobre `./storage/database/orbit.db`. Las escrituras son durables al commitear (sin autosave ni volcado completo); `forceSave()` solo hace checkpoint del WAL. Versionado de esquema en la tabla `_migrations`, migraciones append-only v1–v24.
-- **Durabilidad en modo JSON:** `src/services/database/BatchWriter.ts` agrupa escrituras pequeñas (cada 2s, máx 50) en un WAL en `data/wal/pending_writes.json`, que se re-playa al arrancar (WAL corrupto se descarta).
+- **Migración desde JSON:** el backend `json` se retiró en 10.0.0. Si `data/database.json` existe y se arranca con `DB_TYPE=json` (o `MIGRATE_JSON_DB=true`), se copia a `data/backups/db_backup_<ts>.json` y se importa **una sola vez**; el marcador queda en la tabla `legacy_migrations`. El archivo original no se borra.
+- **Motor SQLite real:** `src/repositories/Database.ts` — `getDatabase()`/`DatabaseManager` usa **`node:sqlite` (`DatabaseSync`) con WAL** sobre `./storage/database/orbit.db`. Las escrituras son durables al commitear (sin autosave ni volcado completo); `forceSave()` solo hace checkpoint del WAL. Versionado de esquema en la tabla `_migrations`, migraciones append-only v1–v27.
+- **Colecciones con documento:** las tablas con forma `(key TEXT PRIMARY KEY, data TEXT)` (`reminders`, `polls`, `listas`, `game_state`, `nsfw_toggle`) guardan el valor completo serializado en `data`; el adaptador lo devuelve tal cual al leer.
 
 ### A.2. Tablas SQLite (por migración)
 
@@ -47,7 +47,7 @@
 | `mutes`, `bans`, `moderation_logs` | v21 | Moderación |
 | `ai_sessions` | v21 | Historiales de conversación con IA |
 
-> Mapeo de colecciones del `SQLiteAdapter` (`SQLiteAdapter.ts`): `system:reminders`→`reminders`, `system:polls`→`polls`, `game:listas`→`listas`, más `bans`, `mutes`, `moderation_logs`. Columnas TEXT con JSON codificado, parseadas al leer.
+> Mapeo de colecciones del `SQLiteAdapter` (`SQLiteAdapter.ts`): `system:reminders`→`reminders`, `system:polls`→`polls`, `game:listas`→`listas`, más `bans`, `mutes`, `moderation_logs`. Columnas TEXT con JSON codificado, parseadas al leer. Las tablas con forma `(key, data)` devuelven el documento completo, no la fila contenedora.
 
 ### A.3. `users` — el registro central (economía, XP, RPG, quiz)
 
@@ -150,7 +150,6 @@ GroupSettings {
 | **Sesión Baileys del bot principal** | `orbitsession/` (`env.SESSION_PATH`, default `./orbitsession`) — `creds.json`, `pre-key-*.json`, `session-*.json`, `sender-key-*.json`, `app-state-sync-*.json`, `lid-mapping-*.json` (JSON plano) | `src/core/AuthManager.ts` (`useMultiFileAuthState`) |
 | **Backups de sesión** | `data/backups/session_backup_<ts>/` — copia `creds.json`, `pre-key-*`, `session-*`, `app-state-*` cada **30 min**, rotando **5** snapshots + `backup_metadata.json` | `src/services/system/SessionBackupService.ts` |
 | **Sesiones de sub-bots** | `data/subbot-sessions/<botId>/` (o `/app/subbot-sessions` en Docker) — con `SESSION_ENCRYPTION_KEY` los archivos van **AES-256-GCM** (`iv:authTag:ciphertext` hex, clave derivada con scrypt; acepta legacy plano) | `src/config/subbot.ts` (`SESSION_BASE_PATH`), `src/services/subbot/EncryptedAuthState.ts`, `src/utils/encryption.ts` |
-| **Snapshot de DB JSON** | `data/backups/db_backup_<ts>.json` (solo si `DB_TYPE=json`, máx 5) | `JsonDatabase` |
 | **Flag de arranque** | `data/.orbit-session` (`ORBIT_RUNNING`) — salta la animación del banner en boots repetidos | `src/orbit.ts`, `src/index.ts` |
 
 ---
@@ -172,17 +171,15 @@ data/
 ├── assets/                  # imágenes estáticas (plantillas de cards, logos)
 ├── runtime/
 │   └── bot-states/          # snapshot runtime de cada sub-bot (<botId>.json)
-├── wal/
-│   └── pending_writes.json  # WAL del BatchWriter (modo DB json)
 ├── temp/                    # efímero: downloads/, audio/, tmp de stickers/media
 ├── backups/
-│   └── session_backup_*/    # backups rotativos de la sesión (5)
+│   ├── session_backup_*/    # backups rotativos de la sesión (5)
+│   └── db_backup_*.json     # copia del database.json legacy al migrar (máx 5)
 ├── antidelete.json          # config antidelete
 ├── anticall.json            # config anticall
 ├── lottery.json             # estado de la lotería
 ├── .orbit-session           # flag de arranque
-├── subbot-sessions/         # sesiones cifradas de sub-bots (lazy)
-└── database.json            # solo si DB_TYPE=json
+└── subbot-sessions/         # sesiones cifradas de sub-bots (lazy)
 
 database/                    # stores JsonFileStore (lazy)
 ├── antilink.json

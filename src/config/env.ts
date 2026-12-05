@@ -110,8 +110,12 @@ const envSchema = z.object({
   /** Phone number for pairing code authentication (include country code) */
   PHONE_NUMBER: z.string().default(''),
 
-  /** Database type: 'json', 'mongodb' or 'sqlite' */
-  DB_TYPE: tolerantEnum(['json', 'mongodb', 'sqlite'] as const, 'sqlite'),
+  /**
+   * Database type: 'sqlite' (default) or 'mongodb'.
+   * The old 'json' backend was removed in 10.0.0; setting it now falls back to
+   * SQLite so the legacy file can be imported once (see MIGRATE_JSON_DB).
+   */
+  DB_TYPE: tolerantEnum(['mongodb', 'sqlite'] as const, 'sqlite'),
 
   /** MongoDB connection URI (required if DB_TYPE=mongodb) */
   DB_URI: z.string().optional(),
@@ -312,9 +316,23 @@ const envSchema = z.object({
 });
 
 /**
+ * Parses and validates an environment map.
+ *
+ * Exported so tests can exercise defaults and fallbacks without reloading the
+ * module or mutating `process.env` for every case.
+ *
+ * @param source Environment variables to validate; defaults to `process.env`.
+ * @returns The parsed configuration, with defaults applied.
+ * @throws When a value cannot be coerced by the schema.
+ */
+export function parseEnv(source: NodeJS.ProcessEnv = process.env) {
+  return envSchema.parse(source);
+}
+
+/**
  * Parsed and validated environment configuration
  * @example
  * import { env } from '@/config/env.js';
  * console.log(env.BOT_NAME);
  */
-export const env = envSchema.parse(process.env);
+export const env = parseEnv();

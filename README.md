@@ -162,7 +162,7 @@ An optional Express 5 panel (`PanelServer`) exposes health metrics and webhook r
 | WhatsApp           | Baileys v7                       | Low-level WA Web multi-device protocol        |
 | AI                 | Groq SDK (LLaMA 3)               | Circuit-breaker protected provider            |
 | Primary DB         | SQLite (node:sqlite, WAL)        | Zero-config repositories layer                |
-| Alternative DB     | JSON stores / MongoDB            | `DB_TYPE` switchable adapters                 |
+| Alternative DB     | MongoDB (optional)               | `DB_TYPE` switchable adapter                  |
 | Cache              | In-memory LRU · Redis (optional) | Rate limiting, dedupe, AI response cache      |
 | Panel / webhooks   | Express 5 + helmet + cors        | Metrics and integration endpoints             |
 | Document rendering | PyMuPDF (fitz)                   | PDF page rendering, text extraction           |
@@ -336,11 +336,15 @@ The old names (`.orbiton`, `.orbitoff`, `.orbitstatus`, `.boton`, `.botoff`, `.e
 
 | Variable        | Description                            | Default                  |
 | --------------- | -------------------------------------- | ------------------------ |
-| `DB_TYPE`       | `sqlite`, `json` or `mongodb`          | `sqlite`                 |
-| `MONGODB_URI`   | MongoDB connection string (if mongodb) | —                        |
+| `DB_TYPE`       | `sqlite` or `mongodb`                  | `sqlite`                 |
+| `DB_URI`        | MongoDB connection string (if mongodb) | —                        |
 | `SESSION_PATH`  | WhatsApp session directory             | `./orbitsession`         |
 | `CACHE_ENABLED` | In-memory cache layer                  | `true`                   |
 | `REDIS_URL`     | Redis (optional, Docker setups)        | `redis://localhost:6379` |
+
+> Upgrading from 9.x: if `data/database.json` still exists, start once with
+> `DB_TYPE=json` (or `MIGRATE_JSON_DB=true`). The file is copied to
+> `data/backups/db_backup_<ts>.json` and imported into SQLite exactly once.
 
 ### Behavior
 
@@ -464,7 +468,7 @@ Delete the `orbitsession/` folder and restart to re-scan the pairing QR.
 
 ```env
 DB_TYPE=mongodb
-MONGODB_URI=mongodb://localhost:27017/orbit
+DB_URI=mongodb://localhost:27017/orbit
 ```
 
 </details>
