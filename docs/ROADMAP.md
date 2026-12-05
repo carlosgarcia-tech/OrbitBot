@@ -1,0 +1,217 @@
+# OrbitBot — Roadmap de mejoras
+
+> Estado de referencia: **v9.1.0** (2026-12-04). Plan vivo: cada semana se cierra con una PR, tests verdes y, si aplica, release.
+
+Este documento ordena el trabajo que queda después de la semana 1. No es un calendario contractual: las semanas son bloques de esfuerzo con un criterio de salida verificable. Si un bloque descubre un bloqueo (por ejemplo, Termux/arm64), se ajusta el orden antes de abrir el siguiente.
+
+## Cómo leerlo
+
+- **Semana 1** ya está cerrada y publicada.
+- Cada bloque tiene objetivo, tareas, criterio de salida y riesgos.
+- Una tarea solo se marca `[x]` cuando el código, los tests y la documentación están en `main`.
+- El trabajo de Rust se limita al **encoder WebP animado + ladder de ajuste**. No se reescriben SQLite, el pipeline de mensajes, los subbots ni el canvas.
+
+## Estado actual
+
+| Área | Estado |
+|---|---|
+| Runtime y build | Node 24, `dist/` compilado, Docker multi-stage |
+| Persistencia principal | `node:sqlite` con WAL |
+| Panel | Solo loopback por defecto; auth y CORS endurecidos |
+| Medios | Sin `sharp` ni `wa-sticker-formatter`; WebP animado con `node-webpmux` + canvas/libwebp WASM |
+| Termux/arm64 | Código compatible, **pendiente de validación real** |
+| `DB_TYPE=json` | Legacy todavía presente |
+| Rust | No iniciado; falta baseline y arnés de paridad |
+
+## Resumen
+
+| Semana | Estado | Foco | Criterio de salida |
+|---|---|---|---|
+| **1** | ✅ Cerrada | Plataforma, panel, SQLite, build, medios sin `sharp` | v9.1.0 en `main`, CI y release verdes |
+| **2** | 🔄 En curso | Termux/arm64, Docker multi-arch, `sharp` transitivo | Instalación limpia en Termux; imagen arm64 con smoke test |
+| **3** | ⏳ Pendiente | Retirar `DB_TYPE=json` y migrar a SQLite | Solo SQLite/Mongo; migración y e2e verdes |
+| **4** | ⏳ Pendiente | Baseline, paridad y contrato del sidecar | Métricas, fixtures y flag `STICKER_ENGINE` listos |
+| **5–6** | ⏳ Pendiente | Sidecar Rust v0 (WebP animado + ladder) | Shadow mode con paridad <0.1 % y fallback <1 % |
+| **7–8** | ⏳ Pendiente | Canary y retirada del path TS | 100 % durante 2 semanas con métricas objetivo |
+
+**Estimación:** 3 semanas de preparación antes de escribir Rust (2–4) y 4–5 semanas de integración/rollout. Total: **7–8 semanas** desde v9.1.0, sin contar imprevistos de Termux/arm64.
+
+---
+
+## Semana 2 — Termux/arm64 y plataforma
+
+**Objetivo:** que la instalación en Termux y la imagen Docker arm64 sean reproducibles, y que el `sharp` transitivo de Baileys no rompa la instalación.
+
+### Tareas
+
+- [ ] Revisar `install-termux.sh`: evitar que npm instale el peer `sharp` de Baileys (`--omit=peer` o equivalente), conservar el lockfile cuando sea posible y mantener el fallback de instalación mínima.
+- [ ] Verificar en Termux real: `npm ci`, `npm run postinstall`, arranque con `tsx`, stickers estático/animado, `!saudio` y `!dev`.
+- [ ] Confirmar que `img2webp`/`libwebp` están disponibles y que el comando responde `IMG2WEBP_MISSING` con un mensaje claro si faltan.
+- [ ] Añadir build multi-arch (`linux/amd64,linux/arm64`) en CI y en el workflow de release.
+- [ ] Añadir un smoke test de la imagen arm64: importar `@napi-rs/canvas`, `@resvg/resvg-js`, `node-webpmux` y comprobar `ffmpeg`.
+- [ ] Actualizar README/`docs/ORBITBOT.md` con el resultado real de Termux y las limitaciones que queden.
+
+### Criterio de salida
+
+- `npm run check`, `npm test` y `npm audit --omit=dev --audit-level=high` verdes.
+- Instalación en Termux completada sin `sharp`.
+- Imagen `linux/arm64` construida y smoke test OK.
+- CI de la PR verde y documentación actualizada.
+
+### Riesgos
+
+- `sharp` puede seguir apareciendo por otra dependencia transitiva.
+- `@napi-rs/canvas`/`@resvg/resvg-js` pueden requerir binarios distintos en bionic (Termux) y glibc (Docker).
+- El build arm64 bajo QEMU puede ser lento; si el coste en cada PR es alto, se ejecuta en `main`/release y se deja un smoke local documentado.
+
+---
+
+## Semana 3 — Retirar `DB_TYPE=json`
+
+**Objetivo:** eliminar el backend JSON legacy y dejar una sola ruta de datos principal (SQLite), con MongoDB opcional.
+
+### Tareas
+
+- [ ] Añadir migración explícita de `data/database.json` a SQLite (una sola ejecución, idempotente y con backup).
+- [ ] Eliminar `JsonDatabase`, `BatchWriter` y la opción `json` de `DB_TYPE` en config, `.env.example`, README y `docs/DATABASE.md`.
+- [ ] Rehacer `tests/e2e/harness/boot.ts`, que hoy fuerza `DB_TYPE=json` para evitar arrancar SQLite, usando una base SQLite temporal.
+- [ ] Actualizar tests de entorno y de base de datos; añadir regresión para la migración y para el rechazo de `DB_TYPE=json`.
+- [ ] Decidir el nivel SemVer: retirar un backend es **breaking** (probablemente 10.0.0) o se hace con una ventana de deprecación documentada.
+
+### Criterio de salida
+
+- Solo quedan `sqlite` y `mongodb` como backends.
+- La migración desde JSON está probada con datos reales de fixture.
+- e2e y suite completa verdes sin `DB_TYPE=json`.
+
+### Riesgos
+
+- Usuarios con `data/database.json` activo pueden perder datos si la migración no es cuidadosa.
+- El harness e2e depende hoy del backend JSON; hay que migrarlo antes de borrar el código.
+
+---
+
+## Semana 4 — Baseline, paridad y contrato del sidecar
+
+**Objetivo:** medir el pipeline actual y preparar todo lo necesario para comparar Rust contra TypeScript sin cambiar el comportamiento.
+
+### Tareas
+
+- [ ] Instrumentar métricas del pipeline de stickers: p50/p95, CPU-segundos por sticker, RSS pico, tasa de fallo y distribución de tamaño de salida.
+- [ ] Crear fixtures doradas: estático, animado, alpha, con audio, oversize y casos límite (1 frame, muchos frames, dimensiones impares).
+- [ ] Definir el contrato del sidecar: framing stdio, handshake de versión, timeouts, límites de frames/píxeles/bytes y códigos de error.
+- [ ] Crear el esqueleto del flag `STICKER_ENGINE=rust|ts` con fallback automático a TS.
+- [ ] Definir la matriz CI amd64/arm64 y el empaquetado de binarios (musl/glibc, Termux/bionic).
+- [ ] Documentar el plan de rollback y el kill switch.
+
+### Criterio de salida
+
+- Hay una línea base numérica reproducible.
+- El arnés de paridad compara bytes, duración y SSIM sobre las fixtures.
+- El flag existe y el path TS sigue siendo el default.
+- El contrato y la matriz de empaquetado están documentados.
+
+### Riesgos
+
+- Sin baseline, cualquier mejora de Rust es una opinión.
+- El IPC por stdio puede pesar más de lo previsto; el baseline debe medir también el coste de serialización.
+
+---
+
+## Semanas 5–6 — Sidecar Rust v0
+
+**Objetivo:** implementar el encoder WebP animado + ladder de ajuste como sidecar de vida larga, detrás del flag y en shadow mode.
+
+### Tareas
+
+- [ ] Crear `native/sticker-core` (lógica pura, sin I/O) y `native/sticker-cli` (framing stdio).
+- [ ] Implementar `WebPAnimEncoder` con límites de frames, píxeles, bytes y deadline.
+- [ ] Portar el ladder de `animatedStickerFitter` manteniendo la semántica actual.
+- [ ] Integrar `StickerEncoderClient` en `StickerService` sin cambiar su API pública.
+- [ ] Ejecutar shadow mode: Rust y TS en paralelo sobre tráfico muestreado, comparando tamaño, duración y SSIM.
+- [ ] Tests Rust (`cargo test`, `clippy`, `rustfmt`) y tests de integración Node.
+- [ ] Empaquetar binarios y publicarlos con la release.
+
+### Criterio de salida
+
+- Paridad <0.1 %, fallback <1 % y sin regresiones de crash.
+- El path TS sigue disponible y es el default.
+- La imagen Docker no crece más de 15 MB.
+
+### Riesgos
+
+- Diferencias de versión de libwebp entre el binario Rust y el WASM actual.
+- El binario debe funcionar en Termux/bionic y en Docker glibc/musl.
+- Un crash del sidecar no puede tumbar Node; el cliente debe reiniciarlo o caer a TS.
+
+---
+
+## Semanas 7–8 — Canary y retirada del path TS
+
+**Objetivo:** pasar el sidecar a producción de forma gradual y retirar el path TS solo con evidencia.
+
+### Tareas
+
+- [ ] Canary 5 % → 50 % → 100 % con fallback automático.
+- [ ] Mantener el 100 % durante 2 semanas con paridad verde.
+- [ ] Vigilar p95, CPU/sticker, RSS, tamaño de salida, fallback y crashes.
+- [ ] Retirar el path TS del encoder animado si se cumplen las métricas.
+- [ ] Actualizar documentación, CHANGELOG y release.
+
+### Criterio de salida
+
+- p95 −30 %, CPU/sticker −40 %, tamaño de salida +≤5 %, fallback <1 %, cero regresiones de crash.
+- 2 semanas al 100 % sin incidentes.
+- Release con el cambio y rollback documentado.
+
+---
+
+## Checklist antes de escribir Rust
+
+- [ ] Baseline medido y reproducible.
+- [ ] Fixtures doradas y arnés de paridad.
+- [ ] Contrato stdio, timeouts, límites y fallback.
+- [ ] Empaquetado amd64/arm64 y Termux/bionic.
+- [ ] Flag `STICKER_ENGINE` y kill switch.
+- [ ] Path TS estable y validado en Termux.
+- [ ] `DB_TYPE=json` retirado o con migración cerrada.
+- [ ] Observabilidad de fallback, errores y latencia.
+- [ ] Plan de rollback probado.
+
+## Fuera de alcance
+
+- Exponer el panel a Internet: queda interno por diseño; la guía futura está en `docs/PANEL_INTERNET.md`.
+- Reescribir SQLite, el pipeline de mensajes, los subbots o el canvas en Rust.
+- Eliminar FFmpeg: sigue siendo necesario para video, audio y miniaturas.
+- Portar el módulo de medios completo: solo el encoder WebP animado y su ladder.
+
+## Métricas objetivo
+
+| Métrica | Objetivo |
+|---|---|
+| p95 de stickers | −30 % |
+| CPU por sticker | −40 % |
+| Tamaño de salida | +≤5 % |
+| Divergencia de paridad | <0.1 % |
+| Tasa de fallback | <1 % |
+| Tamaño de imagen Docker | +≤15 MB |
+| Regresiones de crash | 0 |
+
+## Riesgos transversales
+
+- **Termux/bionic:** binarios nativos y enlaces distintos a glibc; validar antes de Rust.
+- **`sharp` transitivo:** Baileys lo declara como peer; el instalador debe evitar que rompa Termux.
+- **Multi-arch:** el build arm64 bajo QEMU es lento; medir el coste en CI.
+- **libwebp:** mantener la misma versión/semántica entre WASM y el binario Rust.
+- **Datos:** la migración JSON → SQLite debe ser reversible y con backup.
+- **Alcance:** no convertir el sidecar en una reescritura del módulo de medios.
+
+## Referencias
+
+- `docs/ORBITBOT.md` — pipeline de medios y comandos.
+- `docs/DATABASE.md` — persistencia y migraciones.
+- `docs/PANEL_INTERNET.md` — exposición futura del panel.
+- `Dockerfile`, `docker-compose.yml`, `deploy.sh` — despliegue.
+- `install-termux.sh` — instalación en Android.
+- `.github/workflows/ci.yml` y `.github/workflows/release.yml` — CI y publicación.
+- `src/services/media/StickerService.ts`, `src/services/media/webpAnimation.ts` — pipeline actual.
