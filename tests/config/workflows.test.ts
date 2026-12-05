@@ -1,0 +1,46 @@
+/**
+ * workflows.test.ts
+ *
+ * Regression guard for the container publishing workflows. The Docker image is
+ * the production target for amd64 servers and arm64 boards, and the native
+ * media modules (@napi-rs/canvas, @resvg/resvg-js, node-webpmux) only work when
+ * the matching optional binary is installed. A drift back to a single-platform
+ * build would ship an image that crashes on arm64.
+ *
+ * @author **Carlos G**
+ */
+
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { describe, expect, it } from 'vitest';
+
+const readWorkflow = (file: string): string =>
+  readFileSync(join(process.cwd(), '.github', 'workflows', file), 'utf-8');
+
+const workflows = [
+  ['ci.yml', readWorkflow('ci.yml')],
+  ['release.yml', readWorkflow('release.yml')],
+] as const;
+
+describe.each(workflows)('%s', (_name, workflow) => {
+  it('registers QEMU before Buildx so the arm64 build can run', () => {
+    const qemu = workflow.indexOf('docker/setup-qemu-action');
+    const buildx = workflow.indexOf('docker/setup-buildx-action');
+
+    expect(qemu).toBeGreaterThan(-1);
+    expect(buildx).toBeGreaterThan(-1);
+    expect(qemu).toBeLessThan(buildx);
+  });
+
+  it('publishes both amd64 and arm64', () => {
+    expect(workflow).toContain('platforms: linux/amd64,linux/arm64');
+  });
+
+  it('smoke-tests the native media modules on arm64', () => {
+    expect(workflow).toContain('--platform linux/arm64');
+    expect(workflow).toContain('@napi-rs/canvas');
+    expect(workflow).toContain('@resvg/resvg-js');
+    expect(workflow).toContain('node-webpmux');
+    expect(workflow).toContain('img2webp -version');
+  });
+});

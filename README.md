@@ -279,7 +279,7 @@ docker-compose up -d
 docker-compose logs -f
 ```
 
-Images are built and published automatically by CI on every push to `main` (tagged `latest`, full version, and major/minor).
+Images are built and published automatically by CI on every push to `main` (tagged `latest`, full version, and major/minor) for `linux/amd64` and `linux/arm64`.
 
 ### Local development
 
