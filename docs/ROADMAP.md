@@ -21,7 +21,7 @@ Este documento ordena el trabajo que queda después de la semana 1. No es un cal
 | Medios | Sin `sharp` ni `wa-sticker-formatter`; WebP animado con `node-webpmux` + canvas/libwebp WASM |
 | Termux/arm64 | Código compatible; imagen arm64 validada; **falta dispositivo Termux real** |
 | `DB_TYPE=json` | Retirado en v10.0.0; migración automática a SQLite |
-| Rust | Baseline, contrato y paridad listos; sidecar no iniciado |
+| Rust | Baseline, contrato y sidecar v0 implementados; shadow y CI listos para revisión |
 
 ## Resumen
 
@@ -31,7 +31,7 @@ Este documento ordena el trabajo que queda después de la semana 1. No es un cal
 | **2** | 🟡 Casi cerrada | Termux/arm64, Docker multi-arch, `sharp` transitivo | Docker multi-arch y smoke arm64 verdes; falta dispositivo Termux real |
 | **3** | ✅ Cerrada | Retirar `DB_TYPE=json` y migrar a SQLite | Solo SQLite/Mongo; migración y e2e verdes (v10.0.0) |
 | **4** | ✅ Cerrada | Baseline, paridad y contrato del sidecar | Métricas, fixtures, arnés y flag `STICKER_ENGINE` listos |
-| **5–6** | ⏳ Pendiente | Sidecar Rust v0 (WebP animado + ladder) | Shadow mode con paridad <0.1 % y fallback <1 % |
+| **5–6** | 🟡 En revisión | Sidecar Rust v0 (WebP animado) + shadow mode | Sidecar, shadow y CI listos; falta CI verde y validación Termux |
 | **7–8** | ⏳ Pendiente | Canary y retirada del path TS | 100 % durante 2 semanas con métricas objetivo |
 
 **Estimación:** 3 semanas de preparación antes de escribir Rust (2–4) y 4–5 semanas de integración/rollout. Total: **7–8 semanas** desde v9.1.0, sin contar imprevistos de Termux/arm64.
@@ -128,13 +128,13 @@ Este documento ordena el trabajo que queda después de la semana 1. No es un cal
 
 ### Tareas
 
-- [ ] Crear `native/sticker-core` (lógica pura, sin I/O) y `native/sticker-cli` (framing stdio).
-- [ ] Implementar `WebPAnimEncoder` con límites de frames, píxeles, bytes y deadline.
-- [ ] Portar el ladder de `animatedStickerFitter` manteniendo la semántica actual.
-- [ ] Integrar `StickerEncoderClient` en `StickerService` sin cambiar su API pública.
-- [ ] Ejecutar shadow mode: Rust y TS en paralelo sobre tráfico muestreado, comparando tamaño, duración y SSIM.
-- [ ] Tests Rust (`cargo test`, `clippy`, `rustfmt`) y tests de integración Node.
-- [ ] Empaquetar binarios y publicarlos con la release.
+- [x] Crear `native/sticker-core` (lógica pura, sin I/O) y `native/sticker-cli` (framing stdio).
+- [x] Implementar `WebPAnimEncoder` con límites de frames, píxeles, bytes y deadline.
+- [x] Mantener el ladder de `animatedStickerFitter` en Node y usar el sidecar como encoder de una rung, con delays exactos.
+- [x] Integrar `StickerEncoderClient` en `StickerService` sin cambiar su API pública, con override de motor para paridad.
+- [x] Ejecutar shadow mode: Rust y TS en paralelo sobre tráfico muestreado, comparando tamaño, duración y SSIM.
+- [x] Tests Rust (`cargo test`, `clippy`, `rustfmt`) y tests de integración Node.
+- [x] Empaquetar el binario en Docker y CI (amd64/arm64); los artefactos de release quedan para el canary.
 
 ### Criterio de salida
 

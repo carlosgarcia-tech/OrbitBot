@@ -1,8 +1,8 @@
 /**
  * stickerEngine.test.ts
  *
- * The flag must be safe to set before the Rust sidecar exists: `rust` resolves
- * to TypeScript with an explicit fallback reason, while `ts` stays the default.
+ * `ts` stays the default and the kill switch; `rust` only becomes active after
+ * the sidecar handshake, and `shadow` keeps the TS output while sampling Rust.
  *
  * @author **Carlos G**
  */
@@ -20,8 +20,14 @@ describe('resolveStickerEngine', () => {
       requested: 'ts',
       active: 'ts',
       fallback: false,
+      shadow: false,
     });
-    expect(resolveStickerEngine('ts')).toEqual({ requested: 'ts', active: 'ts', fallback: false });
+    expect(resolveStickerEngine('ts')).toEqual({
+      requested: 'ts',
+      active: 'ts',
+      fallback: false,
+      shadow: false,
+    });
   });
 
   it('falls back to TypeScript when Rust is not available', () => {
@@ -29,6 +35,7 @@ describe('resolveStickerEngine', () => {
       requested: 'rust',
       active: 'ts',
       fallback: true,
+      shadow: false,
       reason: 'rust-not-available',
     });
   });
@@ -38,12 +45,33 @@ describe('resolveStickerEngine', () => {
       requested: 'rust',
       active: 'rust',
       fallback: false,
+      shadow: false,
+    });
+  });
+
+  it('keeps TS output and samples Rust in shadow mode', () => {
+    expect(resolveStickerEngine('shadow', { rustAvailable: true })).toEqual({
+      requested: 'shadow',
+      active: 'ts',
+      fallback: false,
+      shadow: true,
+    });
+  });
+
+  it('disables shadow when the sidecar is unavailable', () => {
+    expect(resolveStickerEngine('shadow')).toEqual({
+      requested: 'shadow',
+      active: 'ts',
+      fallback: true,
+      shadow: false,
+      reason: 'rust-not-available',
     });
   });
 
   it('normalises whitespace and case', () => {
     expect(resolveStickerEngine(' RUST ', { rustAvailable: true }).active).toBe('rust');
     expect(resolveStickerEngine(' TS ').active).toBe('ts');
+    expect(resolveStickerEngine(' SHADOW ', { rustAvailable: true }).shadow).toBe(true);
   });
 
   it('reports an invalid value instead of silently ignoring it', () => {
@@ -51,6 +79,7 @@ describe('resolveStickerEngine', () => {
       requested: 'ts',
       active: 'ts',
       fallback: true,
+      shadow: false,
       reason: 'invalid-value',
     });
   });

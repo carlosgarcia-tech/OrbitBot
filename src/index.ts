@@ -10,6 +10,7 @@ import { WhatsAppClient } from './core/Client.js';
 import { logger, logError } from './utils/logger.js';
 import { panelServer } from './services/webhook/PanelServer.js';
 import { initializeDatabase } from './repositories/Database.js';
+import { initializeStickerEngine } from './services/media/stickerEngine.js';
 import { subBotDatabase } from './services/subbot/SubBotDatabase.js';
 import { databaseSwitcher } from './services/system/DatabaseSwitcher.js';
 import { createStartupProgress, displayOrbitBanner } from './utils/cli.js';
@@ -69,6 +70,9 @@ async function main(): Promise<void> {
   if (startupProgress) {
     startupProgress.finalize();
   }
+
+  // Opt-in only: with the default `ts` this returns without spawning anything.
+  await initializeStickerEngine();
 
   client = new WhatsAppClient();
   // Expose globally so HealthCheckService / panel routers can read metrics.

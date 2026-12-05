@@ -1,3 +1,10 @@
+FROM rust:bookworm AS rust-build
+
+WORKDIR /native
+
+COPY native/ ./
+RUN cargo build --release --locked
+
 FROM node:24-bookworm-slim AS build
 
 WORKDIR /app
@@ -85,6 +92,7 @@ COPY tsconfig.json ./
 COPY package.json ./
 COPY panel/ ./panel/
 COPY data/ ./data/
+COPY --from=rust-build /native/target/release/orbit-sticker ./bin/orbit-sticker
 
 COPY data/assets/ ./static/assets/
 
@@ -106,7 +114,8 @@ ENV NODE_ENV=production \
     USE_REDIS=${USE_REDIS} \
     REDIS_HOST=${REDIS_HOST} \
     REDIS_PORT=${REDIS_PORT} \
-    PATH="/app/node_modules/.bin:${PATH}"
+    PATH="/app/node_modules/.bin:${PATH}" \
+    STICKER_SIDECAR_PATH=/app/bin/orbit-sticker
 
 ENV ASSETS_DIR=/app/data/assets
 

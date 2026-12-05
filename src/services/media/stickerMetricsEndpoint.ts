@@ -14,10 +14,14 @@
 import type { Request, Response } from 'express';
 import { getStickerEngineStatus, type StickerEngineStatus } from './stickerEngine.js';
 import { stickerMetrics, type StickerMetricsSnapshot } from './stickerMetrics.js';
+import { stickerShadow, type ShadowSnapshot } from './stickerShadow.js';
+import { stickerSidecar } from './stickerSidecarClient.js';
 
 /** JSON body returned by the endpoint. */
 export interface StickerMetricsPayload extends StickerMetricsSnapshot {
   engine: StickerEngineStatus;
+  sidecar: ReturnType<typeof stickerSidecar.status>;
+  shadow: ShadowSnapshot;
   uptimeMs: number;
 }
 
@@ -26,6 +30,8 @@ export function stickerMetricsPayload(): StickerMetricsPayload {
   return {
     ...stickerMetrics.snapshot(),
     engine: getStickerEngineStatus(),
+    sidecar: stickerSidecar.status(),
+    shadow: stickerShadow.snapshot(),
     uptimeMs: stickerMetrics.uptimeMs(),
   };
 }

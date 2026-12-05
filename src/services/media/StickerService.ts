@@ -25,6 +25,7 @@ import {
 import { join, resolve } from 'path';
 import { spawn } from 'child_process';
 import { randomUUID } from 'crypto';
+import { AsyncLocalStorage } from 'async_hooks';
 import { logError, logger } from '@/utils/logger.js';
 import { processSlots } from '@/utils/processSlots.js';
 import { runProcess } from '@/utils/runProcess.js';
@@ -37,7 +38,21 @@ import {
   type StickerProfile,
 } from './animatedStickerFitter.js';
 import { ensureWebpAlphaFlag, readWebpSize, reencodeWebpAnimation } from './webpAnimation.js';
-import { stickerMetrics } from './stickerMetrics.js';
+import { stickerMetrics, type StickerEngineId, type StickerKind } from './stickerMetrics.js';
+import {
+  encodeWithFallback,
+  img2webpStickerEncoder,
+  sidecarStickerEncoder,
+} from './stickerEncoder.js';
+import {
+  getStickerEngineStatus,
+  isRustStickerEngineAvailable,
+  resolveStickerEngine,
+  setRustStickerEngineAvailable,
+  type StickerEngineMode,
+  type StickerEngineStatus,
+} from './stickerEngine.js';
+import { maybeShadowEncode } from './stickerShadow.js';
 
 export interface AudioStickerOptions {
   /** Image or video that will be the sticker. */
@@ -122,6 +137,12 @@ interface FileTypeModule {
   };
 }
 
+/** Construction options, mostly for the parity harness and tests. */
+export interface StickerServiceOptions {
+  /** Forces one engine instead of reading `STICKER_ENGINE`. */
+  engine?: StickerEngineMode;
+}
+
 export class StickerService {
   private static readonly TEMP_DIR = './data/temp';
   private static readonly STICKER_SIZE = 512;
@@ -157,10 +178,49 @@ export class StickerService {
   /** Hard limit per spawned process, so a hung one cannot hold a shared slot. */
   private static readonly PROCESS_TIMEOUT_MS = 60_000;
 
-  constructor() {
+  private readonly engineOverride?: StickerEngineMode;
+  /**
+   * Per-operation engine attribution. A call starts on `ts` and
+   * `assembleFrames` upgrades it to `rust` when the sidecar produced the
+   * final rung. AsyncLocalStorage keeps concurrent stickers from leaking their
+   * engine into each other's metric sample.
+   */
+  private readonly engineScope = new AsyncLocalStorage<{ engine: StickerEngineId }>();
+
+  constructor(options: StickerServiceOptions = {}) {
+    this.engineOverride = options.engine;
     if (!existsSync(StickerService.TEMP_DIR)) {
       mkdirSync(StickerService.TEMP_DIR, { recursive: true });
     }
+  }
+
+  /** Engine for this instance: the override, or the process-wide status. */
+  private engineStatus(): StickerEngineStatus {
+    if (!this.engineOverride) return getStickerEngineStatus();
+    return resolveStickerEngine(this.engineOverride, {
+      rustAvailable: isRustStickerEngineAvailable(),
+    });
+  }
+
+  /** Runs one public operation and attributes the engine that actually ran. */
+  private measureSticker<T>(
+    kind: StickerKind,
+    inputBytes: number,
+    operation: () => Promise<T>,
+    outputBytes?: (result: T) => number,
+  ): Promise<T> {
+    return this.engineScope.run({ engine: 'ts' }, () =>
+      stickerMetrics.measure(kind, inputBytes, operation, {
+        outputBytes,
+        engine: () => this.engineScope.getStore()?.engine ?? 'ts',
+      }),
+    );
+  }
+
+  /** Records the engine that produced the final rung for this operation. */
+  private attributeEngine(engine: StickerEngineId): void {
+    const context = this.engineScope.getStore();
+    if (context) context.engine = engine;
   }
 
   private async getFileType(buffer: Buffer): Promise<{ mime: string; ext: string } | null> {
@@ -198,9 +258,12 @@ export class StickerService {
    */
   async createAudioSticker(opts: AudioStickerOptions): Promise<AudioStickerParts> {
     const inputBytes = opts.audio?.length ?? opts.visual.length;
-    return stickerMetrics.measure('audio', inputBytes, () => this.createAudioStickerInner(opts), {
-      outputBytes: parts => parts.sticker.length + parts.audio.length,
-    });
+    return this.measureSticker(
+      'audio',
+      inputBytes,
+      () => this.createAudioStickerInner(opts),
+      parts => parts.sticker.length + parts.audio.length,
+    );
   }
 
   private async createAudioStickerInner(opts: AudioStickerOptions): Promise<AudioStickerParts> {
@@ -402,18 +465,19 @@ export class StickerService {
   }
 
   /**
-   * Step 2: assembles the frames with img2webp and exact per-frame delays.
+   * Step 2: assembles the frames with the selected WebP encoder and exact
+   * per-frame delays.
    *
-   * Delays come from `frameDurations`, whose sum is exactly the requested
-   * length; a very short clip can leave an extra frame with a zero delay, and
-   * those frames are dropped instead of being sent to the encoder.
+   * The ladder, the frame extraction and the budget stay in Node; only the
+   * encode step swaps. `STICKER_ENGINE=rust` uses the sidecar and falls back
+   * to `img2webp` on any failure; `shadow` never changes the output.
    *
    * @param dir Directory holding the frames; also the working directory.
    * @param frames Frame file names, already sorted.
-   * @param profile WebP quality.
+   * @param profile WebP quality and canvas side.
    * @param seconds Exact animation length.
    * @param output Absolute output path.
-   * @throws `IMG2WEBP_MISSING` when the binary is not installed.
+   * @throws `IMG2WEBP_MISSING` when the TypeScript binary is not installed.
    */
   private async assembleFrames(
     dir: string,
@@ -426,29 +490,42 @@ export class StickerService {
     // actually extracted are the last word on how long the visual lasts.
     const totalMs = Math.round(Math.min(seconds, frames.length / profile.fps) * 1000);
     const durations = frameDurations(frames.length, profile.fps, totalMs);
-    const args = ['-loop', '0', '-min_size'];
-    let used = 0;
-    frames.forEach((name, index) => {
-      const delay = durations[index] ?? 0;
-      if (delay <= 0) return;
-      used++;
-      args.push('-lossy', '-q', String(profile.quality), '-m', '4', '-d', String(delay), name);
-    });
-    if (used === 0) throw new Error('AUDIO_STICKER_ENCODE_FAILED');
-    args.push('-o', output);
 
-    try {
-      await runProcess('img2webp', args, {
-        cwd: dir,
-        timeoutMs: StickerService.PROCESS_TIMEOUT_MS,
-      });
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        logger.error('[StickerService] img2webp no está instalado: !saudio no puede animar');
-        throw new Error('IMG2WEBP_MISSING');
-      }
-      throw error;
-    }
+    // A very short clip can leave an extra frame with a zero delay; it is
+    // dropped instead of being sent to the encoder.
+    const sources = frames
+      .map((name, index) => ({ name, delayMs: durations[index] ?? 0 }))
+      .filter(frame => frame.delayMs > 0);
+    if (sources.length === 0) throw new Error('AUDIO_STICKER_ENCODE_FAILED');
+
+    const status = this.engineStatus();
+    const request = {
+      dir,
+      frames: sources,
+      quality: profile.quality,
+      loop: 0,
+      width: profile.size,
+      height: profile.size,
+    };
+
+    const result = await encodeWithFallback(
+      status.active === 'rust' ? sidecarStickerEncoder : null,
+      img2webpStickerEncoder,
+      request,
+      {
+        onFallback: failure => {
+          stickerMetrics.recordFallback(failure.code);
+          if (failure.fatal) setRustStickerEngineAvailable(false);
+          logger.warn(
+            `[StickerService] encoder Rust falló (${failure.code}); usando TS: ${failure.message}`,
+          );
+        },
+      },
+    );
+
+    writeFileSync(output, result.buffer);
+    this.attributeEngine(result.engine);
+    if (status.shadow) maybeShadowEncode(request, result.buffer, true);
   }
 
   /**
@@ -791,7 +868,7 @@ export class StickerService {
   }
 
   async imageToSticker(buffer: Buffer): Promise<Buffer> {
-    return stickerMetrics.measure('image', buffer.length, () => this.imageToStickerInner(buffer));
+    return this.measureSticker('image', buffer.length, () => this.imageToStickerInner(buffer));
   }
 
   private async imageToStickerInner(buffer: Buffer): Promise<Buffer> {
@@ -953,7 +1030,7 @@ export class StickerService {
     seconds = 10,
     maxBytes = StickerService.MAX_VIDEO_STICKER_BYTES,
   ): Promise<Buffer> {
-    return stickerMetrics.measure('video', buffer.length, () =>
+    return this.measureSticker('video', buffer.length, () =>
       this.videoToStickerInner(buffer, seconds, maxBytes),
     );
   }
