@@ -5,6 +5,24 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [9.1.0] - 2026-12-04
+
+### Added
+
+- `docs/PANEL_INTERNET.md` documents how to expose the dashboard safely when it is eventually needed: private access first (SSH tunnel or VPN), TLS reverse proxy, firewall allow-list, a strong `PANEL_WEBHOOK_TOKEN`, exact CORS origins and the remaining hardening steps.
+
+### Changed
+
+- The web panel is internal by default. `PanelServer` binds to `127.0.0.1`, and both Compose and `deploy.sh` publish `127.0.0.1:${PANEL_PORT}:3000`, so the dashboard is not reachable from the network unless the operator opts in. The container still listens on `0.0.0.0` so the loopback port mapping works.
+- The media pipeline no longer needs `sharp` or `wa-sticker-formatter`. Static stickers use FFmpeg + libwebp, cards use `@resvg/resvg-js` + `@napi-rs/canvas`, and animated stickers are re-encoded with `node-webpmux` (libwebp WASM). This keeps the bot working on Termux/arm64 without compiling native image libraries.
+- Static alpha stickers are written with `-frames:v 1`, so FFmpeg produces a plain `VP8X + ALPH + VP8 ` container instead of an `ANIM`/`ANMF` animation that older decoders reject.
+
+### Fixed
+
+- Animated stickers with audio are scaled and recompressed without FFmpeg's `webp_anim` decoder. Every `ANMF` frame is decoded, scaled and re-encoded through libwebp WASM, preserving frame count, delays, offsets, blend/dispose flags and transparency.
+- Sticker dimensions are read from the WebP header in JavaScript, with `ffprobe` as a fallback, so animated WebP files no longer depend on the FFmpeg build.
+- Animated detection uses `isAnimatedWebp` instead of searching for the raw `ANIM` bytes, avoiding false positives on still alpha images.
+
 ## [9.0.0] - 2026-12-04
 
 ### Added
