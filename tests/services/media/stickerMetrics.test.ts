@@ -15,6 +15,7 @@ import {
   errorCodeOf,
   percentile,
   StickerMetricsCollector,
+  type StickerEngineId,
   type StickerSample,
 } from '../../../src/services/media/stickerMetrics.js';
 
@@ -160,5 +161,46 @@ describe('StickerMetricsCollector', () => {
 
     expect(collector.getSamples()).toEqual([]);
     expect(collector.snapshot().sampleCount).toBe(0);
+  });
+
+  it('counts Rust fallbacks per reason against every attempt', () => {
+    const collector = new StickerMetricsCollector();
+    collector.record(sample());
+    collector.record(sample());
+    collector.recordFallback('E_CRASH');
+    collector.recordFallback('E_CRASH');
+    collector.recordFallback('E_ENCODE');
+
+    expect(collector.snapshot().fallback).toEqual({
+      count: 3,
+      rate: 0.6,
+      byReason: { E_CRASH: 2, E_ENCODE: 1 },
+    });
+  });
+
+  it('clears fallbacks on reset', () => {
+    const collector = new StickerMetricsCollector();
+    collector.recordFallback('E_CRASH');
+
+    collector.reset();
+
+    expect(collector.snapshot().fallback).toEqual({ count: 0, rate: 0, byReason: {} });
+  });
+
+  it('resolves the engine after the operation finishes', async () => {
+    const collector = new StickerMetricsCollector();
+    let engine: StickerEngineId = 'ts';
+
+    await collector.measure(
+      'audio',
+      1,
+      async () => {
+        engine = 'rust';
+        return Buffer.alloc(1);
+      },
+      { engine: () => engine },
+    );
+
+    expect(collector.getSamples()[0]?.engine).toBe('rust');
   });
 });

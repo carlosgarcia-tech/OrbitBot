@@ -197,7 +197,13 @@ export interface BotConfig {
   database: DatabaseConfig;
   sticker: {
     /** Requested encoder backend; the Rust one may fall back to TS. */
-    engine: 'rust' | 'ts';
+    engine: 'rust' | 'ts' | 'shadow';
+    /** Optional path to the sidecar binary. */
+    sidecarPath?: string;
+    /** Fraction of rungs sampled in shadow mode. */
+    shadowRate: number;
+    /** Whether shadow mode runs the ffmpeg SSIM comparison. */
+    shadowSsim: boolean;
   };
   rateLimit: {
     maxMessagesPerGroup: number;

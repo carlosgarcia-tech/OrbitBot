@@ -97,6 +97,12 @@ export const config: BotConfig = {
   sticker: {
     /** Requested backend; `stickerEngine.ts` falls back to TS when needed. */
     engine: env.STICKER_ENGINE,
+    /** Optional sidecar binary override. */
+    sidecarPath: env.STICKER_SIDECAR_PATH,
+    /** Sampling rate for shadow mode. */
+    shadowRate: env.STICKER_SHADOW_RATE,
+    /** Whether shadow mode also runs the ffmpeg SSIM comparison. */
+    shadowSsim: env.STICKER_SHADOW_SSIM,
   },
 
   /** Rate limiting configuration */

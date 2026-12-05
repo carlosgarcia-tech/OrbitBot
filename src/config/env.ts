@@ -73,10 +73,26 @@ const envSchema = z.object({
   STICKER_CONTACT: z.string().max(60).optional(),
 
   /**
-   * Sticker encoder backend: 'ts' (default) or 'rust'.
-   * The Rust sidecar ships in week 5; until then 'rust' falls back to TS.
+   * Sticker encoder backend: 'ts' (default), 'rust', or 'shadow'.
+   * `rust` falls back to TS when the sidecar cannot start; `shadow` keeps TS
+   * as the user-visible output and samples the Rust encoder for parity.
    */
-  STICKER_ENGINE: tolerantEnum(['rust', 'ts'] as const, 'ts'),
+  STICKER_ENGINE: tolerantEnum(['rust', 'ts', 'shadow'] as const, 'ts'),
+  /** Optional absolute path to the `orbit-sticker` binary. */
+  STICKER_SIDECAR_PATH: z.string().max(512).optional(),
+  /** Fraction of rungs re-encoded by Rust while `STICKER_ENGINE=shadow`. */
+  STICKER_SHADOW_RATE: z
+    .string()
+    .optional()
+    .transform(value => {
+      const rate = Number.parseFloat(value ?? '');
+      return Number.isFinite(rate) && rate >= 0 && rate <= 1 ? rate : 0.01;
+    }),
+  /** Run ffmpeg SSIM in shadow mode; off by default to keep it cheap. */
+  STICKER_SHADOW_SSIM: z
+    .string()
+    .optional()
+    .transform(value => value === 'true'),
 
   /** Command prefix */
   PREFIX: z.string().default('.'),
