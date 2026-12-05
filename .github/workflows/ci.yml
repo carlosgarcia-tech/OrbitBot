@@ -168,7 +168,7 @@ jobs:
           workspaces: native
 
       - name: Build the sticker sidecar
-        run: cargo build --release --manifest-path native/Cargo.toml
+        run: cargo build --release --locked --manifest-path native/Cargo.toml
 
       - name: Install ffmpeg and webp
         run: sudo apt-get update && sudo apt-get install -y ffmpeg webp
@@ -219,7 +219,7 @@ jobs:
         run: cargo test --manifest-path native/Cargo.toml
 
       - name: Build release binary
-        run: cargo build --release --manifest-path native/Cargo.toml
+        run: cargo build --release --locked --manifest-path native/Cargo.toml
 
       - name: Verify the binary starts
         run: native/target/release/orbit-sticker --version

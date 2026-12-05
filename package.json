@@ -32,7 +32,7 @@
     "test:coverage": "vitest run --coverage",
     "sticker:benchmark": "tsx scripts/sticker-benchmark.ts",
     "sticker:parity": "tsx scripts/sticker-parity.ts",
-    "sticker:sidecar": "cargo build --release --manifest-path native/Cargo.toml"
+    "sticker:sidecar": "cargo build --release --locked --manifest-path native/Cargo.toml"
   },
   "keywords": [
     "whatsapp",
