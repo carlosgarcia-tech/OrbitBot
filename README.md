@@ -359,15 +359,19 @@ The old names (`.orbiton`, `.orbitoff`, `.orbitstatus`, `.boton`, `.botoff`, `.e
 | `PANEL_ALLOWED_ORIGINS`   | Comma-separated CORS origins (`*` = any) | same-origin |
 | `ANTI_SPAM`               | Anti-spam/anti-flood enforcement       | `true`       |
 | `MAX_COMMANDS_PER_MINUTE` | Per-user command rate                  | `10`         |
-| `STICKER_ENGINE`          | Sticker encoder: `ts` or `rust`        | `ts`         |
+| `STICKER_ENGINE`          | Sticker encoder: `ts`, `rust` or `shadow` | `ts`         |
+| `STICKER_SIDECAR_PATH`    | Optional path to the Rust binary       | auto-detect  |
+| `STICKER_SHADOW_RATE`     | Shadow sampling rate (0–1)             | `0.01`       |
+| `STICKER_SHADOW_SSIM`     | Add ffmpeg SSIM to shadow samples      | `false`      |
 | `LOG_LEVEL`               | `error` / `warn` / `info` / `debug`    | `info`       |
 | `NODE_ENV`                | `development` / `production`           | `production` |
 
-The sticker baseline and the Rust sidecar plan live in
+The sticker baseline and the Rust sidecar contract live in
 [`docs/STICKER_BASELINE.md`](docs/STICKER_BASELINE.md) and
 [`docs/STICKER_SIDECAR.md`](docs/STICKER_SIDECAR.md). The flag defaults to `ts`;
-setting `rust` without the sidecar installed falls back to TS and the panel
-reports the reason at `/api/metrics/stickers`.
+`rust` uses the sidecar and falls back to TS on any failure, while `shadow`
+keeps the TS output and samples Rust for parity. The panel reports the decision
+at `/api/metrics/stickers`.
 
 ### YouTube downloads
 

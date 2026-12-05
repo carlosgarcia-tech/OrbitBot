@@ -5,6 +5,28 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [10.2.0] - 2026-12-05
+
+### Added
+
+- Optional Rust sticker sidecar (`native/`): a long-lived `orbit-sticker` process that encodes one animated WebP rung from PNG frames and exact per-frame delays, with a length-prefixed JSON protocol, strict frame/pixel/byte limits and stable wire error codes.
+- Node client `stickerSidecarClient.ts`: binary discovery, handshake, serialized requests, timeouts, crash handling and a restart budget with cooldown.
+- `STICKER_ENGINE=rust` now actually uses the sidecar and falls back to TypeScript on any failure; `STICKER_ENGINE=shadow` keeps the TS output and samples Rust in the background.
+- Shadow sampling controls: `STICKER_SHADOW_RATE` (default `0.01`) and `STICKER_SHADOW_SSIM` (off by default); `STICKER_SIDECAR_PATH` overrides discovery.
+- `/api/metrics/stickers` now reports the resolved engine, sidecar state, per-code fallback counts and shadow size/SSIM/hash aggregates.
+- `npm run sticker:parity -- --engines ts,rust` compares both encoders on the same fixture in one process.
+- Rust CI job (`fmt`, `clippy -D warnings`, `cargo test`, release build) on amd64 and arm64, plus the binary in the Docker image.
+- `native/README.md` with build, test and protocol notes.
+
+### Changed
+
+- The sticker ladder, ffmpeg extraction and byte budget stay in Node; only the encode step is swappable.
+- `docs/STICKER_SIDECAR.md` now matches the implemented protocol (PNG frames and delays instead of raw RGBA plus fps).
+
+### Fixed
+
+- Animated WebP duration is preserved per frame; the final frame is flushed at the total duration so libwebp cannot close the animation at timestamp 0.
+
 ## [10.1.0] - 2026-12-04
 
 ### Added
