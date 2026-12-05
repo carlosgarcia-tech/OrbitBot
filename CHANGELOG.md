@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- CI and the release workflow publish the Docker image for `linux/amd64` and `linux/arm64`. An arm64 smoke test imports `@napi-rs/canvas`, `@resvg/resvg-js` and `node-webpmux`, and checks that `ffmpeg` and `img2webp` are present.
+
+### Fixed
+
+- The Termux installer keeps `package-lock.json` and runs `npm ci --omit=peer`, so npm no longer tries to build Baileys' `sharp` peer (which has no Android build) while still installing the optional `canvas`/`resvg` binaries that `!dev` and the media pipeline need.
+
 ## [9.1.0] - 2026-12-04
 
 ### Added

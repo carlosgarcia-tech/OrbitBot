@@ -178,6 +178,9 @@ jobs:
           echo "major=$MAJOR" >> $GITHUB_OUTPUT
           echo "minor=$MINOR" >> $GITHUB_OUTPUT
 
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -204,8 +207,19 @@ jobs:
         with:
           context: .
           file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # The arm64 build runs under QEMU; pulling the pushed image and importing
+      # the native media modules proves the optional binaries shipped.
+      - name: Smoke-test the arm64 image
+        run: |
+          IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.pkg.outputs.version }}"
+          docker run --rm --platform linux/arm64 "$IMAGE" \
+            node --input-type=module -e "await import('@napi-rs/canvas'); await import('@resvg/resvg-js'); await import('node-webpmux');"
+          docker run --rm --platform linux/arm64 "$IMAGE" ffmpeg -version
+          docker run --rm --platform linux/arm64 "$IMAGE" img2webp -version
