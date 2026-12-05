@@ -56,3 +56,4 @@ orbit-backups/
 # Runtime buffers and local artifacts
 /database/
 .api-urls.txt
+/reports/
