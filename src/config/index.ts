@@ -93,6 +93,12 @@ export const config: BotConfig = {
     uri: env.DB_URI,
   },
 
+  /** Sticker encoder selection */
+  sticker: {
+    /** Requested backend; `stickerEngine.ts` falls back to TS when needed. */
+    engine: env.STICKER_ENGINE,
+  },
+
   /** Rate limiting configuration */
   rateLimit: {
     maxMessagesPerGroup: env.GROUP_RATE_LIMIT_MAX_MESSAGES,

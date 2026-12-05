@@ -72,6 +72,12 @@ const envSchema = z.object({
   /** Optional public contact shown in the info sheet of every sticker. */
   STICKER_CONTACT: z.string().max(60).optional(),
 
+  /**
+   * Sticker encoder backend: 'ts' (default) or 'rust'.
+   * The Rust sidecar ships in week 5; until then 'rust' falls back to TS.
+   */
+  STICKER_ENGINE: tolerantEnum(['rust', 'ts'] as const, 'ts'),
+
   /** Command prefix */
   PREFIX: z.string().default('.'),
   BOT_PREFIX: z.string().default('.'),

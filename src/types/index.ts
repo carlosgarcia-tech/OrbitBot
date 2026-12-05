@@ -195,6 +195,10 @@ export interface BotConfig {
     maxReconnectAttempts: number;
   };
   database: DatabaseConfig;
+  sticker: {
+    /** Requested encoder backend; the Rust one may fall back to TS. */
+    engine: 'rust' | 'ts';
+  };
   rateLimit: {
     maxMessagesPerGroup: number;
     windowMs: number;
