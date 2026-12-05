@@ -53,6 +53,12 @@ export interface StickerMetricsSnapshot {
   cpuSeconds: { p50: number; p95: number; total: number };
   rssPeakBytes: { p95: number; max: number };
   failure: { count: number; rate: number };
+  /**
+   * Rust-to-TS fallbacks per rung. `rate` is `count / (sampleCount + count)`:
+   * a fallback adds one hidden TS encode, so this is the share of attempts
+   * that did not use the requested engine.
+   */
+  fallback: { count: number; rate: number; byReason: Record<string, number> };
   outputBytes: {
     p50: number;
     p95: number;
@@ -66,7 +72,8 @@ export interface StickerMetricsSnapshot {
 
 /** Options for a single measured operation. */
 export interface MeasureOptions<T> {
-  engine?: StickerEngineId;
+  /** Fixed engine, or a resolver evaluated when the operation finishes. */
+  engine?: StickerEngineId | (() => StickerEngineId);
   /** Extracts the output size when the result is not a Buffer. */
   outputBytes?: (result: T) => number;
 }
@@ -101,6 +108,12 @@ function resultBytes<T>(result: T, outputBytes?: (result: T) => number): number 
   return Buffer.isBuffer(result) ? result.length : 0;
 }
 
+/** Resolves the recorded engine, which may depend on the finished operation. */
+function resolveEngine(engine: MeasureOptions<unknown>['engine']): StickerEngineId {
+  if (typeof engine === 'function') return engine();
+  return engine ?? 'ts';
+}
+
 /** Samples RSS while the operation runs and returns the observed peak. */
 function startRssSampler(): { stop: () => number } {
   let peak = process.memoryUsage().rss;
@@ -125,6 +138,7 @@ function startRssSampler(): { stop: () => number } {
  */
 export class StickerMetricsCollector {
   private samples: StickerSample[] = [];
+  private fallbacks = new Map<string, number>();
   private readonly startedAt = Date.now();
 
   constructor(private readonly windowSize: number = DEFAULT_WINDOW_SIZE) {}
@@ -143,7 +157,7 @@ export class StickerMetricsCollector {
     try {
       const result = await operation();
       this.push({
-        engine: options.engine ?? 'ts',
+        engine: resolveEngine(options.engine),
         kind,
         durationMs: performance.now() - startedAt,
         cpuSeconds: this.cpuDelta(cpuStart),
@@ -156,7 +170,7 @@ export class StickerMetricsCollector {
       return result;
     } catch (error) {
       this.push({
-        engine: options.engine ?? 'ts',
+        engine: resolveEngine(options.engine),
         kind,
         durationMs: performance.now() - startedAt,
         cpuSeconds: this.cpuDelta(cpuStart),
@@ -176,9 +190,15 @@ export class StickerMetricsCollector {
     this.push(sample);
   }
 
+  /** Records a Rust-to-TS fallback for the current window. */
+  recordFallback(reason: string): void {
+    this.fallbacks.set(reason, (this.fallbacks.get(reason) ?? 0) + 1);
+  }
+
   /** Empties the window without touching the process. */
   reset(): void {
     this.samples = [];
+    this.fallbacks.clear();
   }
 
   /** Current samples, oldest first. */
@@ -217,6 +237,7 @@ export class StickerMetricsCollector {
         count: failures,
         rate: samples.length > 0 ? failures / samples.length : 0,
       },
+      fallback: this.fallbackSnapshot(),
       outputBytes: {
         p50: percentile(outputs, 50),
         p95: percentile(outputs, 95),
@@ -239,6 +260,21 @@ export class StickerMetricsCollector {
   /** Uptime of the collector window, in milliseconds. */
   uptimeMs(): number {
     return Date.now() - this.startedAt;
+  }
+
+  private fallbackSnapshot(): {
+    count: number;
+    rate: number;
+    byReason: Record<string, number>;
+  } {
+    const byReason: Record<string, number> = {};
+    let count = 0;
+    for (const [reason, value] of this.fallbacks) {
+      byReason[reason] = value;
+      count += value;
+    }
+    const attempts = this.samples.length + count;
+    return { count, rate: attempts > 0 ? count / attempts : 0, byReason };
   }
 
   private cpuDelta(start: NodeJS.CpuUsage): number {

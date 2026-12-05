@@ -17,6 +17,8 @@ data/temp/
 data/wal/
 data/backups/
 
+native/target/
+
 .env
 .env.*
 !.env.example

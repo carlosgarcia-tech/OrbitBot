@@ -24,17 +24,25 @@ import {
   DEFAULT_STICKER_FIXTURES_DIR,
   loadStickerFixtures,
   resolveStickerFixturePath,
+  type StickerFixture,
 } from '../src/services/media/stickerFixtures.js';
 import {
   compareStickerBuffers,
   type ParityComparison,
 } from '../src/services/media/stickerParity.js';
+import {
+  setRustStickerEngineAvailable,
+  type StickerEngineMode,
+} from '../src/services/media/stickerEngine.js';
+import { stickerMetrics } from '../src/services/media/stickerMetrics.js';
+import { stickerSidecar } from '../src/services/media/stickerSidecarClient.js';
 
 const { values } = parseArgs({
   options: {
     'self-check': { type: 'boolean' },
     a: { type: 'string' },
     b: { type: 'string' },
+    engines: { type: 'string' },
     fixtures: { type: 'string' },
     'fixtures-dir': { type: 'string' },
   },
@@ -104,6 +112,75 @@ async function compareDirectories(aDir: string, bDir: string): Promise<ParityCom
   return comparisons;
 }
 
+/** Starts the sidecar so the `rust` override can select it. */
+async function ensureRustEngine(): Promise<void> {
+  const info = await stickerSidecar.probe();
+  setRustStickerEngineAvailable(true);
+  console.info(`sidecar: ${info.server}`);
+}
+
+/**
+ * Encodes one fixture and verifies the engine that actually ran.
+ *
+ * `StickerService` falls back to TS on any Rust failure, so comparing its two
+ * outputs would compare TS against TS and pass unless the engine is asserted.
+ * Static images never reach the sidecar, so only animated fixtures are checked.
+ */
+async function encodeOnEngine(
+  service: StickerService,
+  fixture: StickerFixture,
+  expected: StickerEngineMode,
+): Promise<Buffer> {
+  stickerMetrics.reset();
+  const output = await encode(service, fixture.id);
+  if (fixture.expect.animated) {
+    const sample = stickerMetrics.getSamples().at(-1);
+    if (sample?.engine !== expected) {
+      throw new Error(
+        `fixture "${fixture.id}" ran on ${sample?.engine ?? 'no engine'}, expected ${expected}`,
+      );
+    }
+  }
+  return output;
+}
+
+/**
+ * Engine mode: encode the same fixture with both engines in one process and
+ * compare the results directly, with no files in between.
+ */
+async function compareEngines(spec: string): Promise<ParityComparison[]> {
+  const [first, second] = spec.split(',');
+  const allowed: StickerEngineMode[] = ['ts', 'rust'];
+  if (!first || !second || !allowed.includes(first as StickerEngineMode) || !allowed.includes(second as StickerEngineMode)) {
+    throw new Error(`--engines expects "ts,rust"; got "${spec}"`);
+  }
+  if (first === 'rust' || second === 'rust') await ensureRustEngine();
+
+  const a = new StickerService({ engine: first as StickerEngineMode });
+  const b = new StickerService({ engine: second as StickerEngineMode });
+  const comparisons: ParityComparison[] = [];
+
+  try {
+    for (const fixture of selected) {
+      try {
+        const left = await encodeOnEngine(a, fixture, first as StickerEngineMode);
+        const right = await encodeOnEngine(b, fixture, second as StickerEngineMode);
+        comparisons.push(await compareStickerBuffers(left, right, fixture.id));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (/IMG2WEBP_MISSING/.test(message)) {
+          console.warn(`skip ${fixture.id}: img2webp no instalado`);
+          continue;
+        }
+        throw error;
+      }
+    }
+  } finally {
+    stickerSidecar.close();
+  }
+  return comparisons;
+}
+
 function print(comparisons: ParityComparison[]): void {
   console.info('| Fixture | SSIM | Duration A/B | Size A/B | Hash | Verdict |');
   console.info('|---|---:|---:|---:|---|---|');
@@ -122,10 +199,14 @@ function print(comparisons: ParityComparison[]): void {
 let comparisons: ParityComparison[];
 if (values['self-check']) {
   comparisons = await selfCheck();
+} else if (values.engines) {
+  comparisons = await compareEngines(values.engines);
 } else if (values.a && values.b) {
   comparisons = await compareDirectories(resolve(values.a), resolve(values.b));
 } else {
-  console.error('Use --self-check or both --a <dir> and --b <dir>');
+  console.error(
+    'Use --self-check, --engines ts,rust, or both --a <dir> and --b <dir>',
+  );
   process.exitCode = 2;
   comparisons = [];
 }
