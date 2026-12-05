@@ -9,7 +9,12 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `./deploy.sh save-images` exports `alpine`, the Redis image and the OrbitBot image to a `.tgz`, and `./deploy.sh load-images <archivo.tgz>` restores them, for hosts where pulling is impractical.
 - CI and the release workflow publish the Docker image for `linux/amd64` and `linux/arm64`. An arm64 smoke test imports `@napi-rs/canvas`, `@resvg/resvg-js` and `node-webpmux`, and checks that `ffmpeg` and `img2webp` are present.
+
+### Changed
+
+- `deploy.sh` prefetches `alpine` and the Redis image in parallel while the OrbitBot image is prepared, skips pulls for images already present and uses BuildKit for local builds. The update flow checks container state with `docker inspect` and waits up to 30 s for sessions or the SQLite database instead of sleeping a fixed 6 s.
 
 ### Fixed
 

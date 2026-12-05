@@ -1,0 +1,87 @@
+/**
+ * deployScript.test.ts
+ *
+ * Regression guard for `deploy.sh`. The deploy host often has a slow link, so
+ * the script must prefetch `alpine` and Redis in parallel while the OrbitBot
+ * image is prepared, never pull `alpine` silently inside a redirected
+ * `docker run`, and avoid fixed sleeps that make a healthy deploy feel stuck.
+ * It must also keep the exact container-state checks and the save/load helpers.
+ *
+ * @author **Carlos G**
+ */
+
+import { execFileSync } from 'child_process';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { describe, expect, it } from 'vitest';
+
+const SCRIPT_PATH = join(process.cwd(), 'deploy.sh');
+const script = readFileSync(SCRIPT_PATH, 'utf-8');
+
+describe('deploy.sh', () => {
+  it('parses without syntax errors', () => {
+    expect(() =>
+      execFileSync('bash', ['-n', SCRIPT_PATH], { stdio: 'pipe' }),
+    ).not.toThrow();
+  });
+
+  it('prefetches alpine and redis in parallel before the steps', () => {
+    expect(script).toContain('prefetch_images()');
+    expect(script).toContain('for img in alpine "$REDIS_IMAGE"; do');
+    expect(script).toContain('pids+=("$!")');
+    expect(script).toContain('sleep $(( i * 3 ))');
+
+    const boot = script.indexOf(
+      'boot_screen\nensure_docker\nensure_env\nprefetch_images',
+    );
+    const steps = script.indexOf('if $UPDATE_MODE; then\n\n  step 1', boot);
+
+    expect(boot).toBeGreaterThan(-1);
+    expect(steps).toBeGreaterThan(boot);
+  });
+
+  it('acquires the orbit image exactly once, inside the prefetch', () => {
+    const calls = script.match(/^\s{2}acquire_image\s*$/gm) ?? [];
+
+    expect(calls).toHaveLength(1);
+  });
+
+  it('builds the develop image with BuildKit', () => {
+    expect(script).toContain('DOCKER_BUILDKIT=1 docker build -t "$IMAGE" .');
+  });
+
+  it('checks container state with docker inspect instead of grep', () => {
+    expect(script).toContain(
+      "docker inspect -f '{{.State.Running}}' orbit 2>/dev/null",
+    );
+    expect(script).toContain(
+      "docker inspect -f '{{.State.Running}}' orbit-redis 2>/dev/null",
+    );
+    expect(script).not.toMatch(/docker ps --filter "name=\^orbit/);
+  });
+
+  it('waits for sessions or the database instead of a fixed sleep', () => {
+    expect(script).not.toMatch(/^\s*sleep 6\s*$/m);
+    expect(script).toContain(
+      '/app/orbitsession -mindepth 1 -maxdepth 1 -print -quit',
+    );
+    expect(script).toContain('find /app/storage -name "*.db" -print -quit');
+  });
+
+  it('resolves save/load subcommands before validating the environment', () => {
+    const save = script.indexOf('save-images)');
+    const load = script.indexOf('load-images)');
+    const validation = script.indexOf('case "${DEPLOY_ENV}" in');
+
+    expect(save).toBeGreaterThan(-1);
+    expect(load).toBeGreaterThan(-1);
+    expect(validation).toBeGreaterThan(save);
+    expect(validation).toBeGreaterThan(load);
+  });
+
+  it('documents the daemon download limit and the supported variables', () => {
+    expect(script).toContain('max-concurrent-downloads');
+    expect(script).toContain('REDIS_PULL_RETRIES');
+    expect(script).toContain('PANEL_BIND');
+  });
+});
