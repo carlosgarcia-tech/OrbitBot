@@ -2,10 +2,13 @@
  * database/Database.ts
  *
  * Storage abstraction: a key/value collection interface that hides whether the
- * backing store is SQLite, MongoDB or a JSON file.
+ * backing store is SQLite or MongoDB.
  *
  * Callers (services, repositories) depend only on this interface, so the
  * backend is swappable via DB_TYPE without touching business logic.
+ *
+ * The legacy JSON backend was removed in 10.0.0; its file is imported into
+ * SQLite once during the upgrade (see JsonToSqliteMigration).
  *
  * @author **Carlos G**
  * @created 2026-04-07

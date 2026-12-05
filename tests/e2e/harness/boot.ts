@@ -6,11 +6,10 @@
  *
  * 1. `vi.mock('@/core/WASocketFactory')` replaces the bot's only connection
  *    seam with the FakeWASocket. Real Baileys never gets to run.
- * 2. The process runs in an isolated temp cwd: the empty session, the
- *    database (`storage/`) and the JSON stores of `data/` land there and not
- *    in the repository. `DB_TYPE=json` avoids starting the SQLite engine of
- *    ServiceManager; the repository manager (node:sqlite) does initialize
- *    because the pipeline uses it (dedupe, runtime state).
+ * 2. The process runs in an isolated temp cwd: the empty session, the SQLite
+ *    database (`storage/database/orbit.db`) and the JSON stores of `data/`
+ *    land there and not in the repository. ServiceManager reuses the same
+ *    `node:sqlite` engine the pipeline already opened.
  *
  * The resulting bot is the production one: same middlewares, same command
  * registry via PluginLoader, same pipeline. Only the transport layer is fake.
@@ -23,7 +22,6 @@ import { config as dotenvConfig } from 'dotenv';
 dotenvConfig({ quiet: true });
 
 // These variables must be set BEFORE the first import of '@/config'.
-process.env.DB_TYPE = 'json';
 process.env.PANEL_DISABLED = 'true';
 process.env.LOG_LEVEL = 'error';
 process.env.SESSION_PATH = './orbitsession';

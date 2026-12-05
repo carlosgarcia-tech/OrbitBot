@@ -1,6 +1,6 @@
 # OrbitBot — Roadmap de mejoras
 
-> Estado de referencia: **v9.1.0** (2026-12-04). Plan vivo: cada semana se cierra con una PR, tests verdes y, si aplica, release.
+> Estado de referencia: **v10.0.0** (2026-12-04). Plan vivo: cada semana se cierra con una PR, tests verdes y, si aplica, release.
 
 Este documento ordena el trabajo que queda después de la semana 1. No es un calendario contractual: las semanas son bloques de esfuerzo con un criterio de salida verificable. Si un bloque descubre un bloqueo (por ejemplo, Termux/arm64), se ajusta el orden antes de abrir el siguiente.
 
@@ -19,8 +19,8 @@ Este documento ordena el trabajo que queda después de la semana 1. No es un cal
 | Persistencia principal | `node:sqlite` con WAL |
 | Panel | Solo loopback por defecto; auth y CORS endurecidos |
 | Medios | Sin `sharp` ni `wa-sticker-formatter`; WebP animado con `node-webpmux` + canvas/libwebp WASM |
-| Termux/arm64 | Código compatible, **pendiente de validación real** |
-| `DB_TYPE=json` | Legacy todavía presente |
+| Termux/arm64 | Código compatible; imagen arm64 validada; **falta dispositivo Termux real** |
+| `DB_TYPE=json` | Retirado en v10.0.0; migración automática a SQLite |
 | Rust | No iniciado; falta baseline y arnés de paridad |
 
 ## Resumen
@@ -28,8 +28,8 @@ Este documento ordena el trabajo que queda después de la semana 1. No es un cal
 | Semana | Estado | Foco | Criterio de salida |
 |---|---|---|---|
 | **1** | ✅ Cerrada | Plataforma, panel, SQLite, build, medios sin `sharp` | v9.1.0 en `main`, CI y release verdes |
-| **2** | 🔄 En curso | Termux/arm64, Docker multi-arch, `sharp` transitivo | Instalación limpia en Termux; imagen arm64 con smoke test |
-| **3** | ⏳ Pendiente | Retirar `DB_TYPE=json` y migrar a SQLite | Solo SQLite/Mongo; migración y e2e verdes |
+| **2** | 🟡 Casi cerrada | Termux/arm64, Docker multi-arch, `sharp` transitivo | Docker multi-arch y smoke arm64 verdes; falta dispositivo Termux real |
+| **3** | ✅ Cerrada | Retirar `DB_TYPE=json` y migrar a SQLite | Solo SQLite/Mongo; migración y e2e verdes (v10.0.0) |
 | **4** | ⏳ Pendiente | Baseline, paridad y contrato del sidecar | Métricas, fixtures y flag `STICKER_ENGINE` listos |
 | **5–6** | ⏳ Pendiente | Sidecar Rust v0 (WebP animado + ladder) | Shadow mode con paridad <0.1 % y fallback <1 % |
 | **7–8** | ⏳ Pendiente | Canary y retirada del path TS | 100 % durante 2 semanas con métricas objetivo |
@@ -44,12 +44,12 @@ Este documento ordena el trabajo que queda después de la semana 1. No es un cal
 
 ### Tareas
 
-- [ ] Revisar `install-termux.sh`: evitar que npm instale el peer `sharp` de Baileys (`--omit=peer` o equivalente), conservar el lockfile cuando sea posible y mantener el fallback de instalación mínima.
-- [ ] Verificar en Termux real: `npm ci`, `npm run postinstall`, arranque con `tsx`, stickers estático/animado, `!saudio` y `!dev`.
-- [ ] Confirmar que `img2webp`/`libwebp` están disponibles y que el comando responde `IMG2WEBP_MISSING` con un mensaje claro si faltan.
-- [ ] Añadir build multi-arch (`linux/amd64,linux/arm64`) en CI y en el workflow de release.
-- [ ] Añadir un smoke test de la imagen arm64: importar `@napi-rs/canvas`, `@resvg/resvg-js`, `node-webpmux` y comprobar `ffmpeg`.
-- [ ] Actualizar README/`docs/ORBITBOT.md` con el resultado real de Termux y las limitaciones que queden.
+- [x] Revisar `install-termux.sh`: evitar que npm instale el peer `sharp` de Baileys (`--omit=peer` o equivalente), conservar el lockfile cuando sea posible y mantener el fallback de instalación mínima.
+- [ ] Verificar en Termux real: `npm ci`, `npm run postinstall`, arranque con `tsx`, stickers estático/animado, `!saudio` y `!dev`. **Bloqueado: sin dispositivo Termux disponible.**
+- [x] Confirmar que `img2webp`/`libwebp` están disponibles y que el comando responde `IMG2WEBP_MISSING` con un mensaje claro si faltan.
+- [x] Añadir build multi-arch (`linux/amd64,linux/arm64`) en CI y en el workflow de release.
+- [x] Añadir un smoke test de la imagen arm64: importar `@napi-rs/canvas`, `@resvg/resvg-js`, `node-webpmux` y comprobar `ffmpeg`.
+- [x] Actualizar README/`docs/ORBITBOT.md` con el resultado real de Termux y las limitaciones que queden.
 
 ### Criterio de salida
 
@@ -72,11 +72,13 @@ Este documento ordena el trabajo que queda después de la semana 1. No es un cal
 
 ### Tareas
 
-- [ ] Añadir migración explícita de `data/database.json` a SQLite (una sola ejecución, idempotente y con backup).
-- [ ] Eliminar `JsonDatabase`, `BatchWriter` y la opción `json` de `DB_TYPE` en config, `.env.example`, README y `docs/DATABASE.md`.
-- [ ] Rehacer `tests/e2e/harness/boot.ts`, que hoy fuerza `DB_TYPE=json` para evitar arrancar SQLite, usando una base SQLite temporal.
-- [ ] Actualizar tests de entorno y de base de datos; añadir regresión para la migración y para el rechazo de `DB_TYPE=json`.
-- [ ] Decidir el nivel SemVer: retirar un backend es **breaking** (probablemente 10.0.0) o se hace con una ventana de deprecación documentada.
+- [x] Añadir migración explícita de `data/database.json` a SQLite (una sola ejecución, idempotente y con backup).
+- [x] Eliminar `JsonDatabase`, `BatchWriter` y la opción `json` de `DB_TYPE` en config, `.env.example`, README y `docs/DATABASE.md`.
+- [x] Rehacer `tests/e2e/harness/boot.ts`, que hoy fuerza `DB_TYPE=json` para evitar arrancar SQLite, usando una base SQLite temporal.
+- [x] Actualizar tests de entorno y de base de datos; añadir regresión para la migración y para el rechazo de `DB_TYPE=json`.
+- [x] Decidir el nivel SemVer: retirar un backend es **breaking** (probablemente 10.0.0) o se hace con una ventana de deprecación documentada.
+
+**Resultado:** v10.0.0. `DB_TYPE=json` ya no es válido y cae a SQLite; la migración se dispara con `DB_TYPE=json` o `MIGRATE_JSON_DB=true`, deja copia en `data/backups/db_backup_<ts>.json` y marca `legacy_migrations`. Se añadieron las tablas `nsfw_toggle`, `game_state` y el soporte de colecciones `(key, data)` que antes se perdían en SQLite.
 
 ### Criterio de salida
 
@@ -87,7 +89,7 @@ Este documento ordena el trabajo que queda después de la semana 1. No es un cal
 ### Riesgos
 
 - Usuarios con `data/database.json` activo pueden perder datos si la migración no es cuidadosa.
-- El harness e2e depende hoy del backend JSON; hay que migrarlo antes de borrar el código.
+- El harness e2e dependía del backend JSON; ya usa una base SQLite temporal.
 
 ---
 
@@ -174,7 +176,7 @@ Este documento ordena el trabajo que queda después de la semana 1. No es un cal
 - [ ] Empaquetado amd64/arm64 y Termux/bionic.
 - [ ] Flag `STICKER_ENGINE` y kill switch.
 - [ ] Path TS estable y validado en Termux.
-- [ ] `DB_TYPE=json` retirado o con migración cerrada.
+- [x] `DB_TYPE=json` retirado o con migración cerrada.
 - [ ] Observabilidad de fallback, errores y latencia.
 - [ ] Plan de rollback probado.
 

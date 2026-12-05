@@ -17,9 +17,13 @@
  */
 
 import type { Database } from '../database/Database.js';
-import { JsonDatabase } from '../database/JsonDatabase.js';
 import { MongoDatabase } from '../database/MongoDatabase.js';
 import { SQLiteAdapter } from '../database/SQLiteAdapter.js';
+import {
+  isLegacyJsonRequested,
+  migrateLegacyJsonToSqlite,
+  type LegacyMigrationReport,
+} from '../database/JsonToSqliteMigration.js';
 import { UserService } from '../database/UserService.js';
 import { GroupService } from '../database/GroupService.js';
 import { LevelService } from '../database/LevelService.js';
@@ -126,42 +130,73 @@ export class ServiceManager {
    * Instantiates the storage backend selected by DB_TYPE.
    *
    * SQLite is the default and reuses the engine index.ts already opened, rather
-   * than bootstrapping a second one. An unrecognised DB_TYPE also falls back to
-   * SQLite rather than failing, so a typo in the environment does not prevent the
-   * bot from starting.
+   * than bootstrapping a second one. MongoDB is optional. The removed JSON
+   * backend is detected only to import its file once before SQLite starts.
    */
   private async initializeDatabase(): Promise<void> {
-    const dbType = config.database.type;
+    if (isLegacyJsonRequested()) {
+      logger.warn('El backend JSON está retirado; se importará data/database.json a SQLite');
+    }
 
-    switch (dbType) {
-      case 'json':
-        logger.info('Usando base de datos JSON (legacy)');
-        this.db = new JsonDatabase(config.database.path);
-        break;
-
-      case 'mongodb':
-        if (!config.database.uri) {
-          throw new Error('MongoDB URI no configurada');
-        }
-        logger.debug('Usando base de datos MongoDB');
-        this.db = new MongoDatabase(config.database.uri);
-        break;
-
-      case 'sqlite':
-        logger.debug('Usando base de datos SQLite');
-        // index.ts already bootstrapped the engine at startup; reuse it
-        // (ensureDatabaseInitialized is a no-op when the engine is live).
-        await ensureDatabaseInitialized();
-        this.db = new SQLiteAdapter();
-        break;
-
-      default:
-        logger.warn(`Tipo de base de datos no reconocido: ${dbType}, usando SQLite por defecto`);
-        await ensureDatabaseInitialized();
-        this.db = new SQLiteAdapter();
+    if (config.database.type === 'mongodb') {
+      if (!config.database.uri) {
+        throw new Error('MongoDB URI no configurada');
+      }
+      logger.debug('Usando base de datos MongoDB');
+      this.db = new MongoDatabase(config.database.uri);
+    } else {
+      await this.initializeSqlite();
     }
 
     await this.db.connect();
+  }
+
+  /** Boots SQLite, imports any requested legacy JSON data, then wires the adapter. */
+  private async initializeSqlite(): Promise<void> {
+    // index.ts already bootstrapped the engine at startup; reuse it
+    // (ensureDatabaseInitialized is a no-op when the engine is live).
+    await ensureDatabaseInitialized();
+    await this.importLegacyJson();
+    this.db = new SQLiteAdapter();
+  }
+
+  /** Runs the one-shot JSON→SQLite import when the operator asked for it. */
+  private async importLegacyJson(): Promise<void> {
+    if (!isLegacyJsonRequested()) return;
+
+    try {
+      this.logMigrationReport(await migrateLegacyJsonToSqlite());
+    } catch (error) {
+      logError('ServiceManager.importLegacyJson', error);
+      throw error;
+    }
+  }
+
+  /** Surfaces the import result without making a no-op case look like a failure. */
+  private logMigrationReport(report: LegacyMigrationReport): void {
+    switch (report.status) {
+      case 'migrated':
+        logger.info(
+          `Migración JSON→SQLite completada: ${report.records} registros en ${report.collections} colecciones (backup: ${report.backupPath})`,
+        );
+        if (report.skippedCollections.length > 0) {
+          logger.warn(
+            `Colecciones sin tabla SQLite, omitidas: ${report.skippedCollections.join(', ')}`,
+          );
+        }
+        break;
+      case 'already-applied':
+        logger.debug('Migración JSON→SQLite ya aplicada');
+        break;
+      case 'missing':
+        logger.debug('No hay data/database.json para migrar');
+        break;
+      case 'invalid':
+        logger.error(
+          `data/database.json no es un objeto JSON válido; copia de seguridad en ${report.backupPath}`,
+        );
+        break;
+    }
   }
 
   /**

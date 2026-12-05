@@ -1,166 +1,78 @@
 /**
  * env.test.ts
  *
- * Unit tests for environment configuration validation.
- * Tests Zod schema validation and default values.
+ * Tests for the real environment schema, including the removal of the JSON
+ * backend. `parseEnv` takes an explicit map so each case is independent of the
+ * process environment and of `.env` contents.
  *
- * @author **Carlos G** ⭐
- * @github carlosgarcia-tech
- * @tiktok carlos.grcia0
- * @instagram carlos.gxv
- * @created 2026-03-16
+ * @author **Carlos G**
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { z } from 'zod';
+import { describe, expect, it } from 'vitest';
+import { parseEnv } from '../../src/config/env.js';
 
-const testSchema = z.object({
-  BOT_NAME: z.string().default('OrbitBot'),
-  BOT_PREFIX: z.string().default('.'),
-  OWNERS: z
-    .string()
-    .default('')
-    .transform(val => val.split(',').filter(Boolean)),
-  DB_TYPE: z.enum(['json', 'mongodb']).default('json'),
-  MAX_RECONNECT_ATTEMPTS: z
-    .string()
-    .transform(val => parseInt(val) || 10)
-    .default(10),
-  AUTO_RECONNECT: z
-    .string()
-    .transform(val => val === 'true')
-    .default(true),
-  CACHE_ENABLED: z
-    .string()
-    .transform(val => val === 'true')
-    .default(true),
-  LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('info'),
-});
-
-describe('Environment Schema Validation', () => {
-  let originalEnv: NodeJS.ProcessEnv;
-
-  beforeEach(() => {
-    originalEnv = { ...process.env };
-  });
-
-  afterEach(() => {
-    process.env = { ...originalEnv };
-  });
-
-  it('should use default values when env is empty', () => {
-    process.env = {};
-
-    const result = testSchema.parse(process.env);
+describe('environment schema', () => {
+  it('applies the documented defaults when the environment is empty', () => {
+    const result = parseEnv({});
 
     expect(result.BOT_NAME).toBe('OrbitBot');
-    expect(result.BOT_PREFIX).toBe('.');
-    expect(result.DB_TYPE).toBe('json');
+    expect(result.PREFIX).toBe('.');
+    expect(result.DB_TYPE).toBe('sqlite');
     expect(result.MAX_RECONNECT_ATTEMPTS).toBe(10);
     expect(result.AUTO_RECONNECT).toBe(true);
     expect(result.CACHE_ENABLED).toBe(true);
-    expect(result.LOG_LEVEL).toBe('info');
+    expect(result.LOG_LEVEL).toBe('debug');
   });
 
-  it('should override defaults with env values', () => {
-    process.env = {
+  it('accepts the supported database backends', () => {
+    expect(parseEnv({ DB_TYPE: 'sqlite' }).DB_TYPE).toBe('sqlite');
+    expect(parseEnv({ DB_TYPE: 'mongodb' }).DB_TYPE).toBe('mongodb');
+  });
+
+  it('falls back to SQLite for the removed json backend', () => {
+    expect(parseEnv({ DB_TYPE: 'json' }).DB_TYPE).toBe('sqlite');
+  });
+
+  it('falls back to SQLite for an unknown backend instead of crashing', () => {
+    expect(parseEnv({ DB_TYPE: 'postgres' }).DB_TYPE).toBe('sqlite');
+  });
+
+  it('trims and lowercases enum values', () => {
+    expect(parseEnv({ DB_TYPE: ' MONGODB ', LOG_LEVEL: ' WARN ' })).toMatchObject({
+      DB_TYPE: 'mongodb',
+      LOG_LEVEL: 'warn',
+    });
+  });
+
+  it('overrides defaults with explicit values', () => {
+    const result = parseEnv({
       BOT_NAME: 'CustomBot',
       BOT_PREFIX: '!',
-      DB_TYPE: 'mongodb',
       MAX_RECONNECT_ATTEMPTS: '20',
       AUTO_RECONNECT: 'false',
       CACHE_ENABLED: 'false',
       LOG_LEVEL: 'debug',
-    };
+    });
 
-    const result = testSchema.parse(process.env);
-
-    expect(result.BOT_NAME).toBe('CustomBot');
-    expect(result.BOT_PREFIX).toBe('!');
-    expect(result.DB_TYPE).toBe('mongodb');
-    expect(result.MAX_RECONNECT_ATTEMPTS).toBe(20);
-    expect(result.AUTO_RECONNECT).toBe(false);
-    expect(result.CACHE_ENABLED).toBe(false);
-    expect(result.LOG_LEVEL).toBe('debug');
+    expect(result).toMatchObject({
+      BOT_NAME: 'CustomBot',
+      BOT_PREFIX: '!',
+      MAX_RECONNECT_ATTEMPTS: 20,
+      AUTO_RECONNECT: false,
+      CACHE_ENABLED: false,
+      LOG_LEVEL: 'debug',
+    });
   });
 
-  it('should transform OWNERS comma-separated string to array', () => {
-    process.env = {
-      OWNERS: '123456789,987654321,111222333',
-    };
-
-    const result = testSchema.parse(process.env);
-
-    expect(result.OWNERS).toEqual(['123456789', '987654321', '111222333']);
+  it('transforms comma-separated owner lists', () => {
+    expect(parseEnv({ OWNERS: '123,456,789' }).OWNERS).toEqual(['123', '456', '789']);
+    expect(parseEnv({ OWNERS: '' }).OWNERS).toEqual([]);
   });
 
-  it('should handle empty OWNERS string', () => {
-    process.env = {
-      OWNERS: '',
-    };
-
-    const result = testSchema.parse(process.env);
-
-    expect(result.OWNERS).toEqual([]);
-  });
-
-  it('should handle boolean string transformations', () => {
-    process.env = {
-      AUTO_RECONNECT: 'true',
-      CACHE_ENABLED: 'false',
-    };
-
-    const result = testSchema.parse(process.env);
-
-    expect(result.AUTO_RECONNECT).toBe(true);
-    expect(result.CACHE_ENABLED).toBe(false);
-  });
-
-  it('should parse integer values correctly', () => {
-    process.env = {
-      MAX_RECONNECT_ATTEMPTS: '50',
-    };
-
-    const result = testSchema.parse(process.env);
-
-    expect(result.MAX_RECONNECT_ATTEMPTS).toBe(50);
-  });
-
-  it('should use default for invalid integer', () => {
-    process.env = {
-      MAX_RECONNECT_ATTEMPTS: 'invalid',
-    };
-
-    const result = testSchema.parse(process.env);
+  it('falls back to the default for invalid integers and log levels', () => {
+    const result = parseEnv({ MAX_RECONNECT_ATTEMPTS: 'nope', LOG_LEVEL: 'verbose' });
 
     expect(result.MAX_RECONNECT_ATTEMPTS).toBe(10);
-  });
-
-  it('should validate enum values', () => {
-    process.env = {
-      DB_TYPE: 'mongodb',
-      LOG_LEVEL: 'warn',
-    };
-
-    const result = testSchema.parse(process.env);
-
-    expect(result.DB_TYPE).toBe('mongodb');
-    expect(result.LOG_LEVEL).toBe('warn');
-  });
-
-  it('should throw on invalid enum value', () => {
-    process.env = {
-      DB_TYPE: 'invalid',
-    };
-
-    expect(() => testSchema.parse(process.env)).toThrow();
-  });
-
-  it('should throw on invalid LOG_LEVEL', () => {
-    process.env = {
-      LOG_LEVEL: 'invalid',
-    };
-
-    expect(() => testSchema.parse(process.env)).toThrow();
+    expect(result.LOG_LEVEL).toBe('debug');
   });
 });

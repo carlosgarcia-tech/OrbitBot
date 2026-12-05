@@ -54,5 +54,5 @@ cards-test
 orbit-backups/
 
 # Runtime buffers and local artifacts
-database/
+/database/
 .api-urls.txt

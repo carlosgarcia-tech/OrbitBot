@@ -5,19 +5,28 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [10.0.0] - 2026-12-04
 
 ### Added
 
+- One-shot migration from the removed JSON backend: starting with `DB_TYPE=json` (or `MIGRATE_JSON_DB=true`) copies `data/database.json` to `data/backups/db_backup_<ts>.json`, imports every supported collection inside a transaction and records `json-database-v1` in `legacy_migrations`.
+- `nsfw_toggle` and `game_state` now have SQLite tables, and collections shaped as `(key, data)` round-trip their whole document instead of the wrapper row.
 - `./deploy.sh save-images` exports `alpine`, the Redis image and the OrbitBot image to a `.tgz`, and `./deploy.sh load-images <archivo.tgz>` restores them, for hosts where pulling is impractical.
 - CI and the release workflow publish the Docker image for `linux/amd64` and `linux/arm64`. An arm64 smoke test imports `@napi-rs/canvas`, `@resvg/resvg-js` and `node-webpmux`, and checks that `ffmpeg` and `img2webp` are present.
 
 ### Changed
 
+- **BREAKING:** `DB_TYPE` only accepts `sqlite` or `mongodb`. The old `json` value falls back to SQLite so the importer can run; an unknown value also falls back instead of preventing startup.
+- The e2e harness boots against a temporary SQLite database instead of forcing `DB_TYPE=json`, and the env tests exercise the real schema.
 - `deploy.sh` prefetches `alpine` and the Redis image in parallel while the OrbitBot image is prepared, skips pulls for images already present and uses BuildKit for local builds. The update flow checks container state with `docker inspect` and waits up to 30 s for sessions or the SQLite database instead of sleeping a fixed 6 s.
+
+### Removed
+
+- **BREAKING:** the JSON database backend. `JsonDatabase`, `BatchWriter`, `DatabaseMigration` and the `json` option of `DB_TYPE` are gone; SQLite is the only built-in store, with MongoDB still optional.
 
 ### Fixed
 
+- SQLite no longer silently drops reminders, polls, listas, `game_state` and `nsfw_toggle`: the adapter detects `(key, data)` tables and stores the complete value.
 - The Termux installer keeps `package-lock.json` and runs `npm ci --omit=peer`, so npm no longer tries to build Baileys' `sharp` peer (which has no Android build) while still installing the optional `canvas`/`resvg` binaries that `!dev` and the media pipeline need.
 
 ## [9.1.0] - 2026-12-04

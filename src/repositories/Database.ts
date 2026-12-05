@@ -510,6 +510,36 @@ const MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    version: 25,
+    name: 'create_nsfw_toggle_table',
+    up: `
+      CREATE TABLE IF NOT EXISTS nsfw_toggle (
+        key TEXT PRIMARY KEY,
+        data TEXT
+      );
+    `,
+  },
+  {
+    version: 26,
+    name: 'create_game_state_table',
+    up: `
+      CREATE TABLE IF NOT EXISTS game_state (
+        key TEXT PRIMARY KEY,
+        data TEXT
+      );
+    `,
+  },
+  {
+    version: 27,
+    name: 'create_legacy_migrations_table',
+    up: `
+      CREATE TABLE IF NOT EXISTS legacy_migrations (
+        id TEXT PRIMARY KEY,
+        applied_at INTEGER NOT NULL
+      );
+    `,
+  },
 ];
 
 export interface QueryResult {
