@@ -340,6 +340,7 @@ data/assets/                       ← logos, fondos para stickers, reglas, etc.
 - Autenticación por token (`PANEL_WEBHOOK_TOKEN` en `.env`), gate overlay en el navegador.
 - **Auto-refresh**: polls cada 30s a `/api/stats` (+ métricas, comandos, salud, logs, slots, grupos). Refresco manual con el botón Refresh.
 - **Stickers**: la pestaña Stickers lee `/api/metrics/stickers` y muestra el motor activo (`ts`/`rust`), el estado del sidecar, la latencia por tipo y motor, los fallbacks y la paridad de shadow.
+- **Diseño**: el panel usa el sistema **Dark Liquid Glass** (canvas casi negro, blobs líquidos, grano fílmico, superficies de vidrio esmerilado, Inter + IBM Plex Mono y color reservado para estados). Los tokens y materiales viven en `panel/index.html`.
 - En `npm run dev` el banner CLI se dibuja en el primer arranque de la sesión (flag `data/.orbit-session`); el progreso por etapas aparece en dev y Docker.
 - Supervisión de reinicios (`orbit.ts`): máx 5 reinicios rápidos en 120s, delay incremental hasta 30s, pausa forzada de 60s ante flood.
 
