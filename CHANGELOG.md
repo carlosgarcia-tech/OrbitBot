@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [10.5.1] - 2026-12-06
+
+### Changed
+
+- Messages that are not commands no longer occupy a command lane. The command/non-command decision happens before any slot is taken, and guards (mute, orbit toggle, antilink, quiz/AI mention) run on a separate bounded guard lane (3 concurrent) with a 10 s per-guard deadline. A busy group can no longer delay state-mutating commands behind guard I/O, and a stuck guard no longer blocks the next message.
+- Plain chatter no longer triggers the lazy plugin loader: only texts with a valid command prefix pay for the import.
+- `getStats()` / the periodic log now report guard queue, active guards, non-command messages per minute and guard timeouts, with a `[guard]` log prefix.
+
 ## [10.5.0] - 2026-12-06
 
 ### Changed
