@@ -48,3 +48,19 @@ describe.each(workflows)('%s', (_name, workflow) => {
     expect(workflow).toContain('img2webp -version');
   });
 });
+
+describe('release.yml publishing', () => {
+  const release = readWorkflow('release.yml');
+
+  it('creates the GitHub release idempotently', () => {
+    // A release created manually (or by a previous run) must not fail the job.
+    expect(release).not.toContain('actions/create-release');
+    expect(release).toContain('gh release view "$TAG"');
+    expect(release).toContain('gh release edit "$TAG"');
+    expect(release).toContain('gh release create "$TAG"');
+  });
+
+  it('marks alpha and beta tags as prereleases', () => {
+    expect(release).toMatch(/\*alpha\*\|\*beta\*\)\s*PRERELEASE="--prerelease"/);
+  });
+});

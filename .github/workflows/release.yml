@@ -75,12 +75,22 @@ jobs:
           docker run --rm --platform linux/arm64 "$IMAGE" img2webp -version
           docker run --rm --platform linux/arm64 "$IMAGE" /app/bin/orbit-sticker --version
 
+      # The release may already exist (for example after a manual `gh release
+      # create`), so this step updates it instead of failing the whole job.
       - name: Create GitHub Release
-        uses: actions/create-release@v1
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: ${{ github.ref }}
-          release_name: OrbitBot v${{ steps.version.outputs.version }}
-          draft: false
-          prerelease: ${{ contains(github.ref, 'beta') || contains(github.ref, 'alpha') }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          TITLE="OrbitBot $TAG"
+          PRERELEASE=""
+          case "$TAG" in
+            *alpha*|*beta*) PRERELEASE="--prerelease" ;;
+          esac
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; updating metadata."
+            gh release edit "$TAG" --title "$TITLE" $PRERELEASE
+          else
+            gh release create "$TAG" --title "$TITLE" --generate-notes $PRERELEASE
+          fi
