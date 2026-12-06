@@ -105,12 +105,33 @@ const AUDIO_TRIGGERS: AudioTrigger[] = [
  */
 const processedMessages = new Set<string>();
 
+/** Group text messages that matched no trigger, so no group settings were read. */
+let settingsSkipped = 0;
+
+/**
+ * Returns the first trigger matching `text`, resetting the stateful `g` flag
+ * so repeated calls stay deterministic.
+ */
+function findAudioTrigger(text: string): AudioTrigger | undefined {
+  for (const trigger of AUDIO_TRIGGERS) {
+    trigger.pattern.lastIndex = 0;
+    if (trigger.pattern.test(text)) return trigger;
+  }
+  return undefined;
+}
+
+/** Diagnostics for the periodic log: how many settings reads the trigger pre-check avoided. */
+export function getAudioResponseStats(): { settingsSkipped: number } {
+  return { settingsSkipped };
+}
+
 /**
  * Replies with a voice note when a message matches one of the audio triggers.
  *
  * Applies to group chats only and is opt-in per group (`audios` setting). The
- * first matching trigger ends the loop, and failures are contained so a dead
- * audio URL cannot break message processing.
+ * trigger is tested in memory before reading group settings, so ordinary group
+ * chatter never pays for a settings lookup. The first matching trigger wins,
+ * and failures are contained so a dead audio URL cannot break message processing.
  */
 export async function handleAudioResponse(
   sock: WASocket,
@@ -129,6 +150,14 @@ export async function handleAudioResponse(
 
     const chatJid = message.key.remoteJid;
     if (!chatJid.endsWith('@g.us')) return;
+
+    // Trigger first, settings later: this is a regex over the message text,
+    // while getGroup() is a settings read on every group message.
+    const trigger = findAudioTrigger(msgText);
+    if (!trigger) {
+      settingsSkipped++;
+      return;
+    }
 
     let groupSettings;
     try {
@@ -151,24 +180,18 @@ export async function handleAudioResponse(
       processedMessages.clear();
     }
 
-    for (const trigger of AUDIO_TRIGGERS) {
-      if (trigger.pattern.test(msgText)) {
-        processedMessages.add(msgId);
+    processedMessages.add(msgId);
 
-        try {
-          await sock.sendPresenceUpdate('recording', chatJid);
+    try {
+      await sock.sendPresenceUpdate('recording', chatJid);
 
-          await sock.sendMessage(chatJid, {
-            audio: { url: trigger.audioUrl },
-            mimetype: 'audio/mp4',
-            ptt: true,
-          });
-        } catch (error) {
-          logError('[AudioResponse] Error sending audio:', error);
-        }
-
-        return;
-      }
+      await sock.sendMessage(chatJid, {
+        audio: { url: trigger.audioUrl },
+        mimetype: 'audio/mp4',
+        ptt: true,
+      });
+    } catch (error) {
+      logError('[AudioResponse] Error sending audio:', error);
     }
   } catch (error) {
     logError('[AudioResponse] Error:', error);
