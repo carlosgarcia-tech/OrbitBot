@@ -57,3 +57,6 @@ orbit-backups/
 /database/
 .api-urls.txt
 /reports/
+
+.claude/
+.opencode/
