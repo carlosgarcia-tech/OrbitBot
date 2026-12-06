@@ -987,6 +987,7 @@
     <div class="tabs">
       <button class="tab active" data-tab="overview">✦ Overview</button>
       <button class="tab" data-tab="commands">⚡ Commands</button>
+      <button class="tab" data-tab="stickers">🎨 Stickers</button>
       <button class="tab" data-tab="moderation">🛡️ Moderation</button>
       <button class="tab" data-tab="groups">👥 Groups</button>
       <button class="tab" data-tab="subbots">🤖 SubBots</button>
@@ -1049,6 +1050,72 @@
             </tbody>
           </table>
         </div>
+      </div>
+    </div>
+
+    <div id="tab-stickers" class="tab-content">
+      <div class="grid">
+        <div class="stat-card edge-primary">
+          <div class="stat-header">
+            <span class="stat-label">Encoder</span>
+            <span class="stat-icon">🎨</span>
+          </div>
+          <div class="stat-value" id="stickerEngine">-</div>
+          <div class="stat-sub" id="stickerEngineSub">-</div>
+        </div>
+        <div class="stat-card edge-glow">
+          <div class="stat-header">
+            <span class="stat-label">Sidecar</span>
+            <span class="stat-icon">🦀</span>
+          </div>
+          <div class="stat-value" id="stickerSidecar">-</div>
+          <div class="stat-sub" id="stickerSidecarSub">-</div>
+        </div>
+        <div class="stat-card edge-star">
+          <div class="stat-header">
+            <span class="stat-label">Samples</span>
+            <span class="stat-icon">📊</span>
+          </div>
+          <div class="stat-value" id="stickerSamples">0</div>
+          <div class="stat-sub" id="stickerSamplesSub">-</div>
+        </div>
+        <div class="stat-card edge-danger">
+          <div class="stat-header">
+            <span class="stat-label">Fallbacks</span>
+            <span class="stat-icon">⚠️</span>
+          </div>
+          <div class="stat-value" id="stickerFallback">0</div>
+          <div class="stat-sub" id="stickerFallbackSub">-</div>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-header">
+          <h3 class="section-title">Latency by path and engine</h3>
+        </div>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Group</th>
+                <th>Ops</th>
+                <th>p50</th>
+                <th>p95</th>
+                <th>Failures</th>
+              </tr>
+            </thead>
+            <tbody id="stickerTableBody">
+              <tr>
+                <td colspan="5" class="empty-state">Loading…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-header">
+          <h3 class="section-title">Shadow parity</h3>
+        </div>
+        <div id="stickerShadow"><div class="empty-state">No shadow samples</div></div>
       </div>
     </div>
 
@@ -1459,6 +1526,7 @@
       loadStats().catch(err => console.error('loadStats failed:', err));
       loadMetrics().catch(err => console.error('loadMetrics failed:', err));
       loadCommands().catch(err => console.error('loadCommands failed:', err));
+      loadStickers().catch(err => console.error('loadStickers failed:', err));
       loadModeration().catch(err => console.error('loadModeration failed:', err));
       loadGroups().catch(err => console.error('loadGroups failed:', err));
       loadSlots().catch(err => console.error('loadSlots failed:', err));
@@ -1595,6 +1663,130 @@
       } catch (err) {
         console.error('Commands error:', err);
       }
+    }
+
+    async function loadStickers() {
+      try {
+        const res = await apiFetch('/api/metrics/stickers');
+        if (!res.ok) {
+          console.error('[panel] /api/metrics/stickers failed:', res.status, res.statusText);
+          return;
+        }
+        const data = await res.json();
+        renderStickerCards(data);
+        renderStickerTable(data);
+        renderStickerShadow(data.shadow);
+      } catch (err) {
+        console.error('Stickers error:', err);
+      }
+    }
+
+    function renderStickerCards(data) {
+      const engine = data.engine || {};
+      const sidecar = data.sidecar || {};
+      const fallback = data.fallback || {};
+      const durations = data.durationMs || {};
+
+      setText('stickerEngine', String(engine.active || '-').toUpperCase());
+      const reason = engine.fallback ? ` · fallback: ${engine.reason || 'unknown'}` : '';
+      setText('stickerEngineSub', `requested ${engine.requested || '-'}${reason}`);
+
+      setText('stickerSidecar', sidecar.available ? 'READY' : 'OFF');
+      setText(
+        'stickerSidecarSub',
+        sidecar.server || sidecar.path || sidecar.lastError || 'No sidecar reported',
+      );
+
+      setText('stickerSamples', String(data.sampleCount ?? 0));
+      setText(
+        'stickerSamplesSub',
+        `p50 ${formatMs(durations.p50)} · p95 ${formatMs(durations.p95)} · window ${data.windowSize ?? '-'}`,
+      );
+
+      setText('stickerFallback', String(fallback.count ?? 0));
+      const reasons = Object.entries(fallback.byReason || {})
+        .map(([code, count]) => `${code} ${count}`)
+        .join(' · ');
+      setText(
+        'stickerFallbackSub',
+        `${formatPercent(fallback.rate || 0)} rate${reasons ? ' · ' + reasons : ''}`,
+      );
+    }
+
+    function renderStickerTable(data) {
+      const body = document.getElementById('stickerTableBody');
+      if (!body) return;
+      const rows = [
+        ...Object.entries(data.byKind || {}).map(([name, stats]) =>
+          stickerRow('kind', name, stats),
+        ),
+        ...Object.entries(data.byEngine || {}).map(([name, stats]) =>
+          stickerRow('engine', name, stats),
+        ),
+      ];
+      body.innerHTML = rows.length
+        ? rows.join('')
+        : '<tr><td colspan="5" class="empty-state">No stickers yet</td></tr>';
+    }
+
+    function stickerRow(group, name, stats = {}) {
+      return `
+        <tr>
+          <td><span class="badge">${escapeHtml(group)}</span> ${escapeHtml(name)}</td>
+          <td>${stats.count ?? 0}</td>
+          <td>${formatMs(stats.p50)}</td>
+          <td>${formatMs(stats.p95)}</td>
+          <td>${stats.failures ?? 0}</td>
+        </tr>
+      `;
+    }
+
+    function renderStickerShadow(shadow) {
+      const container = document.getElementById('stickerShadow');
+      if (!container) return;
+      if (!shadow || !shadow.samples) {
+        container.innerHTML = '<div class="empty-state">No shadow samples</div>';
+        return;
+      }
+      const ratio = shadow.sizeRatio || {};
+      const ssim = shadow.ssim
+        ? `${shadow.ssim.p50.toFixed(3)} / ${shadow.ssim.p95.toFixed(3)}`
+        : 'off';
+      container.innerHTML = `
+        <div class="table-container">
+          <table>
+            <thead><tr><th>Metric</th><th>Value</th></tr></thead>
+            <tbody>
+              <tr><td>Samples / failures</td><td>${shadow.samples} / ${shadow.failures}</td></tr>
+              <tr><td>Size ratio p50 / p95 / max</td><td>${formatRatio(ratio.p50)} / ${formatRatio(ratio.p95)} / ${formatRatio(ratio.max)}</td></tr>
+              <tr><td>SSIM p50 / p95</td><td>${ssim}</td></tr>
+              <tr><td>Hash equal rate</td><td>${formatPercent(shadow.hashEqualRate)}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function setText(id, value) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = value;
+    }
+
+    function formatMs(value) {
+      return typeof value === 'number' && value > 0 ? `${value}ms` : '-';
+    }
+
+    function formatPercent(value) {
+      return `${((Number(value) || 0) * 100).toFixed(1)}%`;
+    }
+
+    function formatRatio(value) {
+      return `×${(Number(value) || 0).toFixed(3)}`;
+    }
+
+    function escapeHtml(value) {
+      const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+      return String(value ?? '').replace(/[&<>"']/g, char => entities[char]);
     }
 
     async function loadModeration() {

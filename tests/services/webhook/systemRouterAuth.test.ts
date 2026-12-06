@@ -73,4 +73,24 @@ describe('system router authentication', () => {
 
     expect(response.status).toBe(200);
   });
+
+  it('rejects sticker metrics without a token', async () => {
+    const response = await fetch(`${baseUrl}/api/metrics/stickers`);
+
+    expect(response.status).toBe(401);
+  });
+
+  it('serves sticker metrics with the panel token', async () => {
+    const response = await fetch(`${baseUrl}/api/metrics/stickers`, {
+      headers: { 'x-api-token': PANEL_TOKEN },
+    });
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({
+      engine: { requested: expect.any(String), active: expect.any(String) },
+      sidecar: { available: expect.any(Boolean) },
+      byEngine: { ts: expect.any(Object), rust: expect.any(Object) },
+    });
+  });
 });
