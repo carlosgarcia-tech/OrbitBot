@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [10.5.0] - 2026-12-06
+
+### Changed
+
+- The web panel now runs on a **single server**: `PanelServer` on `PANEL_PORT` (loopback by default). The legacy `DashboardService` and the `!dashboard` owner command were removed, so there is no second unauthenticated server on port 3001.
+- `GET /api/slots` and `GET /api/slot/:slot` now require `PANEL_WEBHOOK_TOKEN` like the rest of the panel API. `/api/health` remains public for container probes.
+- `GET /api/stats` now includes occupied sub-bots and cache counters, so the overview's bot and cache cards keep working without the removed service.
+
+### Removed
+
+- `DashboardService` (open CORS, no token, no rate limit, bound to `0.0.0.0`) and the `!dashboard` command that started it.
+
 ## [10.4.0] - 2026-12-06
 
 ### Changed

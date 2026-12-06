@@ -21,6 +21,51 @@ function getClient() {
   return (global as { client?: WhatsAppClient }).client;
 }
 
+/**
+ * Main bot plus every occupied sub-bot slot. Free and reserved slots are
+ * omitted, matching the cards the panel renders.
+ */
+function collectBots(slots = subBotDatabase.getAllSlots()) {
+  const bots: Array<{
+    id: string;
+    name: string;
+    connected: boolean;
+    phone?: string;
+    uptime?: number;
+  }> = [
+    {
+      id: 'main',
+      name: 'OrbitBot',
+      connected: getClient()?.isClientReady() ?? false,
+      uptime: process.uptime(),
+    },
+  ];
+
+  for (const slot of slots) {
+    if (slot.status === 'free' || slot.status === 'reserved') continue;
+    bots.push({
+      id: slot.id || `slot${slot.slot}`,
+      name: slot.name || `SubBot ${slot.slot}`,
+      connected: slot.status === 'connected',
+      phone: slot.phoneNumber
+        ? `+${slot.phoneNumber.slice(0, 6)}****${slot.phoneNumber.slice(-4)}`
+        : undefined,
+    });
+  }
+
+  return bots;
+}
+
+/** Cache entries and hit/miss counters shown in the panel overview. */
+function getCacheSnapshot() {
+  const stats = cacheManager.getStats();
+  return {
+    size: Object.values(stats.sizes || {}).reduce((total, size) => total + size, 0),
+    hits: stats.hits || 0,
+    misses: stats.misses || 0,
+  };
+}
+
 export function createSystemRouter(webhookToken: string): Router {
   const router = Router();
 
@@ -65,30 +110,19 @@ export function createSystemRouter(webhookToken: string): Router {
   });
 
   router.get('/bots', (_req: Request, res: Response) => {
-    const bots: Array<{ id: string; name: string; connected: boolean; uptime?: number }> = [];
-    const mainBotConnected = getClient()?.isClientReady() ?? false;
-    bots.push({
-      id: 'main',
-      name: 'OrbitBot',
-      connected: mainBotConnected,
-      uptime: process.uptime(),
-    });
-    res.json(bots);
+    res.json(collectBots());
   });
 
   router.get('/stats', (_req: Request, res: Response) => {
     const slots = subBotDatabase.getAllSlots();
     const webhookStats = webhookService.getStats();
-    const mainBotConnected = getClient()?.isClientReady() ?? false;
     const memory = process.memoryUsage();
     const totalMem = os.totalmem();
     const freeMem = os.freemem();
     const clientStats = getClient()?.getStats();
 
     res.json({
-      bots: [
-        { id: 'main', name: 'OrbitBot', connected: mainBotConnected, uptime: process.uptime() },
-      ],
+      bots: collectBots(slots),
       memory: { rss: memory.rss, heapTotal: memory.heapTotal, heapUsed: memory.heapUsed },
       memorySystem: {
         total: totalMem,
@@ -113,6 +147,7 @@ export function createSystemRouter(webhookToken: string): Router {
       },
       webhook: webhookStats,
       publicRequests: subBotDatabase.isPublicRequestsEnabled(),
+      cache: getCacheSnapshot(),
       stats: clientStats
         ? {
             messagesReceived: clientStats.messagesReceived,

@@ -14,8 +14,8 @@ import type { SubBotSlot } from '@/types/subbot.js';
 import { requireApiToken } from './auth.js';
 
 /**
- * Masks PII (owner JID, full phone number) for unauthenticated GET responses.
- * The dashboard only needs status/name plus a partially-masked phone.
+ * Masks PII (owner JID, full phone number) even though the token gate already
+ * protects the route: the panel only needs status/name plus a partial phone.
  */
 function sanitizeSlot(slot: SubBotSlot): Record<string, unknown> {
   const phone = slot.phoneNumber || '';
@@ -34,6 +34,10 @@ function sanitizeSlot(slot: SubBotSlot): Record<string, unknown> {
 
 export function createSlotRouter(webhookToken: string): Router {
   const router = Router();
+
+  // Slot inventory includes owner names and phone numbers, so every route
+  // requires the panel token, not just the mutating ones.
+  router.use(requireApiToken(webhookToken));
 
   router.get('/', (_req: Request, res: Response) => {
     const slots = subBotDatabase.getAllSlots();
@@ -61,9 +65,6 @@ export function createSlotRouter(webhookToken: string): Router {
       },
     });
   });
-
-  // Mutating endpoints require the API token (header or ?token= query).
-  router.use(requireApiToken(webhookToken));
 
   router.post('/:slot/reconnect', async (req: Request, res: Response) => {
     const slotNumber = parseInt(req.params.slot as string);

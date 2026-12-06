@@ -236,12 +236,9 @@ per-engine split.
 - `shadow`: sample count, failures, size-ratio p50/p95/max, SSIM p50/p95 and
   hash-equality rate.
 
-The endpoint is served in two places:
-
-- The web panel (`PANEL_PORT`, default `3000`) under the existing
-  `PANEL_WEBHOOK_TOKEN` gate, and the panel's **Stickers** tab renders it.
-- The optional mini dashboard from `!dashboard on` (port `3001`), which has no
-  token because it is opt-in and meant for local inspection.
+The endpoint is served by the web panel (`PANEL_PORT`, default `3000`)
+under the existing `PANEL_WEBHOOK_TOKEN` gate, and the panel's **Stickers**
+tab renders it. There is no second, unauthenticated metrics server.
 
 Every completed sticker also writes one log line naming the backend that
 actually produced it:

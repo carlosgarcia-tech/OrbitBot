@@ -8,10 +8,12 @@
  * @author **Carlos G**
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import type { Server } from 'http';
 import { createSystemRouter } from '../../../src/services/webhook/routers/SystemRouter.js';
+import { subBotDatabase } from '../../../src/services/subbot/SubBotDatabase.js';
+import { cacheManager } from '../../../src/core/CacheManager.js';
 
 const PANEL_TOKEN = 'panel-test-token';
 
@@ -36,6 +38,10 @@ afterAll(async () => {
   await new Promise<void>((resolve, reject) => {
     server.close(error => (error ? reject(error) : resolve()));
   });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe('system router authentication', () => {
@@ -92,5 +98,43 @@ describe('system router authentication', () => {
       sidecar: { available: expect.any(Boolean) },
       byEngine: { ts: expect.any(Object), rust: expect.any(Object) },
     });
+  });
+
+  it('lists occupied sub-bots in /api/stats', async () => {
+    vi.spyOn(subBotDatabase, 'getAllSlots').mockReturnValue([
+      { slot: 1, status: 'connected', name: 'Sub 1', phoneNumber: '1234567890' },
+      { slot: 2, status: 'free' },
+    ]);
+
+    const response = await fetch(`${baseUrl}/api/stats`, {
+      headers: { 'x-api-token': PANEL_TOKEN },
+    });
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.bots).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'main' }),
+        expect.objectContaining({ id: 'slot1', name: 'Sub 1', connected: true }),
+      ]),
+    );
+    expect(body.bots).toHaveLength(2);
+  });
+
+  it('includes cache counters in /api/stats', async () => {
+    vi.spyOn(cacheManager, 'getStats').mockReturnValue({
+      hits: 4,
+      misses: 1,
+      hitRate: '80.00%',
+      sizes: { permissions: 0, metadata: 0, participants: 0, users: 2, messages: 3 },
+    });
+
+    const response = await fetch(`${baseUrl}/api/stats`, {
+      headers: { 'x-api-token': PANEL_TOKEN },
+    });
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.cache).toEqual({ size: 5, hits: 4, misses: 1 });
   });
 });

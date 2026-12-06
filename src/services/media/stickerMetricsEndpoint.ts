@@ -3,7 +3,7 @@
  *
  * HTTP payload for `GET /api/metrics/stickers`.
  *
- * Kept separate from DashboardService so the response can be tested without
+ * Kept separate from the panel routers so the response can be tested without
  * starting the whole panel, and reused by the benchmark if it ever needs the
  * same shape.
  *
