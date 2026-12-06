@@ -235,3 +235,22 @@ per-engine split.
 - `fallback`: count, rate and a per-code breakdown.
 - `shadow`: sample count, failures, size-ratio p50/p95/max, SSIM p50/p95 and
   hash-equality rate.
+
+The endpoint is served in two places:
+
+- The web panel (`PANEL_PORT`, default `3000`) under the existing
+  `PANEL_WEBHOOK_TOKEN` gate, and the panel's **Stickers** tab renders it.
+- The optional mini dashboard from `!dashboard on` (port `3001`), which has no
+  token because it is opt-in and meant for local inspection.
+
+Every completed sticker also writes one log line naming the backend that
+actually produced it:
+
+```
+[StickerService] sticker kind=audio engine=rust
+```
+
+`engine=rust` only appears for audio stickers; image and video stickers always
+report `ts` because the sidecar never handles them. A line saying `engine=ts`
+after an audio sticker means that operation fell back (the fallback warning and
+`/api/metrics/stickers` carry the reason).
