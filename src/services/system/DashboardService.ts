@@ -183,6 +183,18 @@ export class DashboardService {
     return { ...this.config };
   }
 
+  /**
+   * TCP port the dashboard is bound to.
+   *
+   * @returns The effective port, or `null` when the server is not listening.
+   *   When the configured port is `0`, this is the ephemeral port the OS
+   *   assigned, which tests and the owner command use to build URLs.
+   */
+  getPort(): number | null {
+    const address = this.server?.address();
+    return typeof address === 'object' && address !== null ? address.port : null;
+  }
+
   /** Applies a partial configuration change and returns the result. */
   setConfig(patch: Partial<DashboardConfig>): DashboardConfig {
     if (patch.enabled !== undefined) this.config.enabled = patch.enabled;
@@ -625,8 +637,13 @@ export class DashboardService {
     /** Sticker pipeline latency, CPU, RSS, failures and output-size buckets. */
     app.get('/api/metrics/stickers', stickerMetricsHandler);
 
-    /** SPA fallback: any unmatched route serves the panel entry point. */
-    app.get('*', (_req: Request, res: Response) => {
+    /**
+     * SPA fallback: any unmatched route serves the panel entry point.
+     *
+     * Express 5 rejects the bare `'*'` pattern; the named splat matches
+     * nested routes and the root itself.
+     */
+    app.get('/{*splat}', (_req: Request, res: Response) => {
       res.sendFile(path.join(__dirname, '../../../panel/index.html'));
     });
 

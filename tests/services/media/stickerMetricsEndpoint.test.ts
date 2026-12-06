@@ -10,7 +10,19 @@
 import express from 'express';
 import type { AddressInfo } from 'net';
 import type { Server } from 'http';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The endpoint reads the process-wide engine status. Pin it so a local .env
+// with STICKER_ENGINE=rust does not turn this shape test into an env test.
+vi.mock('@/config/env.js', () => ({
+  env: {
+    STICKER_ENGINE: 'ts',
+    STICKER_SIDECAR_PATH: undefined,
+    STICKER_SHADOW_RATE: 0.01,
+    STICKER_SHADOW_SSIM: false,
+  },
+}));
+
 import { stickerMetricsHandler } from '../../../src/services/media/stickerMetricsEndpoint.js';
 import { resetStickerEngineStatus } from '../../../src/services/media/stickerEngine.js';
 import { stickerMetrics } from '../../../src/services/media/stickerMetrics.js';

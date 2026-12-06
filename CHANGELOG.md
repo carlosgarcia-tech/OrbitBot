@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [10.3.0] - 2026-12-05
+
+### Added
+
+- Sticker metrics on the main web panel: `GET /api/metrics/stickers` is now served on `PANEL_PORT` behind `PANEL_WEBHOOK_TOKEN`, and a new **Stickers** tab shows the active encoder, sidecar state, latency by kind/engine, fallbacks and shadow parity.
+- One log line per completed sticker naming the backend that actually encoded it (`[StickerService] sticker kind=audio engine=rust`), so the log answers "Rust or TS?" without opening the panel.
+
+### Fixed
+
+- `!dashboard on` failed under Express 5 with `Missing parameter name at index 1: *`; the SPA fallback now uses the named splat route, and `DashboardService.getPort()` exposes the bound port.
+- The sticker metrics shape test no longer depends on a local `STICKER_ENGINE` value.
+
 ## [10.2.0] - 2026-12-05
 
 ### Added
