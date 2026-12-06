@@ -203,18 +203,24 @@ export class StickerService {
   }
 
   /** Runs one public operation and attributes the engine that actually ran. */
-  private measureSticker<T>(
+  private async measureSticker<T>(
     kind: StickerKind,
     inputBytes: number,
     operation: () => Promise<T>,
     outputBytes?: (result: T) => number,
   ): Promise<T> {
-    return this.engineScope.run({ engine: 'ts' }, () =>
-      stickerMetrics.measure(kind, inputBytes, operation, {
+    return await this.engineScope.run({ engine: 'ts' }, async () => {
+      const result = await stickerMetrics.measure(kind, inputBytes, operation, {
         outputBytes,
         engine: () => this.engineScope.getStore()?.engine ?? 'ts',
-      }),
-    );
+      });
+      // One line per completed sticker, so the log states which backend
+      // actually encoded it instead of only whether the sidecar was ready.
+      logger.info(
+        `[StickerService] sticker kind=${kind} engine=${this.engineScope.getStore()?.engine ?? 'ts'}`,
+      );
+      return result;
+    });
   }
 
   /** Records the engine that produced the final rung for this operation. */
