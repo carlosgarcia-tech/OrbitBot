@@ -7,7 +7,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { mediaMessageCache } from '@/services/media/MediaMessageCache.js';
+import { mediaMessageCache, hasCacheableMedia } from '@/services/media/MediaMessageCache.js';
 
 const makeMsg = (id: string, remoteJid: string) => ({
   key: { id, remoteJid, fromMe: false },
@@ -50,7 +50,7 @@ describe('MediaMessageCache', () => {
     expect(mediaMessageCache.get('123@s.whatsapp.net', 'LID1')).toBe(msg);
   });
 
-  it('remembers recent inbound messages, media or not, for diagnostics', () => {
+  it('only records cacheable messages in the diagnostics ring', () => {
     mediaMessageCache.put({
       key: { id: 'TXT1', remoteJid: 'group@g.us' },
       message: { conversation: 'hola' },
@@ -65,7 +65,6 @@ describe('MediaMessageCache', () => {
     } as never);
 
     expect(mediaMessageCache.recent('group@g.us')).toMatchObject([
-      { id: 'TXT1', keys: ['conversation'], viewOnce: false, isViewOnce: false },
       {
         id: 'VO1',
         keys: ['viewOnceMessageV2'],
@@ -75,6 +74,31 @@ describe('MediaMessageCache', () => {
         participant: 'sender@lid',
       },
     ]);
+  });
+
+  it('does not cache or diagnose plain text', () => {
+    mediaMessageCache.put({
+      key: { id: 'TXT2', remoteJid: 'group@g.us' },
+      message: { conversation: 'charla normal' },
+    } as never);
+
+    expect(mediaMessageCache.size).toBe(0);
+    expect(mediaMessageCache.recent('group@g.us')).toEqual([]);
+  });
+
+  it('detects media before unwrapping and diagnostics', () => {
+    expect(
+      hasCacheableMedia({
+        key: { id: 'IMG', remoteJid: 'group@g.us' },
+        message: { imageMessage: { url: 'https://mmg.whatsapp.net/x' } },
+      } as never),
+    ).toBe(true);
+    expect(
+      hasCacheableMedia({
+        key: { id: 'TXT3', remoteJid: 'group@g.us' },
+        message: { conversation: 'hola' },
+      } as never),
+    ).toBe(false);
   });
 
   it('reports the cached ids and size for a chat', () => {

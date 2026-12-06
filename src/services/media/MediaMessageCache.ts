@@ -38,10 +38,34 @@ function unwrapMessage(message?: proto.IMessage | null): proto.IMessage | undefi
   return content;
 }
 
+/**
+ * Whether a message is worth caching: it carries media, or it arrived inside a
+ * wrapper (ephemeral/view-once) that may hide one.
+ *
+ * Pure and synchronous, so callers can use it as a cheap gate before paying for
+ * the `seen` diagnostics in `put()`.
+ */
+export function hasCacheableMedia(message: WAMessage): boolean {
+  const raw = message.message;
+  const content = unwrapMessage(raw);
+  const isWrapped = content !== raw;
+  return (
+    isWrapped ||
+    Boolean(
+      content?.imageMessage ||
+      content?.videoMessage ||
+      content?.stickerMessage ||
+      content?.audioMessage ||
+      (message.message as { audioStickerMessage?: { message?: { stickerMessage?: unknown } } })
+        ?.audioStickerMessage?.message?.stickerMessage,
+    )
+  );
+}
+
 export class MediaMessageCache {
   readonly maxSize = MAX_ENTRIES;
   private readonly store = new Map<string, WAMessage>();
-  /** Last inbound messages (any kind), for failure diagnostics. */
+  /** Last cacheable (media/wrapped) messages, for failure diagnostics. */
   private readonly seen: Array<{
     id: string;
     chat: string;
@@ -58,8 +82,9 @@ export class MediaMessageCache {
   }> = [];
 
   /**
-   * Caches media and view-once messages (text included). Best-effort.
-   * View-once content is wrapped, so the type is checked after normalising.
+   * Caches media and view-once messages (or wrapped messages). Best-effort.
+   * Plain text is ignored before the `seen` diagnostics, so group chatter does
+   * not pay for the cache on every message.
    */
   put(message: WAMessage): void {
     try {
@@ -67,9 +92,12 @@ export class MediaMessageCache {
       const remoteJid = message.key?.remoteJid;
       if (!id || !remoteJid) return;
 
+      // Cheap media gate first: `seen` is diagnostics and must not cost on
+      // every plain-text message.
+      if (!hasCacheableMedia(message)) return;
+
       const raw = message.message;
       const content = unwrapMessage(raw);
-      const isWrapped = content !== raw;
       const viewOnce = Boolean(
         raw?.viewOnceMessage || raw?.viewOnceMessageV2 || raw?.viewOnceMessageV2Extension,
       );
@@ -88,17 +116,6 @@ export class MediaMessageCache {
         at: Date.now(),
       });
       if (this.seen.length > 20) this.seen.shift();
-
-      const hasMedia =
-        Boolean(
-          content?.imageMessage ||
-          content?.videoMessage ||
-          content?.stickerMessage ||
-          content?.audioMessage ||
-          (message.message as { audioStickerMessage?: { message?: { stickerMessage?: unknown } } })
-            ?.audioStickerMessage?.message?.stickerMessage,
-        ) || isWrapped;
-      if (!hasMedia) return;
 
       const key = `${remoteJid}:${id}`;
       this.store.delete(key); // refresh insertion order
@@ -162,8 +179,9 @@ export class MediaMessageCache {
   }
 
   /**
-   * Last inbound messages seen for a chat (empty jid = any chat), newest last.
-   * Shows whether the quoted id ever reached the bot, even if it was not media.
+   * Last cacheable (media/wrapped) messages seen for a chat, newest last.
+   * Plain text no longer enters this diagnostic ring: it is dropped by the
+   * cheap media gate in `put()`.
    */
   recent(remoteJid: string): Array<{
     id: string;
