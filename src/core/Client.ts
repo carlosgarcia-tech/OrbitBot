@@ -113,6 +113,7 @@ export class WhatsAppClient {
     spamBlocked: 0,
     totalProcessingTime: 0,
     lastStatsLog: Date.now(),
+    lateralSkipped: 0,
   };
   private commandMetrics = new Map<string, { count: number; totalTime: number; errors: number }>();
   private mainBotId: string | null = null;

@@ -16,6 +16,7 @@ import { MainMessagePipeline } from '../../src/core/MainMessagePipeline.js';
 import { MessageContext } from '../../src/core/MessageContext.js';
 import { commandRegistry } from '../../src/core/CommandRegistry.js';
 import { cacheManager } from '../../src/core/CacheManager.js';
+import { mediaMessageCache } from '../../src/services/media/MediaMessageCache.js';
 import { middlewareCache } from '../../src/middlewares/MiddlewareCache.js';
 import {
   CommandCategory,
@@ -88,6 +89,7 @@ vi.mock('../../src/services/system/PersistenceService.js', () => ({
 vi.mock('../../src/services/system/AntiDeleteService.js', () => ({
   antiDeleteService: {
     storeMessage: (...args: unknown[]) => mockStoreMessage(...args),
+    getStats: () => ({ activeDownloads: 0, skippedTooLarge: 0 }),
   },
 }));
 
@@ -145,6 +147,7 @@ vi.mock('../../src/handlers/AiMentionHandler.js', () => ({
 
 vi.mock('../../src/handlers/AudioResponseHandler.js', () => ({
   handleAudioResponse: (...args: unknown[]) => mockHandleAudioResponse(...args),
+  getAudioResponseStats: () => ({ settingsSkipped: 0 }),
 }));
 
 // MessageContext is kept real; only its permission lookups are mocked.
@@ -185,6 +188,7 @@ const createStats = (lastStatsLog = Date.now()) => ({
   spamBlocked: 0,
   totalProcessingTime: 0,
   lastStatsLog,
+  lateralSkipped: 0,
 });
 
 const createPipeline = (overrides: PipelineOverrides = {}) => {
@@ -348,6 +352,64 @@ describe('MainMessagePipeline', () => {
       expect(stats.messagesReceived).toBe(0);
       expect(antiSpam.check).not.toHaveBeenCalled();
       expect(cacheManager.hasProcessedMessage('self-1')).toBe(false);
+    });
+
+    it('skips every lateral step for own plain-text messages', async () => {
+      const { fire } = createPipeline();
+      const msg = makeMessage('hola', {
+        key: { id: 'self-2', remoteJid: PRIVATE_JID, fromMe: true },
+      });
+
+      fireUpsert(fire, msg);
+      await flush();
+
+      expect(mockHandleAudioResponse).not.toHaveBeenCalled();
+      expect(mockStoreMessage).not.toHaveBeenCalled();
+      expect(mockHandleReaccion).not.toHaveBeenCalled();
+      expect(mockMediaGroupAdd).not.toHaveBeenCalled();
+    });
+
+    it('keeps own media in the quoted-media cache as the documented exception', async () => {
+      const { fire } = createPipeline();
+      const putSpy = vi.spyOn(mediaMessageCache, 'put');
+      const msg = makeMessage('', {
+        key: { id: 'self-media', remoteJid: PRIVATE_JID, fromMe: true },
+        message: { imageMessage: { url: 'https://mmg.whatsapp.net/x' } },
+      });
+
+      fireUpsert(fire, msg);
+      await flush();
+
+      expect(putSpy).toHaveBeenCalledWith(msg);
+      expect(mockHandleAudioResponse).not.toHaveBeenCalled();
+      expect(mockStoreMessage).not.toHaveBeenCalled();
+      putSpy.mockRestore();
+    });
+
+    it('skips every lateral step for messages already marked as processed', async () => {
+      const { fire } = createPipeline();
+      const msg = makeMessage('hola');
+      cacheManager.markMessageProcessed(String(msg.key.id));
+
+      fireUpsert(fire, msg);
+      await flush();
+
+      expect(mockHandleAudioResponse).not.toHaveBeenCalled();
+      expect(mockStoreMessage).not.toHaveBeenCalled();
+      expect(mockMediaGroupAdd).not.toHaveBeenCalled();
+    });
+
+    it('skips every lateral step for pre-startup echoes', async () => {
+      mockGetLastStartupAt.mockReturnValue(new Date(Date.now() + 60_000).toISOString());
+      const { fire } = createPipeline({ mainBotId: BOT_JID });
+      const msg = makeMessage('hola');
+
+      fireUpsert(fire, msg);
+      await flush();
+
+      expect(mockHandleAudioResponse).not.toHaveBeenCalled();
+      expect(mockStoreMessage).not.toHaveBeenCalled();
+      expect(mockMediaGroupAdd).not.toHaveBeenCalled();
     });
 
     it('ignores messages without a body', async () => {
