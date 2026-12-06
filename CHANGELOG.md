@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [10.5.2] - 2026-12-06
+
+### Changed
+
+- The per-message lateral work now runs **after** the cheap validity gate. Own messages, duplicates and pre-startup echoes no longer pay for contacts, media buffering, audio handling or anti-delete; the bot's own media stays in the quoted-media cache as a documented exception.
+- `handleAudioResponse` tests its keyword triggers in memory **before** reading group settings, so ordinary group chatter no longer performs a `getGroup()` lookup per message.
+- `mediaMessageCache.put()` rejects plain text before the `seen` diagnostics, so text chatter no longer pays for the diagnostic ring or the LRU bookkeeping. Media and view-once caching are unchanged.
+- Anti-delete media downloads are bounded by a small semaphore, and media whose advertised `fileLength` already exceeds the 8 MB cap is stored as metadata without downloading. Existing caps (500 messages / 8 MB / 24 h) are unchanged.
+- The periodic `[proc]` log now reports lateral messages skipped, audio settings reads avoided and anti-delete download state.
+
 ## [10.5.1] - 2026-12-06
 
 ### Changed
