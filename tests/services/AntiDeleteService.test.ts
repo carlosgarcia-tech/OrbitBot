@@ -29,7 +29,10 @@ describe('AntiDeleteService config', () => {
 
   beforeEach(() => {
     // Injected paths: isolated from the bot's real data/ and tmp/.
-    dataDir = join(tmpdir(), `orbit-antidelete-test-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    dataDir = join(
+      tmpdir(),
+      `orbit-antidelete-test-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    );
     configPath = join(dataDir, 'antidelete.json');
     tmpDir = join(dataDir, 'media-tmp');
     service = new AntiDeleteService(configPath, tmpDir);
@@ -183,5 +186,73 @@ describe('AntiDeleteService config', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('media capture bounds', () => {
+    beforeEach(() => {
+      service.enable();
+    });
+
+    it('skips the download when fileLength already exceeds the cap', async () => {
+      const before = service.getStats().skippedTooLarge;
+      const message = {
+        key: { id: 'big-image', remoteJid: 'g@g.us', participant: 'u@s.whatsapp.net' },
+        pushName: 'U',
+        message: {
+          imageMessage: {
+            caption: 'grande',
+            url: 'https://mmg.whatsapp.net/x',
+            mediaKey: Buffer.from('k'),
+            fileLength: 9 * 1024 * 1024,
+          },
+        },
+      } as never;
+
+      await service.storeMessage({} as never, message);
+
+      const stored = service.getMessage('big-image');
+      expect(stored?.mediaType).toBe('image');
+      expect(stored?.content).toBe('grande');
+      expect(stored?.mediaBuffer).toBeUndefined();
+      expect(service.getStats().skippedTooLarge).toBe(before + 1);
+      expect(service.getStats().activeDownloads).toBe(0);
+    });
+
+    it('understands a protobuf Long fileLength via toNumber()', async () => {
+      const before = service.getStats().skippedTooLarge;
+      const long = { toNumber: () => 9 * 1024 * 1024 };
+      const message = {
+        key: { id: 'long-image', remoteJid: 'g@g.us', participant: 'u@s.whatsapp.net' },
+        pushName: 'U',
+        message: {
+          imageMessage: {
+            url: 'https://mmg.whatsapp.net/x',
+            mediaKey: Buffer.from('k'),
+            fileLength: long,
+          },
+        },
+      } as never;
+
+      await service.storeMessage({} as never, message);
+
+      expect(service.getMessage('long-image')?.mediaBuffer).toBeUndefined();
+      expect(service.getStats().skippedTooLarge).toBe(before + 1);
+    });
+
+    it('still stores plain text when the size cap is irrelevant', async () => {
+      const message = {
+        key: { id: 'text-1', remoteJid: 'g@g.us', participant: 'u@s.whatsapp.net' },
+        pushName: 'U',
+        message: { conversation: 'hola' },
+      } as never;
+
+      await service.storeMessage({} as never, message);
+
+      expect(service.getMessage('text-1')).toMatchObject({
+        content: 'hola',
+        mediaType: undefined,
+        mediaBuffer: undefined,
+      });
+    });
   });
 });

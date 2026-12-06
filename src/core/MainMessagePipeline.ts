@@ -42,7 +42,7 @@ import type { AntiSpamService } from '@/services/system/AntiSpamService.js';
 import { handleReaccion } from '@/handlers/ReaccionHandler.js';
 import { quizAnswerHandler } from '@/handlers/QuizAnswerHandler.js';
 import { handleMention } from '@/handlers/AiMentionHandler.js';
-import { handleAudioResponse } from '@/handlers/AudioResponseHandler.js';
+import { getAudioResponseStats, handleAudioResponse } from '@/handlers/AudioResponseHandler.js';
 import type { IMiddleware } from '@/types/index.js';
 import { rateLimitService } from '@/services/system/RateLimitService.js';
 import { withTimeout } from '@/services/system/RetryService.js';
@@ -55,7 +55,7 @@ import { contactsCache } from '@/utils/ContactsCache.js';
 import { antilinkService } from '@/services/moderation/AntilinkService.js';
 import { chatSummaryService } from '@/services/chat/ChatSummaryService.js';
 import { PinVerificationMiddleware } from '@/middlewares/PinVerificationMiddleware.js';
-import { mediaMessageCache } from '@/services/media/MediaMessageCache.js';
+import { hasCacheableMedia, mediaMessageCache } from '@/services/media/MediaMessageCache.js';
 import type { RealTimeMessageProcessor, MessageLane } from './RealTimeMessageProcessor.js';
 import { laneForCommand } from './CommandLane.js';
 import { normalizeJid, PermissionService } from '@/services/PermissionService.js';
@@ -89,6 +89,8 @@ interface PipelineStats {
   spamBlocked: number;
   totalProcessingTime: number;
   lastStatsLog: number;
+  /** Messages dropped by the listener filter before any lateral work. */
+  lateralSkipped: number;
 }
 
 /** Outcome of the per-message guard checks that can short-circuit processing. */
@@ -124,41 +126,18 @@ export class MainMessagePipeline {
   /**
    * Subscribes to the socket events the pipeline owns.
    *
-   * Side-effect routing happens here (reactions, audio replies, anti-delete
-   * capture, media-group buffering) *before* the message is handed to the
-   * regular processing path, because those concerns are independent of whether
-   * the message turns out to be a command.
+   * A cheap validity gate runs first, so messages that cannot be processed
+   * (own, duplicate, pre-startup echo) never pay for the side effects below.
+   * For valid inbound messages, side-effect routing happens before the message
+   * is handed to the regular processing path, because those concerns are
+   * independent of whether the message turns out to be a command.
    */
   registerListeners(): void {
     this.sock.ev.on('messages.upsert', ({ messages, type }) => {
       if (type !== 'notify') return;
       for (const msg of messages) {
-        const senderJid = msg.key.participant ?? msg.key.remoteJid ?? '';
-        if (senderJid && msg.pushName) contactsCache.set(senderJid, msg.pushName);
-
-        const chatJid = msg.key.remoteJid ?? '';
-        if (chatJid.endsWith('@g.us')) {
-          contactsCache
-            .warmGroup(this.sock, chatJid)
-            .catch((error: unknown) => logError('[MainMessagePipeline]', error));
-        }
-
-        if (msg.message?.imageMessage) {
-          mediaGroupBuffer.add(chatJid, senderJid, msg);
-        }
-
-        // Quoted-media commands (sticker, IA enhance…) need the ORIGINAL
-        // message — contextInfo stubs arrive without the CDN url.
-        mediaMessageCache.put(msg);
-
-        if (msg.message?.reactionMessage) {
-          handleReaccion(this.sock, msg).catch(err => logError('handleReaccion', err));
-          continue;
-        }
-        handleAudioResponse(this.sock, msg).catch(err => logError('handleAudioResponse', err));
-        antiDeleteService
-          .storeMessage(this.sock, msg)
-          .catch((error: unknown) => logError('[MainMessagePipeline]', error));
+        if (!this.shouldRunLateralWork(msg)) continue;
+        if (!this.runLateralWork(msg)) continue;
         this.handleMessage(msg);
       }
     });
@@ -181,27 +160,95 @@ export class MainMessagePipeline {
   }
 
   /**
-   * Entry point for every message. Cheap synchronous filters run inline;
-   * the rest is dispatched through the message processor (dedupe +
-   * sequential/parallel scheduling) inside a microtask.
+   * Cheap gate before any lateral work.
+   *
+   * Reuses the pipeline's own validity checks, so own messages, duplicates and
+   * pre-startup echoes are dropped before contacts, media or anti-delete touch
+   * them. The one explicit exception is the bot's own media: it stays in the
+   * quoted-media cache so users can reply to a sticker/audio the bot sent.
+   *
+   * @param message Inbound message.
+   * @returns True when the inbound side effects and the command path should run.
+   */
+  private shouldRunLateralWork(message: WAMessage): boolean {
+    if (message.key.fromMe) {
+      if (hasCacheableMedia(message)) mediaMessageCache.put(message);
+      logger.debug(`[msg] id=${message.key.id ?? 'sin-id'} descartado: mensaje propio`);
+      this.stats.lateralSkipped++;
+      return false;
+    }
+
+    if (!this.isProcessableMessage(message)) {
+      this.stats.lateralSkipped++;
+      return false;
+    }
+
+    if (this.isPreStartupEcho(message)) {
+      const messageId = message.key.id as string;
+      logger.info(`[msg] id=${messageId} descartado: eco anterior al arranque`);
+      processedMessagesRepository.markProcessed(messageId, this.mainBotId as string);
+      cacheManager.markMessageProcessed(messageId);
+      this.stats.lateralSkipped++;
+      return false;
+    }
+
+    return true;
+  }
+
+  /**
+   * Side effects that are independent of the command path.
+   *
+   * Only runs for valid inbound messages. `mediaMessageCache.put()` skips plain
+   * text and `handleAudioResponse()` tests its triggers before reading group
+   * settings, so neither pays on ordinary chatter.
+   *
+   * @returns False when the message is a reaction: it is handled here and must
+   *   not reach the command path, matching the pre-existing `continue`.
+   */
+  private runLateralWork(message: WAMessage): boolean {
+    const senderJid = message.key.participant ?? message.key.remoteJid ?? '';
+    if (senderJid && message.pushName) contactsCache.set(senderJid, message.pushName);
+
+    const chatJid = message.key.remoteJid ?? '';
+    if (chatJid.endsWith('@g.us')) {
+      contactsCache
+        .warmGroup(this.sock, chatJid)
+        .catch((error: unknown) => logError('[MainMessagePipeline]', error));
+    }
+
+    if (message.message?.imageMessage) {
+      mediaGroupBuffer.add(chatJid, senderJid, message);
+    }
+
+    // Quoted-media commands (sticker, IA enhance…) need the ORIGINAL message —
+    // contextInfo stubs arrive without the CDN url.
+    mediaMessageCache.put(message);
+
+    if (message.message?.reactionMessage) {
+      handleReaccion(this.sock, message).catch(err => logError('handleReaccion', err));
+      return false;
+    }
+
+    handleAudioResponse(this.sock, message).catch(err => logError('handleAudioResponse', err));
+    antiDeleteService
+      .storeMessage(this.sock, message)
+      .catch((error: unknown) => logError('[MainMessagePipeline]', error));
+    return true;
+  }
+
+  /**
+   * Entry point for every message that already passed the listener gate
+   * (`shouldRunLateralWork`). The command/non-command decision starts here and
+   * the work is dispatched through the message processor (dedupe +
+   * sequential/parallel/guard scheduling) inside a microtask.
    */
   private handleMessage(message: WAMessage): void {
-    const messageId = message.key.id ?? 'sin-id';
+    const messageId = message.key.id as string;
     const summary =
       `[msg] recibido id=${messageId} chat=${message.key.remoteJid ?? '?'} ` +
       `de=${message.key.participant ?? message.key.remoteJid ?? '?'} ` +
       `texto="${this.textPreview(message)}"`;
-    if (message.key.fromMe) logger.debug(`${summary} (propio)`);
-    else logger.info(summary);
-
-    if (!this.isProcessableMessage(message)) return;
-
-    if (this.isPreStartupEcho(message)) {
-      logger.info(`[msg] id=${messageId} descartado: eco anterior al arranque`);
-      processedMessagesRepository.markProcessed(messageId, this.mainBotId as string);
-      cacheManager.markMessageProcessed(messageId);
-      return;
-    }
+    logger.info(summary);
 
     // Starts the command/non-command decision now (lazy commands need an
     // import); the microtask below awaits it before scheduling.
@@ -776,8 +823,23 @@ export class MainMessagePipeline {
   private maybeLogStats(): void {
     if (Date.now() - this.stats.lastStatsLog > STATS_LOG_INTERVAL_MS) {
       this.logStats();
+      this.logLateralStats();
       this.stats.lastStatsLog = Date.now();
     }
+  }
+
+  /**
+   * Periodic counters for the work avoided before the command path:
+   * messages dropped by the listener gate, group-settings reads skipped by the
+   * audio trigger pre-check, and anti-delete download state.
+   */
+  private logLateralStats(): void {
+    const audio = getAudioResponseStats();
+    const antiDelete = antiDeleteService.getStats();
+    logger.info(
+      `[proc] lateral-skip=${this.stats.lateralSkipped} audio-skip=${audio.settingsSkipped} ` +
+        `adl-active=${antiDelete.activeDownloads} adl-too-big=${antiDelete.skippedTooLarge}`,
+    );
   }
 
   /**
