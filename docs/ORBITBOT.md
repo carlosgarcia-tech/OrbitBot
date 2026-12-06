@@ -336,7 +336,8 @@ data/assets/                       ← logos, fondos para stickers, reglas, etc.
 
 ## 6. Panel web y arranque
 
-- Panel: `panel/index.html` servido por `PanelServer` (`src/services/webhook/PanelServer.ts`) en `http://localhost:3000` (fallback 3001). Log al arrancar: `🌌 OrbitBot Panel listening on http://localhost:<puerto>`.
+- Panel: `panel/index.html` servido por `PanelServer` (`src/services/webhook/PanelServer.ts`) en `http://localhost:3000` (fallback 3001 si el puerto está ocupado). Log al arrancar: `🌌 OrbitBot Panel listening on http://localhost:<puerto>`.
+- **Único servidor**: el antiguo `DashboardService` (puerto 3001) y el comando `!dashboard` fueron retirados. Todo `/api/*` exige `PANEL_WEBHOOK_TOKEN` salvo `/api/health`, que queda público para los healthchecks.
 - Autenticación por token (`PANEL_WEBHOOK_TOKEN` en `.env`), gate overlay en el navegador.
 - **Auto-refresh**: polls cada 30s a `/api/stats` (+ métricas, comandos, salud, logs, slots, grupos). Refresco manual con el botón Refresh.
 - **Stickers**: la pestaña Stickers lee `/api/metrics/stickers` y muestra el motor activo (`ts`/`rust`), el estado del sidecar, la latencia por tipo y motor, los fallbacks y la paridad de shadow.
