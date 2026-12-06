@@ -2313,20 +2313,20 @@
 
         if (data.system) {
           document.getElementById('uptimeStats').innerHTML = `
-          <div class="stat-card">
+          <div class="industrial-card stat-card">
             <div class="stat-label">Uptime</div>
             <!-- id must stay: loadStats() updates this same element every poll -->
             <div class="stat-value" id="uptimeValue">${formatUptime(data.uptime)}</div>
           </div>
-          <div class="stat-card">
+          <div class="industrial-card stat-card">
             <div class="stat-label">Platform</div>
             <div class="stat-value" style="font-size: 1.4rem">${escapeHtml(data.system.platform)}</div>
           </div>
-          <div class="stat-card">
+          <div class="industrial-card stat-card">
             <div class="stat-label">CPU</div>
             <div class="stat-value" style="font-size: 1.4rem">${escapeHtml(data.system.cpuCount)} cores</div>
           </div>
-          <div class="stat-card">
+          <div class="industrial-card stat-card">
             <div class="stat-label">Node.js</div>
             <div class="stat-value" style="font-size: 1.1rem">${escapeHtml(data.process?.nodeVersion || '-')}</div>
           </div>
