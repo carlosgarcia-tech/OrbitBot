@@ -160,4 +160,87 @@ describe('RealTimeMessageProcessor', () => {
     await flush();
     expect(processor.getStats()).toMatchObject({ processing: 0, pending: 0 });
   });
+
+  it('caps the guard lane at three tasks and drains it in FIFO order', async () => {
+    const processor = new RealTimeMessageProcessor();
+    const started: string[] = [];
+    const gates = Array.from({ length: 5 }, (_, index) => {
+      const gate = deferred();
+      const id = `guard-${index}`;
+      void processor.processGuard(id, async () => {
+        started.push(id);
+        await gate.promise;
+      });
+      return gate;
+    });
+
+    await flush();
+    expect(started).toEqual(['guard-0', 'guard-1', 'guard-2']);
+    expect(processor.getStats().activeGuard).toBe(3);
+    expect(processor.getStats().guardQueued).toBe(2);
+
+    gates.slice(0, 2).forEach(gate => gate.resolve());
+    await flush();
+    expect(started).toHaveLength(5);
+    expect(processor.getStats().guardQueued).toBe(0);
+
+    gates.slice(2).forEach(gate => gate.resolve());
+    await flush();
+    expect(processor.getStats().activeGuard).toBe(0);
+  });
+
+  it('deduplicates a message id across the command and guard lanes', async () => {
+    const processor = new RealTimeMessageProcessor();
+    const gate = deferred();
+    let guardRan = false;
+
+    const first = await processor.process(
+      'shared-id',
+      async () => {
+        await gate.promise;
+      },
+      'parallel',
+    );
+    const duplicate = await processor.processGuard('shared-id', async () => {
+      guardRan = true;
+    });
+
+    expect(first).toBe(true);
+    expect(duplicate).toBe(false);
+
+    gate.resolve();
+    await flush();
+    expect(guardRan).toBe(false);
+  });
+
+  it('reports guard queue, non-command rate and timeouts in its stats snapshot', async () => {
+    const processor = new RealTimeMessageProcessor();
+    processor.recordGuardTimeout();
+    void processor.processGuard('guard-stats', async () => {});
+
+    await flush();
+
+    expect(processor.getStats()).toMatchObject({
+      guardQueued: 0,
+      activeGuard: 0,
+      nonCommandsPerMinute: 1,
+      guardTimeouts: 1,
+    });
+  });
+
+  it('releases the guard slot when a guard fails', async () => {
+    const processor = new RealTimeMessageProcessor();
+    const errors: string[] = [];
+    processor.on('error', (id: string) => errors.push(id));
+
+    const accepted = await processor.processGuard('bad-guard', async () => {
+      throw new Error('boom');
+    });
+    await flush();
+
+    expect(accepted).toBe(true);
+    expect(errors).toEqual(['bad-guard']);
+    expect(processor.getStats().activeGuard).toBe(0);
+    expect(processor.getStats().pending).toBe(0);
+  });
 });

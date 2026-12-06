@@ -243,10 +243,15 @@ export class WhatsAppClient {
       () => {
         const queueStats = this.messageProcessor.getStats();
         const totalQueued =
-          queueStats.sequentialQueued + queueStats.parallelQueued + queueStats.heavyQueued;
+          queueStats.sequentialQueued +
+          queueStats.parallelQueued +
+          queueStats.heavyQueued +
+          queueStats.guardQueued;
         if (totalQueued > 20)
           logger.warn(
-            `⚠️ Cola: ${totalQueued} mensajes pendientes (seq: ${queueStats.sequentialQueued}, par: ${queueStats.parallelQueued}, heavy: ${queueStats.heavyQueued})`,
+            `⚠️ Cola: ${totalQueued} mensajes pendientes ` +
+              `(seq: ${queueStats.sequentialQueued}, par: ${queueStats.parallelQueued}, ` +
+              `heavy: ${queueStats.heavyQueued}, guard: ${queueStats.guardQueued})`,
           );
       },
       5 * 60 * 1000,
@@ -262,13 +267,18 @@ export class WhatsAppClient {
     const queueStats = this.messageProcessor.getStats();
     const cacheStats = cacheManager.getStats();
     const totalQueued =
-      queueStats.sequentialQueued + queueStats.parallelQueued + queueStats.heavyQueued;
+      queueStats.sequentialQueued +
+      queueStats.parallelQueued +
+      queueStats.heavyQueued +
+      queueStats.guardQueued;
     logger.info(
       `${this.stats.messagesReceived} recv | ` +
         `${this.stats.commandsExecuted} cmds | ` +
         `${this.stats.spamBlocked}⛔ | ` +
         `${avgTime.toFixed(0)}ms avg | ` +
-        `queue ${totalQueued} | ` +
+        `queue ${totalQueued} (guard ${queueStats.guardQueued}) | ` +
+        `${queueStats.nonCommandsPerMinute} no-cmd/min | ` +
+        `${queueStats.guardTimeouts} guard-timeouts | ` +
         `cache ${cacheStats.hitRate}`,
     );
   }

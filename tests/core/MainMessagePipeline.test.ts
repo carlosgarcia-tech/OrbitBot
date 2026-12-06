@@ -209,6 +209,11 @@ const createPipeline = (overrides: PipelineOverrides = {}) => {
       await handler();
       return true;
     }),
+    processGuard: vi.fn(async (_messageId: string, handler: () => Promise<void>) => {
+      await handler();
+      return true;
+    }),
+    recordGuardTimeout: vi.fn(),
   };
   const logStats = vi.fn();
 
@@ -778,6 +783,100 @@ describe('MainMessagePipeline', () => {
     });
   });
 
+  describe('dispatch classification', () => {
+    it('routes plain chatter to the guard lane, never to a command lane', async () => {
+      const { fire, messageProcessor } = createPipeline();
+      const msg = makeMessage('hola que tal');
+
+      fireUpsert(fire, msg);
+      await flush();
+
+      expect(messageProcessor.process).not.toHaveBeenCalled();
+      expect(messageProcessor.processGuard).toHaveBeenCalledWith(
+        String(msg.key.id),
+        expect.any(Function),
+      );
+    });
+
+    it('does not touch the lazy loader for plain chatter', async () => {
+      const { fire } = createPipeline();
+
+      fireUpsert(fire, makeGroupMessage('hola a todos'));
+      await flush();
+
+      expect(mockGetCommand).not.toHaveBeenCalled();
+    });
+
+    it('keeps a real command on its command lane', async () => {
+      const { fire, messageProcessor } = createPipeline();
+      registerCommand('pipeplain', { parallelizable: true });
+
+      fireUpsert(fire, makeMessage('.pipeplain'));
+      await flush();
+
+      expect(messageProcessor.processGuard).not.toHaveBeenCalled();
+      expect(messageProcessor.process).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(Function),
+        'parallel',
+      );
+    });
+
+    it('keeps an unknown prefixed message on the command path', async () => {
+      const { fire, messageProcessor } = createPipeline();
+
+      fireUpsert(fire, makeMessage('.nosuchlazycommand'));
+      await flush();
+
+      expect(messageProcessor.processGuard).not.toHaveBeenCalled();
+      expect(messageProcessor.process).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(Function),
+        'sequential',
+      );
+    });
+
+    it('keeps an owner PIN confirmation on the sequential command path', async () => {
+      mockIsOwner.mockReturnValue(true);
+      const { fire, messageProcessor } = createPipeline();
+
+      fireUpsert(fire, makeMessage('123456'));
+      await flush();
+
+      expect(messageProcessor.processGuard).not.toHaveBeenCalled();
+      expect(messageProcessor.process).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(Function),
+        'sequential',
+      );
+    });
+
+    it('sends a non-owner six-digit private message to the guard lane', async () => {
+      mockIsOwner.mockReturnValue(false);
+      const { fire, messageProcessor } = createPipeline();
+
+      fireUpsert(fire, makeMessage('123456'));
+      await flush();
+
+      expect(messageProcessor.process).not.toHaveBeenCalled();
+      expect(messageProcessor.processGuard).toHaveBeenCalled();
+    });
+
+    it('times out a stuck guard on the non-command path and keeps going', async () => {
+      vi.useFakeTimers();
+      mockQuizHandle.mockReturnValue(new Promise(() => {}));
+      const { fire, messageProcessor } = createPipeline();
+      const msg = makeGroupMessage('hola bot');
+
+      fireUpsert(fire, msg);
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(messageProcessor.recordGuardTimeout).toHaveBeenCalledTimes(1);
+      expect(cacheManager.hasProcessedMessage(String(msg.key.id))).toBe(true);
+    });
+  });
+
   describe('command resolution and execution', () => {
     it('executes registry commands with the parsed command and args', async () => {
       const { fire, stats } = createPipeline();
@@ -914,10 +1013,7 @@ describe('MainMessagePipeline', () => {
       const { fire, messageProcessor } = createPipeline();
       registerCommand('pipecapimg', { heavy: true });
 
-      fireUpsert(
-        fire,
-        makeMessage('', { message: { imageMessage: { caption: '.pipecapimg' } } }),
-      );
+      fireUpsert(fire, makeMessage('', { message: { imageMessage: { caption: '.pipecapimg' } } }));
       await flush();
 
       expect(messageProcessor.process).toHaveBeenCalledWith(
@@ -931,10 +1027,7 @@ describe('MainMessagePipeline', () => {
       const { fire, messageProcessor } = createPipeline();
       registerCommand('pipecapvid', { heavy: true });
 
-      fireUpsert(
-        fire,
-        makeMessage('', { message: { videoMessage: { caption: '.pipecapvid' } } }),
-      );
+      fireUpsert(fire, makeMessage('', { message: { videoMessage: { caption: '.pipecapvid' } } }));
       await flush();
 
       expect(messageProcessor.process).toHaveBeenCalledWith(
@@ -948,10 +1041,7 @@ describe('MainMessagePipeline', () => {
       const { fire, messageProcessor } = createPipeline();
       registerCommand('pipecapeco', { category: CommandCategory.ECONOMY });
 
-      fireUpsert(
-        fire,
-        makeMessage('', { message: { imageMessage: { caption: '.pipecapeco' } } }),
-      );
+      fireUpsert(fire, makeMessage('', { message: { imageMessage: { caption: '.pipecapeco' } } }));
       await flush();
 
       expect(messageProcessor.process).toHaveBeenCalledWith(
@@ -961,19 +1051,16 @@ describe('MainMessagePipeline', () => {
       );
     });
 
-    it('treats a caption without a command prefix as sequential traffic', async () => {
+    it('routes a caption without a command prefix to the guard lane', async () => {
       const { fire, messageProcessor } = createPipeline();
 
-      fireUpsert(
-        fire,
-        makeMessage('', { message: { imageMessage: { caption: 'mira esto' } } }),
-      );
+      fireUpsert(fire, makeMessage('', { message: { imageMessage: { caption: 'mira esto' } } }));
       await flush();
 
-      expect(messageProcessor.process).toHaveBeenCalledWith(
+      expect(messageProcessor.process).not.toHaveBeenCalled();
+      expect(messageProcessor.processGuard).toHaveBeenCalledWith(
         expect.any(String),
         expect.any(Function),
-        'sequential',
       );
     });
 

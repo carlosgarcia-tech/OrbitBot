@@ -14,6 +14,9 @@
  * 3. The middleware chain plus command execution, run through
  *    RealTimeMessageProcessor so concurrency is bounded per message.
  *
+ * Messages that are not commands never take a command lane: their guards run
+ * on a separate, smaller guard lane so group chatter cannot delay commands.
+ *
  * A rebuilt instance is created for every socket (see setupPipeline), so
  * listeners registered in `registerListeners` are never duplicated.
  *
@@ -55,6 +58,7 @@ import { PinVerificationMiddleware } from '@/middlewares/PinVerificationMiddlewa
 import { mediaMessageCache } from '@/services/media/MediaMessageCache.js';
 import type { RealTimeMessageProcessor, MessageLane } from './RealTimeMessageProcessor.js';
 import { laneForCommand } from './CommandLane.js';
+import { normalizeJid, PermissionService } from '@/services/PermissionService.js';
 
 /** Entry in the middleware chain; see Client.ts for the field semantics. */
 interface MiddlewareConfig {
@@ -65,6 +69,11 @@ interface MiddlewareConfig {
 
 /** Hard ceiling on a single command's runtime before the user is told to retry. */
 const COMMAND_TIMEOUT_MS = 30000;
+/**
+ * Hard ceiling on one non-command guard. Guards are best-effort moderation and
+ * must never hold a guard slot on a stuck DB read or socket call.
+ */
+const GUARD_TIMEOUT_MS = 10000;
 /** Minimum interval between periodic metrics lines. */
 const STATS_LOG_INTERVAL_MS = 300000;
 
@@ -87,6 +96,9 @@ enum GuardResult {
   Continue,
   Stop,
 }
+
+/** Where a message goes before any lane slot is taken. */
+type DispatchPlan = { kind: 'command'; lane: MessageLane } | { kind: 'guard' };
 
 export class MainMessagePipeline {
   /**
@@ -191,47 +203,77 @@ export class MainMessagePipeline {
       return;
     }
 
-    // Starts resolving the command now (lazy commands need an import); the
-    // microtask below awaits it before scheduling.
-    const lane = this.commandLane(message);
+    // Starts the command/non-command decision now (lazy commands need an
+    // import); the microtask below awaits it before scheduling.
+    const dispatch = this.classifyMessage(message);
     this.stats.messagesReceived++;
 
     queueMicrotask(() => {
       void (async () => {
-        const startTime = Date.now();
-        await this.messageProcessor.process(
-          messageId,
-          async () => {
-            try {
-              const ctx = new MessageContext(this.sock, message, 'main');
-
-              const stop = await this.runGuards(ctx, messageId);
-              if (stop) {
-                logger.info(`[msg] id=${messageId} detenido en los guards`);
-                return;
-              }
-
-              if (!ctx.command) {
-                logger.debug(`[msg] id=${messageId} sin comando resuelto`);
-                cacheManager.markMessageProcessed(messageId);
-                return;
-              }
-
-              if (!this.checkRateLimits(ctx)) {
-                logger.info(`[msg] id=${messageId} bloqueado por rate limit`);
-                return;
-              }
-
-              await this.resolveAndExecute(ctx, messageId, startTime);
-            } catch (error) {
-              logError('handleMessageRealTime', error);
-            }
-          },
-          await lane,
-        );
+        const plan = await dispatch;
+        if (plan.kind === 'guard') {
+          await this.messageProcessor.processGuard(messageId, () =>
+            this.processNonCommand(message, messageId),
+          );
+        } else {
+          await this.messageProcessor.process(
+            messageId,
+            () => this.processCommand(message, messageId),
+            plan.lane,
+          );
+        }
         this.maybeLogStats();
       })();
     });
+  }
+
+  /**
+   * Runs the guard chain, rate limits and the resolved command.
+   *
+   * Only invoked for messages classified as commands; it runs inside the
+   * command lane chosen by `classifyMessage`.
+   */
+  private async processCommand(message: WAMessage, messageId: string): Promise<void> {
+    const startTime = Date.now();
+    try {
+      const ctx = new MessageContext(this.sock, message, 'main');
+
+      const stop = await this.runGuards(ctx, messageId);
+      if (stop) {
+        logger.info(`[msg] id=${messageId} detenido en los guards`);
+        return;
+      }
+
+      if (!ctx.command) {
+        logger.debug(`[msg] id=${messageId} sin comando resuelto`);
+        cacheManager.markMessageProcessed(messageId);
+        return;
+      }
+
+      if (!this.checkRateLimits(ctx)) {
+        logger.info(`[msg] id=${messageId} bloqueado por rate limit`);
+        return;
+      }
+
+      await this.resolveAndExecute(ctx, messageId, startTime);
+    } catch (error) {
+      logError('handleMessageRealTime', error);
+    }
+  }
+
+  /**
+   * Runs the guard chain for a message without a command on the guard lane.
+   *
+   * Expensive guards carry their own deadline there, so a stuck DB read or
+   * socket call cannot hold a guard slot and delay the messages behind it.
+   */
+  private async processNonCommand(message: WAMessage, messageId: string): Promise<void> {
+    try {
+      const ctx = new MessageContext(this.sock, message, 'main');
+      await this.runGuards(ctx, messageId, true);
+    } catch (error) {
+      logError('handleNonCommand', error);
+    }
   }
 
   /** Cheap synchronous validity checks. */
@@ -283,23 +325,34 @@ export class MainMessagePipeline {
   }
 
   /**
-   * Concurrency class for this message. Heavy commands (downloads, ffmpeg)
-   * get their own smaller cap; commands sharing no state run in the parallel
-   * lane; only the state-mutating categories stay sequential.
+   * Decides whether a message is a command before any lane slot is taken.
    *
-   * Non-command traffic keeps the sequential lane: its handlers are short
-   * guard checks, so it cannot hold up a command that now runs in parallel.
-   * Lazy commands that are not registered yet are imported here first, so the
-   * lane comes from their real flags instead of falling back to sequential.
+   * Plain chatter does not start with a prefix, so it is classified without
+   * touching the lazy plugin loader: only real command candidates pay for an
+   * import. A prefixed message whose command cannot be resolved still takes the
+   * command path, preserving the existing "command not found" handling and
+   * keeping its text out of the conversation guards.
+   *
+   * Owner PIN confirmations are private six-digit messages that only become a
+   * command after the guard injects it. They keep the sequential command lane
+   * as an explicit exception so the verified command runs through the normal
+   * command path.
+   *
+   * @param message Inbound message.
+   * @returns The command lane to use, or the guard path for non-commands.
    */
-  private async commandLane(message: WAMessage): Promise<MessageLane> {
+  private async classifyMessage(message: WAMessage): Promise<DispatchPlan> {
     // Captions count: a command sent as a photo/video caption is just as
     // heavy as the same command typed as text.
     const text = extractMessageText(message.message);
     const matchedPrefix = matchCommandPrefix(text);
+
     if (matchedPrefix === undefined) {
-      logger.debug('[lane] sin prefijo de comando → sequential');
-      return 'sequential';
+      if (this.isPinCandidate(message, text)) {
+        return { kind: 'command', lane: 'sequential' };
+      }
+      logger.debug('[guard] sin prefijo de comando → camino de guards');
+      return { kind: 'guard' };
     }
 
     const commandRest = text.slice(matchedPrefix.length);
@@ -328,30 +381,77 @@ export class MainMessagePipeline {
       `[lane] comando=${commandName} elegido=${lane} categoria=${cmd?.category ?? 'desconocida'} ` +
         `parallelizable=${cmd?.parallelizable ?? 'auto'} heavy=${Boolean(cmd?.heavy)} lazy=${lazy}`,
     );
-    return lane;
+    return { kind: 'command', lane };
+  }
+
+  /**
+   * True for a private six-digit message from the owner: the only non-prefixed
+   * message that the PIN guard can turn into a command.
+   */
+  private isPinCandidate(message: WAMessage, text: string): boolean {
+    const remoteJid = message.key.remoteJid ?? '';
+    if (remoteJid.endsWith('@g.us')) return false;
+    if (!/^\d{6}$/.test(text.trim())) return false;
+    const senderJid = normalizeJid(message.key.participant ?? remoteJid);
+    return PermissionService.isOwner(senderJid);
   }
 
   /**
    * Sequential guard chain run before command resolution. Each guard can
    * short-circuit processing (mute, orbit toggle, quiz/mention interception).
+   *
+   * Non-command guard classes:
+   * - **B (cheap, inline):** the chat-summary buffer, an in-memory push whose
+   *   disk write is already debounced.
+   * - **C (I/O or expensive, deadline-bounded on the guard lane):** mute,
+   *   orbit toggle, antilink and group conversation (quiz + AI mention).
+   * - **Command-only (not run here):** rate limits and availability gates live
+   *   in `processCommand`. PIN confirmation is the one non-command message that
+   *   becomes a command; it is classified onto the sequential command path.
+   *
+   * Guards that write state (chat summary, antilink/mute deletions) keep doing
+   * so; the only accepted change is that a later command may read the summary
+   * before the most recent chatter has been buffered on a busy guard lane.
+   *
+   * @param ctx Message context under inspection.
+   * @param messageId Dedup key, marked when a guard consumes the message.
+   * @param bounded When true (non-command path), expensive guards run under a
+   *   deadline so a stuck I/O call cannot hold a guard slot.
    */
-  private async runGuards(ctx: MessageContext, messageId: string): Promise<GuardResult> {
+  private async runGuards(
+    ctx: MessageContext,
+    messageId: string,
+    bounded = false,
+  ): Promise<GuardResult> {
+    const runGuard = (name: string, run: () => Promise<boolean>): Promise<boolean> =>
+      bounded ? this.runGuardWithTimeout(name, run) : run();
+
     if (ctx.chat.isGroup) {
-      if (await this.handleMutedUser(ctx, messageId)) return GuardResult.Stop;
-      if (await this.handleOrbitToggle(ctx, messageId)) return GuardResult.Stop;
-      if (await this.handleAntilink(ctx, messageId)) return GuardResult.Stop;
+      if (await runGuard('mute', () => this.handleMutedUser(ctx, messageId))) {
+        return GuardResult.Stop;
+      }
+      if (await runGuard('orbit', () => this.handleOrbitToggle(ctx, messageId))) {
+        return GuardResult.Stop;
+      }
+      if (await runGuard('antilink', () => this.handleAntilink(ctx, messageId))) {
+        return GuardResult.Stop;
+      }
       if (!ctx.command) {
         // Buffer non-command group chatter for !resumirchat (chat summary).
+        // In-memory and cheap, so it runs inline; the debounced disk write
+        // stays outside the guard deadline.
         if (ctx.text.length >= 2 && !this.isPrefixed(ctx.text)) {
           chatSummaryService.addMessage(ctx.chat.jid, ctx.sender.pushName || 'User', ctx.text);
         }
-        if (await this.handleGroupConversation(ctx, messageId)) return GuardResult.Stop;
+        if (await runGuard('conversation', () => this.handleGroupConversation(ctx, messageId))) {
+          return GuardResult.Stop;
+        }
       }
     }
 
     if (!ctx.command) {
       if (this.isPinConfirmationMessage(ctx)) {
-        const confirmed = await this.confirmPin(ctx);
+        const confirmed = await runGuard('pin', () => this.confirmPin(ctx));
         if (!confirmed) {
           cacheManager.markMessageProcessed(messageId);
           return GuardResult.Stop;
@@ -365,6 +465,35 @@ export class MainMessagePipeline {
     }
 
     return GuardResult.Continue;
+  }
+
+  /**
+   * Runs one guard with a hard deadline.
+   *
+   * A timed-out guard is treated as "did not handle the message" (fail open)
+   * and processing continues, because these guards are best-effort moderation
+   * and one slow read must not stall the whole guard lane. The underlying
+   * promise may still settle later; its result is ignored.
+   *
+   * @param name Guard label used in logs and the timeout metric.
+   * @param run Guard body.
+   * @returns The guard result, or false when it timed out.
+   */
+  private async runGuardWithTimeout(name: string, run: () => Promise<boolean>): Promise<boolean> {
+    try {
+      return await withTimeout(
+        run(),
+        GUARD_TIMEOUT_MS,
+        `Guard ${name} timed out after ${GUARD_TIMEOUT_MS}ms`,
+      );
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('timed out')) {
+        this.messageProcessor.recordGuardTimeout();
+        logger.warn(`[guard] timeout nombre=${name} limite=${GUARD_TIMEOUT_MS}ms`);
+        return false;
+      }
+      throw error;
+    }
   }
 
   /** True for a bare 6-digit message in a private chat from the owner. */
