@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [10.4.0] - 2026-12-06
+
+### Changed
+
+- The web panel now uses the **Dark Liquid Glass** design system: a near-black canvas with liquid blobs and film grain, frosted-glass surfaces, Inter plus IBM Plex Mono, an achromatic hierarchy and colour reserved for state.
+- The panel shell was rebuilt end to end: sticky glass navbar, KPI cards, segmented tabs, data panels, tables, badges, health checks, logs, empty states and the token gate. The overview charts now use a neutral white/slate palette, and the Stickers tab keeps its encoder, sidecar, latency and shadow views under the new material and typography.
+
+### Fixed
+
+- Panel-generated HTML now escapes API-provided names, reasons, group ids, slot data and log messages, and restricts API-provided CSS classes to known status and level values. The token input exposes `aria-invalid` while the token error is visible.
+
 ## [10.3.0] - 2026-12-05
 
 ### Added
