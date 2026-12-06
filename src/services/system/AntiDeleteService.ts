@@ -22,6 +22,10 @@ import fs from 'fs';
 import path from 'path';
 import { logError } from '@/utils/logger.js';
 import { JsonFileStore } from '@/utils/JsonFileStore.js';
+import { Semaphore } from '@/utils/Semaphore.js';
+
+/** Concurrent media downloads; group bursts must not open one download per message. */
+const MAX_CONCURRENT_DOWNLOADS = 2;
 
 /** A retained message; `mediaBuffer` is absent when the payload was too large. */
 export interface StoredMessage {
@@ -71,6 +75,10 @@ export class AntiDeleteService {
   private readonly MAX_STORED_MESSAGES = 500;
   /** Messages bigger than this are stored as metadata only (no buffer). */
   private readonly MAX_MEDIA_BUFFER_BYTES = 8 * 1024 * 1024;
+  /** Bounds concurrent buffer downloads, one per media message otherwise. */
+  private readonly downloads = new Semaphore(MAX_CONCURRENT_DOWNLOADS);
+  /** Media skipped because its advertised size already exceeded the cap. */
+  private skippedTooLarge = 0;
   /**
    * Atomic file-backed store for the anti-delete config. Replaces the
    * previous plain writeFileSync, which could corrupt the file on a
@@ -226,31 +234,60 @@ export class AntiDeleteService {
    * Downloads media content up to MAX_MEDIA_BUFFER_BYTES; larger media is
    * stored as metadata only. Returns undefined on any failure — storing
    * media is best-effort.
+   *
+   * Downloads go through a small semaphore so a busy group cannot open one
+   * buffered download per message. When the message already advertises a
+   * `fileLength` over the cap, the download is skipped outright.
    */
   private async downloadMediaBuffer(
     content: unknown,
     type: 'image' | 'sticker' | 'audio',
   ): Promise<Buffer | undefined> {
-    try {
-      const stream = await downloadContentFromMessage(
-        content as Parameters<typeof downloadContentFromMessage>[0],
-        type,
-      );
-      const chunks: Buffer[] = [];
-      let total = 0;
-      for await (const chunk of stream) {
-        total += chunk.length;
-        if (total > this.MAX_MEDIA_BUFFER_BYTES) {
-          chunks.length = 0; // too big: store metadata only
-          break;
-        }
-        chunks.push(Buffer.from(chunk));
-      }
-      return chunks.length > 0 ? Buffer.concat(chunks) : undefined;
-    } catch (error) {
-      logError('[AntiDeleteService]', error);
+    if (this.exceedsBufferLimit(content)) {
+      this.skippedTooLarge++;
       return undefined;
     }
+
+    return this.downloads.run(async () => {
+      try {
+        const stream = await downloadContentFromMessage(
+          content as Parameters<typeof downloadContentFromMessage>[0],
+          type,
+        );
+        const chunks: Buffer[] = [];
+        let total = 0;
+        for await (const chunk of stream) {
+          total += chunk.length;
+          if (total > this.MAX_MEDIA_BUFFER_BYTES) {
+            chunks.length = 0; // too big: store metadata only
+            break;
+          }
+          chunks.push(Buffer.from(chunk));
+        }
+        return chunks.length > 0 ? Buffer.concat(chunks) : undefined;
+      } catch (error) {
+        logError('[AntiDeleteService]', error);
+        return undefined;
+      }
+    });
+  }
+
+  /**
+   * True when the media already advertises a size above the buffer cap.
+   * `fileLength` can be a protobuf Long, so it is coerced defensively.
+   */
+  private exceedsBufferLimit(content: unknown): boolean {
+    const fileLength = (content as { fileLength?: unknown } | null)?.fileLength;
+    if (fileLength === undefined || fileLength === null) return false;
+    // Protobuf `Long` exposes toNumber(); plain numbers/strings coerce directly.
+    const asLong = fileLength as { toNumber?: () => number };
+    const size = typeof asLong?.toNumber === 'function' ? asLong.toNumber() : Number(fileLength);
+    return Number.isFinite(size) && size > this.MAX_MEDIA_BUFFER_BYTES;
+  }
+
+  /** Download counters for the periodic log (active + size-skipped). */
+  getStats(): { activeDownloads: number; skippedTooLarge: number } {
+    return { activeDownloads: this.downloads.running, skippedTooLarge: this.skippedTooLarge };
   }
 
   /** Looks up a retained message; undefined once evicted or expired. */
