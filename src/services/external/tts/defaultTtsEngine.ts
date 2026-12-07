@@ -10,6 +10,7 @@
  */
 
 import { env } from '@/config/env.js';
+import { logger } from '@/utils/logger.js';
 import { EdgeTtsEngine } from './edgeTtsEngine.js';
 import { FallbackTtsEngine } from './fallbackTtsEngine.js';
 import { RustTtsEngine } from './rustTtsEngine.js';
@@ -22,6 +23,10 @@ import type { TtsMp3Engine } from './ttsEngine.js';
  */
 export function createDefaultTtsEngine(): TtsMp3Engine {
   const edge = new EdgeTtsEngine();
-  if (env.TTS_ENGINE !== 'rust') return edge;
+  if (env.TTS_ENGINE !== 'rust') {
+    logger.info('[tts-engine] motor=ts');
+    return edge;
+  }
+  logger.info('[tts-engine] motor=rust (fallback ts)');
   return new FallbackTtsEngine(new RustTtsEngine(), edge);
 }
