@@ -382,6 +382,20 @@ under 1 GB (250 MB on Termux) by evicting the oldest files. Every downloader
 shares a limit of two external processes at a time, so a third waits its turn
 instead of competing for CPU.
 
+### Instagram and TikTok photo posts
+
+`!instagram` and `!tiktok` also accept image-only posts and carousels:
+
+- Instagram: yt-dlp rejects an image post with `No video formats found`. The
+  downloader then resolves each slide through the public embed pages (the post
+  plus every carousel child named in the yt-dlp error) and only downloads
+  images hosted on Instagram's own CDNs.
+- TikTok: [tikwm.com](https://www.tikwm.com) exposes photo slideshows as
+  `data.images`; the downloader saves those slides instead of looking for a
+  video URL.
+- Each post is capped at 10 images to avoid flooding the chat, and every slide
+  is sent as its own image message (the first one carries the caption).
+
 ### TikTok downloads
 
 `!tiktok` resolves metadata and downloads through [tikwm.com](https://www.tikwm.com)
