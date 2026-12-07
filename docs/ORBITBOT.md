@@ -193,7 +193,15 @@ Archivo central: `src/commands/anime/AnimeCommand.ts` (+ `AnimeBase.ts`, `Deliri
 | `enhance` / `upscale` | `hd` | ImgBB + Delirius `ia/*` | Mejora/escala imágenes |
 | `flirt` | `pickup` | `api.shizo.top` | Frases de coqueteo |
 | `mailcreate` / `mailmessages` | `tempemail` / `inbox` | Delirius `ia/*` | Email temporal y su bandeja |
-| `tts` | `speak`, `hablar` | laurine.site + ttsmp3.com | Texto a voz |
+| `tts` | `speak`, `hablar` | Voces neuronales de Edge (sin API key) | Texto a voz |
+
+**TTS (`!tts`)** — normaliza el texto (quita links y emojis), detecta si el
+mensaje es mayormente español o inglés y aplica una reescritura fonética para
+Spanglish. El límite se mide sobre el texto limpio y se configura con
+`TTS_MAX_TEXT_LENGTH` (default 1500, máximo 5000). `TTS_ENGINE=rust` usa el
+sidecar `orbit-tts` (MP3 por stdout) y cae a TypeScript si el binario no está o
+la síntesis falla; el texto largo se parte en frases y se concatena antes de
+una sola transcodificación a OGG/Opus.
 
 Archivos: `src/commands/utility/ai/`, `src/commands/creative/`, `src/commands/fun/`, `src/commands/ia/` → `src/services/external/AIService.ts`.
 
@@ -357,5 +365,7 @@ data/assets/                       ← logos, fondos para stickers, reglas, etc.
 | `USE_PAIRING_CODE`, `PHONE_NUMBER` | Modo de vinculación del bot principal |
 | `DB_PATH`, `USE_REDIS`, `REDIS_URL/HOST/PORT` | Persistencia y caché |
 | `GROQ_API_KEY` | IA (chat, traducción, Whisper) |
+| `TTS_ENGINE` / `TTS_SIDECAR_PATH` | Backend de voz (`ts` o `rust`) y ruta a `orbit-tts` |
+| `TTS_MAX_TEXT_LENGTH` / `TTS_EN_VOICE` | Límite de `!tts` y voz para texto en inglés |
 | `PANEL_WEBHOOK_TOKEN`, `PANEL_DISABLED` | Panel web |
 | `MAX_SLOTS` | **No existe como env** — es constante de motor (50) + valor en `subbot_settings` |

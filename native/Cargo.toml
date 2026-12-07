@@ -1,5 +1,5 @@
 [workspace]
-members = ["sticker-core", "sticker-cli"]
+members = ["sticker-core", "sticker-cli", "tts-cli"]
 resolver = "2"
 
 [workspace.package]

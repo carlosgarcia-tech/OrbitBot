@@ -94,6 +94,25 @@ const envSchema = z.object({
     .optional()
     .transform(value => value === 'true'),
 
+  /**
+   * TTS synthesis backend: 'ts' (default) or 'rust'.
+   * `rust` uses the `orbit-tts` sidecar and falls back to the TypeScript
+   * engine when the binary is missing or a request fails.
+   */
+  TTS_ENGINE: tolerantEnum(['rust', 'ts'] as const, 'ts'),
+  /** Optional absolute path to the `orbit-tts` binary. */
+  TTS_SIDECAR_PATH: z.string().max(512).optional(),
+  /** Maximum characters accepted by the TTS command, after normalization. */
+  TTS_MAX_TEXT_LENGTH: z
+    .string()
+    .optional()
+    .transform(value => {
+      const length = Number.parseInt(value ?? '', 10);
+      return Number.isFinite(length) && length >= 100 && length <= 5000 ? length : 1500;
+    }),
+  /** Voice used when the text is mostly English. */
+  TTS_EN_VOICE: z.string().max(80).optional(),
+
   /** Command prefix */
   PREFIX: z.string().default('.'),
   BOT_PREFIX: z.string().default('.'),

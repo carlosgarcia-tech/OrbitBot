@@ -224,8 +224,10 @@ jobs:
       - name: Build release binary
         run: cargo build --release --locked --manifest-path native/Cargo.toml
 
-      - name: Verify the binary starts
-        run: native/target/release/orbit-sticker --version
+      - name: Verify the binaries start
+        run: |
+          native/target/release/orbit-sticker --version
+          native/target/release/orbit-tts --version
 
   shellcheck:
     runs-on: ubuntu-latest
