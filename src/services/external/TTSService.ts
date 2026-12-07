@@ -1,98 +1,90 @@
 /**
  * TTSService.ts
  *
- * OrbitBot services module exposing `TTSService`, `ttsService`.
+ * Text-to-speech pipeline: normalize the text, decide whether it is mostly
+ * Spanish or English, apply the matching phonetic respelling, synthesize with
+ * the selected engine and transcode the result to the OGG/Opus voice note that
+ * WhatsApp requires.
  *
- * Microsoft Edge neural TTS via `msedge-tts` — no API key, good Spanish
- * voices. It is an unofficial service and could change without notice.
- *
- * Two hard requirements learned in production (limited uplink):
- *  - WhatsApp only plays voice notes (ptt) as OGG/Opus; mp3 ptt is silently
- *    dropped by the server, so the mp3 is transcoded with ffmpeg.
- *  - The stream needs a hard timeout, otherwise a stalled connection leaves
- *    the command hanging forever without replying.
+ * The synthesis backend is injectable; production uses {@link EdgeTtsEngine}
+ * and, when `TTS_ENGINE=rust`, the optional Rust sidecar with Edge as fallback.
  *
  * @author **Carlos G**
  */
 
-import { spawn } from 'child_process';
-import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
+import { env } from '@/config/env.js';
+import { logError } from '@/utils/logger.js';
+import { createDefaultTtsEngine } from './tts/defaultTtsEngine.js';
+import { mp3ToOggOpus } from './tts/ttsAudio.js';
+import type { TtsMp3Engine } from './tts/ttsEngine.js';
+import {
+  englishRatio,
+  normalizeText,
+  toEnglishVoiceText,
+  toLatinSpanglish,
+} from './tts/ttsText.js';
 
-const VOICE = 'es-MX-DaliaNeural';
-const FORMAT = OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3;
-const SYNTH_TIMEOUT_MS = 60000;
+/** Voice for mostly-Spanish text. */
+export const SPANISH_VOICE = 'es-MX-DaliaNeural';
+/** Voice for mostly-English text. */
+export const DEFAULT_ENGLISH_VOICE = 'en-US-AvaMultilingualNeural';
+/** With more than this ratio of English words, the whole message uses it. */
+const ENGLISH_VOICE_RATIO = 0.5;
 
-/** Transcodes an mp3 Buffer to an OGG/Opus Buffer (WhatsApp voice note). */
-export function mp3ToOggOpus(mp3: Buffer): Promise<Buffer> {
-  return new Promise<Buffer>((resolve, reject) => {
-    const ffmpeg = spawn('ffmpeg', [
-      '-hide_banner',
-      '-loglevel',
-      'error',
-      // Pipe input has no seekable header: declare the format or ffmpeg hangs.
-      '-f',
-      'mp3',
-      '-i',
-      'pipe:0',
-      '-c:a',
-      'libopus',
-      '-b:a',
-      '48k',
-      '-application',
-      'voip',
-      '-f',
-      'ogg',
-      'pipe:1',
-    ]);
-
-    const chunks: Buffer[] = [];
-    const errors: string[] = [];
-    ffmpeg.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
-    ffmpeg.stderr.on('data', (chunk: Buffer) => errors.push(chunk.toString()));
-    ffmpeg.on('error', reject);
-    ffmpeg.on('close', (code: number) => {
-      if (code === 0 && chunks.length > 0) {
-        resolve(Buffer.concat(chunks));
-      } else {
-        reject(new Error(`ffmpeg opus failed (${code}): ${errors.join('')}`));
-      }
-    });
-    ffmpeg.stdin.end(mp3);
-  });
+/** Options for tests and for swapping the synthesis backend. */
+export interface TtsServiceOptions {
+  /** MP3 synthesizer; defaults to the engine selected by `TTS_ENGINE`. */
+  engine?: TtsMp3Engine;
+  /** Transcodes MP3 to OGG/Opus; defaults to ffmpeg. */
+  transcode?: (mp3: Buffer) => Promise<Buffer>;
+  /** Voice for mostly-English text; defaults to `TTS_EN_VOICE`. */
+  englishVoice?: string;
 }
 
+/** Neural TTS with Spanglish handling. */
 export class TTSService {
-  /** Neural TTS; returns an OGG/Opus Buffer ready to send as a voice note. */
-  async synthesize(text: string): Promise<Buffer> {
-    const mp3 = await this.synthesizeMp3(text);
-    return await mp3ToOggOpus(mp3);
+  private readonly engine: TtsMp3Engine;
+  private readonly transcode: (mp3: Buffer) => Promise<Buffer>;
+  private readonly englishVoice: string;
+
+  constructor(options: TtsServiceOptions = {}) {
+    this.engine = options.engine ?? createDefaultTtsEngine();
+    this.transcode = options.transcode ?? mp3ToOggOpus;
+    this.englishVoice = options.englishVoice ?? env.TTS_EN_VOICE ?? DEFAULT_ENGLISH_VOICE;
   }
 
+  /**
+   * Converts text into an OGG/Opus Buffer ready to send as a voice note.
+   *
+   * @param rawText User text, possibly with URLs, emojis and chat slang.
+   * @returns OGG/Opus audio.
+   * @throws When the text is empty after normalization or synthesis fails.
+   */
+  async synthesize(rawText: string): Promise<Buffer> {
+    const text = normalizeText(rawText);
+    if (!text) throw new Error('Texto vacío tras normalizar');
+
+    const mp3 = await this.synthesizeMp3(text);
+    return await this.transcode(mp3);
+  }
+
+  /** Chooses the voice and the respelling, then synthesizes the MP3. */
   private async synthesizeMp3(text: string): Promise<Buffer> {
-    const tts = new MsEdgeTTS();
-    await tts.setMetadata(VOICE, FORMAT);
-    const { audioStream } = tts.toStream(text);
+    const spanish = toLatinSpanglish(text);
 
-    return await new Promise<Buffer>((resolve, reject) => {
-      const chunks: Buffer[] = [];
-      const timer = setTimeout(() => {
-        audioStream.destroy();
-        reject(new Error(`TTS timeout tras ${SYNTH_TIMEOUT_MS}ms`));
-      }, SYNTH_TIMEOUT_MS);
+    if (englishRatio(text) <= ENGLISH_VOICE_RATIO) {
+      return await this.engine.synthesize(SPANISH_VOICE, spanish);
+    }
 
-      audioStream.on('data', (chunk: Buffer) => chunks.push(chunk));
-      audioStream.on('error', error => {
-        clearTimeout(timer);
-        reject(error);
-      });
-      audioStream.on('end', () => {
-        clearTimeout(timer);
-        const audio = Buffer.concat(chunks);
-        if (audio.length === 0) reject(new Error('Empty TTS audio'));
-        else resolve(audio);
-      });
-    });
+    try {
+      return await this.engine.synthesize(this.englishVoice, toEnglishVoiceText(text));
+    } catch (error) {
+      // La voz inglesa no existe o falló: Dalia con el texto "latinizado".
+      logError('[TTSService] voz inglesa falló, usando Dalia', error);
+      return await this.engine.synthesize(SPANISH_VOICE, spanish);
+    }
   }
 }
 
 export const ttsService = new TTSService();
+export { mp3ToOggOpus };

@@ -1,191 +1,108 @@
 /**
  * TTSService.test.ts
  *
- * Laurine TTS (the old primary) died with its domain (NXDOMAIN). These tests
- * pin the Edge TTS (msedge-tts) replacement — right voice/format, stream
- * concatenated, empty audio rejected, failures propagated — plus the two
- * production fixes: the mp3 is transcoded to OGG/Opus (WhatsApp silently
- * drops an mp3 voice note) and a stalled stream can no longer hang forever.
+ * The orchestrator picks the voice, applies the matching respelling and
+ * transcodes once. The engine and the transcoder are injected, so the tests
+ * stay offline and fast.
+ *
+ * @author **Carlos G**
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { Readable } from 'stream';
-import { spawn } from 'child_process';
-import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
-import { ttsService, mp3ToOggOpus } from '@/services/external/TTSService.js';
-import { TTSCommand } from '@/commands/fun/TTSCommand.js';
-import type { MessageContext } from '@/types/index.js';
+import { describe, expect, it, vi } from 'vitest';
+import { env } from '@/config/env.js';
+import {
+  DEFAULT_ENGLISH_VOICE,
+  SPANISH_VOICE,
+  TTSService,
+} from '../../../src/services/external/TTSService.js';
+import type { TtsMp3Engine } from '../../../src/services/external/tts/ttsEngine.js';
 
-vi.mock('msedge-tts', () => ({
-  OUTPUT_FORMAT: { AUDIO_24KHZ_48KBITRATE_MONO_MP3: 'audio-24khz-48kbitrate-mono-mp3' },
-  MsEdgeTTS: vi.fn(),
-}));
+const ES_VOICE = SPANISH_VOICE;
+const EN_VOICE = env.TTS_EN_VOICE ?? DEFAULT_ENGLISH_VOICE;
 
-vi.mock('child_process', () => ({ spawn: vi.fn() }));
+/** Engine that records the voice and text and returns a deterministic MP3. */
+function fakeEngine(
+  implementation: (voice: string, text: string) => Promise<Buffer> = async (voice, text) =>
+    Buffer.from(`${voice}:${text}`),
+): { engine: TtsMp3Engine; synthesize: ReturnType<typeof vi.fn> } {
+  const synthesize = vi.fn(implementation);
+  return { engine: { synthesize }, synthesize };
+}
 
-const MockedTTS = MsEdgeTTS as unknown as {
-  mockImplementation: (impl: () => unknown) => void;
-};
-const mockedSpawn = spawn as unknown as ReturnType<typeof vi.fn>;
-
-const mockInstance = () => ({
-  setMetadata: vi.fn(),
-  toStream: vi.fn(),
-});
-
-const mockFfmpeg = (ogg: Buffer) =>
-  mockedSpawn.mockImplementation((() => {
-    const stdout = { on: vi.fn() };
-    stdout.on = (event: string, cb: (chunk: Buffer) => void) => {
-      if (event === 'data') setTimeout(() => cb(ogg), 0);
-    };
-    return {
-      stdout,
-      stderr: { on: vi.fn() },
-      stdin: { end: vi.fn(), on: vi.fn() },
-      on: (event: string, cb: (code: number) => void) => {
-        if (event === 'close') setTimeout(() => cb(0), 0);
-      },
-    };
-  }) as never);
-
-const createCtx = (args: string[]): MessageContext =>
-  ({
-    args,
-    chat: { jid: 'chat@g.us' },
-    sock: { sendMessage: vi.fn().mockResolvedValue(undefined) },
-    reply: vi.fn().mockResolvedValue(undefined),
-    react: vi.fn().mockResolvedValue(undefined),
-  }) as unknown as MessageContext;
-
-describe('TTSService.synthesize (Edge TTS)', () => {
-  const ogg = Buffer.from('OggS-converted');
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockFfmpeg(ogg);
-  });
-
-  it('uses a Spanish neural voice and the mp3 format, returning ogg/opus', async () => {
-    const inst = mockInstance();
-    (inst.toStream as ReturnType<typeof vi.fn>).mockReturnValue({
-      audioStream: Readable.from([Buffer.from('aaa'), Buffer.from('bbb')]),
-    });
-    MockedTTS.mockImplementation(function () {
-      return inst;
-    });
-
-    const audio = await ttsService.synthesize('hola orbit');
-
-    expect(audio).toEqual(ogg);
-    expect(inst.setMetadata).toHaveBeenCalledWith(
-      'es-MX-DaliaNeural',
-      OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3,
-    );
-    expect(inst.toStream).toHaveBeenCalledWith('hola orbit');
-  });
-
-  it('rejects when the stream yields nothing', async () => {
-    const inst = mockInstance();
-    (inst.toStream as ReturnType<typeof vi.fn>).mockReturnValue({
-      audioStream: Readable.from([]),
-    });
-    MockedTTS.mockImplementation(function () {
-      return inst;
-    });
-
-    await expect(ttsService.synthesize('nada')).rejects.toThrow('Empty');
-  });
-
-  it('propagates connection failures to the caller', async () => {
-    const inst = mockInstance();
-    (inst.setMetadata as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('403'));
-    MockedTTS.mockImplementation(function () {
-      return inst;
-    });
-
-    await expect(ttsService.synthesize('hola')).rejects.toThrow('403');
-  });
-});
-
-describe('mp3ToOggOpus', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('pipes the mp3 through ffmpeg as opus/ogg', async () => {
-    const ogg = Buffer.from('OggS-fake');
-    mockFfmpeg(ogg);
-
-    const result = await mp3ToOggOpus(Buffer.from('mp3'));
-
-    expect(result).toEqual(ogg);
-    const args = mockedSpawn.mock.calls[0]?.[1] as string[];
-    expect(args).toContain('libopus');
-    expect(args).toContain('ogg');
-    // Pipe input needs an explicit format or ffmpeg hangs probing.
-    expect(args.slice(args.indexOf('-f'), args.indexOf('-f') + 2)).toEqual(['-f', 'mp3']);
-  });
-
-  it('rejects when ffmpeg fails', async () => {
-    mockedSpawn.mockImplementation((() => ({
-      stdout: { on: vi.fn() },
-      stderr: { on: vi.fn() },
-      stdin: { end: vi.fn(), on: vi.fn() },
-      on: (event: string, cb: (code: number) => void) => {
-        if (event === 'close') setTimeout(() => cb(1), 0);
-      },
-    })) as never);
-
-    await expect(mp3ToOggOpus(Buffer.from('mp3'))).rejects.toThrow('ffmpeg');
-  });
-});
-
-describe('TTSCommand', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockFfmpeg(Buffer.from('OggS-voice'));
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  const runWithStream = async (chunks: Buffer[]) => {
-    const inst = mockInstance();
-    (inst.toStream as ReturnType<typeof vi.fn>).mockReturnValue({
-      audioStream: Readable.from(chunks),
-    });
-    MockedTTS.mockImplementation(function () {
-      return inst;
-    });
-    const ctx = createCtx(['hola']);
-    await new TTSCommand().execute(ctx);
-    return ctx;
+/** Transcoder stand-in that prefixes the MP3 bytes. */
+function fakeTranscoder(): {
+  transcode: (mp3: Buffer) => Promise<Buffer>;
+  calls: Buffer[];
+} {
+  const calls: Buffer[] = [];
+  return {
+    calls,
+    transcode: async mp3 => {
+      calls.push(mp3);
+      return Buffer.from(`ogg:${mp3.toString()}`);
+    },
   };
+}
 
-  it('sends the audio as an ogg/opus voice note', async () => {
-    const ctx = await runWithStream([Buffer.from('mp3')]);
+describe('TTSService.synthesize', () => {
+  it('uses Dalia and the Spanglish respelling for Spanish text', async () => {
+    const { engine, synthesize } = fakeEngine();
+    const { transcode, calls } = fakeTranscoder();
+    const service = new TTSService({ engine, transcode });
 
-    expect(ctx.sock.sendMessage).toHaveBeenCalledWith('chat@g.us', {
-      audio: Buffer.from('OggS-voice'),
-      mimetype: 'audio/ogg; codecs=opus',
-      ptt: true,
-    });
-    expect(ctx.react).toHaveBeenCalledWith('✅');
+    const audio = await service.synthesize('Hola, eso estuvo shi');
+
+    expect(synthesize).toHaveBeenCalledWith(ES_VOICE, 'Hola, eso estuvo chi');
+    expect(calls).toEqual([Buffer.from(`${ES_VOICE}:Hola, eso estuvo chi`)]);
+    expect(audio).toEqual(Buffer.from(`ogg:${ES_VOICE}:Hola, eso estuvo chi`));
   });
 
-  it('reports a synthesis failure instead of staying silent', async () => {
-    const inst = mockInstance();
-    (inst.setMetadata as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('TTS timeout'));
-    MockedTTS.mockImplementation(function () {
-      return inst;
+  it('uses the English voice when most words are English', async () => {
+    const { engine, synthesize } = fakeEngine();
+    const service = new TTSService({ engine, transcode: async mp3 => mp3 });
+
+    await service.synthesize('Hello, how are you today?');
+
+    expect(synthesize).toHaveBeenCalledWith(EN_VOICE, 'Hello, how are you today?');
+  });
+
+  it('falls back to Dalia when the English voice fails', async () => {
+    const synthesize = vi
+      .fn<TtsMp3Engine['synthesize']>()
+      .mockRejectedValueOnce(new Error('English voice down'))
+      .mockResolvedValueOnce(Buffer.from('spanish-mp3'));
+    const service = new TTSService({
+      engine: { synthesize },
+      transcode: async mp3 => mp3,
     });
 
-    const ctx = createCtx(['hola']);
-    await new TTSCommand().execute(ctx);
+    const audio = await service.synthesize('Hello, how are you today?');
 
-    expect(ctx.react).toHaveBeenCalledWith('❌');
-    expect(ctx.reply).toHaveBeenCalledWith(expect.stringContaining('❌'));
+    expect(audio).toEqual(Buffer.from('spanish-mp3'));
+    expect(synthesize).toHaveBeenNthCalledWith(1, EN_VOICE, 'Hello, how are you today?');
+    expect(synthesize).toHaveBeenNthCalledWith(
+      2,
+      ES_VOICE,
+      'jelou, how are yu today?',
+    );
+  });
+
+  it('rejects text with nothing readable before touching the engine', async () => {
+    const { engine, synthesize } = fakeEngine();
+    const service = new TTSService({ engine, transcode: async mp3 => mp3 });
+
+    await expect(service.synthesize('https://example.com 😀')).rejects.toThrow(
+      'Texto vacío tras normalizar',
+    );
+    expect(synthesize).not.toHaveBeenCalled();
+  });
+
+  it('does not transcode when synthesis fails', async () => {
+    const synthesize = vi.fn().mockRejectedValue(new Error('edge down'));
+    const transcode = vi.fn();
+    const service = new TTSService({ engine: { synthesize }, transcode });
+
+    await expect(service.synthesize('hola')).rejects.toThrow('edge down');
+    expect(transcode).not.toHaveBeenCalled();
   });
 });

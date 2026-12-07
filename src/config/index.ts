@@ -105,6 +105,17 @@ export const config: BotConfig = {
     shadowSsim: env.STICKER_SHADOW_SSIM,
   },
 
+  tts: {
+    /** Requested backend; the Rust engine falls back to TS on any failure. */
+    engine: env.TTS_ENGINE,
+    /** Optional `orbit-tts` binary override. */
+    sidecarPath: env.TTS_SIDECAR_PATH,
+    /** Character cap applied after normalization. */
+    maxTextLength: env.TTS_MAX_TEXT_LENGTH,
+    /** Voice for mostly-English text. */
+    englishVoice: env.TTS_EN_VOICE ?? 'en-US-AvaMultilingualNeural',
+  },
+
   /** Rate limiting configuration */
   rateLimit: {
     maxMessagesPerGroup: env.GROUP_RATE_LIMIT_MAX_MESSAGES,

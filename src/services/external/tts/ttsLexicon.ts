@@ -1,0 +1,281 @@
+/**
+ * ttsLexicon.ts
+ *
+ * Dictionaries that teach the Spanish voice how to pronounce English and chat
+ * slang, and the heuristic lists used to detect the dominant language.
+ *
+ * @author **Carlos G**
+ * @created 2026-12-07
+ */
+
+/**
+ * Dalia no tiene el sonido /ʃ/ ("sh"). "ch" es el más cercano que sí puede
+ * hacer. Si quieres probar otro: 'sh' (lo lee como "s"), 'sy', 'ch'.
+ */
+export const SH_REPLACEMENT = 'ch';
+
+/**
+ * Inglés/slang → cómo lo escribiría un latino para que Dalia lo diga bien.
+ * Las claves también cuentan como "palabra en inglés" al detectar idioma.
+ */
+export const PHONETIC: Record<string, string> = {
+  // slang / redes
+  shi: 'chi',
+  shit: 'chit',
+  shut: 'chat',
+  bro: 'bro',
+  bruh: 'bro',
+  cringe: 'crinch',
+  vibe: 'vaib',
+  vibes: 'vaibs',
+  crush: 'crash',
+  chill: 'chil',
+  ghost: 'gost',
+  ghosting: 'gosting',
+  hype: 'jaip',
+  mood: 'mud',
+  fake: 'feik',
+  dude: 'diud',
+  girl: 'guerl',
+  baby: 'beibi',
+  wow: 'guau',
+  omg: 'o em yi',
+  lol: 'lol',
+  nice: 'nais',
+  cool: 'cul',
+  crazy: 'creisi',
+  savage: 'sávach',
+  slay: 'slei',
+  queen: 'cuin',
+  goat: 'got',
+  noob: 'nub',
+  clutch: 'clach',
+  rage: 'reich',
+  cap: 'cap',
+  // gaming / streaming
+  game: 'gueim',
+  gamer: 'gueimer',
+  gaming: 'gueimin',
+  stream: 'strim',
+  streamer: 'strimer',
+  live: 'laiv',
+  follow: 'fólou',
+  like: 'laik',
+  share: 'cher',
+  subscribe: 'sabscraib',
+  loot: 'lut',
+  squad: 'scuad',
+  team: 'tim',
+  headshot: 'jedchot',
+  ranked: 'ranct',
+  win: 'uin',
+  lose: 'lus',
+  gg: 'yi yi',
+  // apps / marcas
+  whatsapp: 'guatsap',
+  wifi: 'guaifai',
+  iphone: 'aifon',
+  youtube: 'yutub',
+  // comunes
+  ok: 'okei',
+  okay: 'okei',
+  yeah: 'ye',
+  hello: 'jelou',
+  hey: 'jei',
+  hi: 'jai',
+  bye: 'bai',
+  please: 'plis',
+  sorry: 'sori',
+  thanks: 'tenks',
+  thank: 'tenk',
+  you: 'yu',
+  love: 'lov',
+  hate: 'jeit',
+  friend: 'frend',
+  friends: 'frends',
+  party: 'parti',
+  good: 'gud',
+  shopping: 'chopin',
+  shop: 'chop',
+  show: 'chou',
+  shirt: 'cherd',
+};
+
+/** Palabras en inglés sin respelling especial (cuentan para detectar idioma). */
+export const ENGLISH_WORDS = new Set([
+  'the',
+  'and',
+  'but',
+  'with',
+  'for',
+  'this',
+  'that',
+  'what',
+  'why',
+  'how',
+  'who',
+  'when',
+  'where',
+  'your',
+  'yours',
+  'my',
+  'we',
+  'they',
+  'she',
+  'are',
+  'was',
+  'were',
+  'be',
+  'have',
+  'has',
+  'does',
+  'did',
+  'can',
+  'could',
+  'would',
+  'should',
+  'will',
+  'just',
+  'not',
+  'yes',
+  'best',
+  'worst',
+  'time',
+  'today',
+  'tomorrow',
+  'night',
+  'morning',
+  'work',
+  'home',
+  'life',
+  'people',
+  'right',
+  'wrong',
+  'think',
+  'know',
+  'want',
+  'need',
+  'feel',
+  'look',
+  'make',
+  'take',
+  'give',
+  'going',
+  'back',
+  'out',
+  'over',
+  'now',
+  'never',
+  'always',
+  'really',
+  'very',
+  'much',
+  'more',
+  'less',
+  'all',
+  'only',
+  'still',
+  'again',
+  'bad',
+  'random',
+  'flex',
+  'fire',
+  'lit',
+  'boss',
+  'skin',
+  'chat',
+  'link',
+  'lag',
+  'ping',
+  'rank',
+  'level',
+  'team',
+  'nah',
+  'yo',
+  'gonna',
+  'wanna',
+  'gotta',
+  "don't",
+  "i'm",
+  "it's",
+  "let's",
+  "can't",
+  "won't",
+  "that's",
+  "what's",
+  "you're",
+  "they're",
+  "we're",
+  "i'll",
+  "i've",
+]);
+
+/**
+ * Existen en español E inglés. No cuentan como inglés al decidir la voz
+ * (se quedan como vengan, con la voz que toque).
+ */
+export const AMBIGUOUS_WORDS = new Set([
+  'me',
+  'he',
+  'no',
+  'a',
+  'in',
+  'is',
+  'come',
+  'pan',
+  'red',
+  'sin',
+  'on',
+  'so',
+  'to',
+  'i',
+  'it',
+  'an',
+  'as',
+  'at',
+  'do',
+  'go',
+  'or',
+  'pie',
+  'fin',
+  'mar',
+  'son',
+  'one',
+  'real',
+  'sus',
+  'once',
+  'pro',
+]);
+
+/** Siempre español (ganan sobre las demás reglas). */
+export const SPANISH_WORDS = new Set(['tu', 'mi', 'si', 'se', 'el', 'la', 'de', 'que', 'y']);
+
+/** Reescritura para la voz INGLESA (solo el slang que ella lee raro). */
+export const EN_VOICE_RESPELL: Record<string, string> = { shi: 'shee' };
+
+/** Abreviaciones de chat → texto hablado. */
+export const CHAT_ABBR: Record<string, string> = {
+  xq: 'porque',
+  pq: 'porque',
+  q: 'que',
+  tmb: 'también',
+  tb: 'también',
+  xfa: 'por favor',
+  pls: 'please',
+  plz: 'please',
+  ntp: 'no te preocupes',
+  bn: 'bien',
+  dnd: 'donde',
+  msj: 'mensaje',
+  k: 'que',
+  d: 'de',
+  x: 'por',
+};
+
+/** Patrones casi inexistentes en español: detectan inglés fuera del léxico. */
+export const ENGLISH_PATTERN = /(?:sh|th|ck|ough|ght|wh)|(?:ing|'s|n't|'m|'re|'ll|'ve|'d)$/;
+/**
+ * Terminaciones españolas: "beshito", "bechiiito" son español con "sh" de
+ * cariño, NO inglés; se quedan con Dalia.
+ */
+export const SPANISH_SUFFIX = /(?:it[oa]s?|ot[ea]s?|ón|ones|os[oa]s?|ando|iendo|mente)$/;

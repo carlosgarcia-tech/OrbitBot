@@ -36,6 +36,21 @@ describe('environment schema', () => {
     expect(parseEnv({ STICKER_ENGINE: 'wasm' }).STICKER_ENGINE).toBe('ts');
   });
 
+  it('selects the TTS engine and falls back to TS for unknown values', () => {
+    expect(parseEnv({}).TTS_ENGINE).toBe('ts');
+    expect(parseEnv({ TTS_ENGINE: 'rust' }).TTS_ENGINE).toBe('rust');
+    expect(parseEnv({ TTS_ENGINE: ' RUST ' }).TTS_ENGINE).toBe('rust');
+    expect(parseEnv({ TTS_ENGINE: 'edge' }).TTS_ENGINE).toBe('ts');
+  });
+
+  it('validates the TTS character cap', () => {
+    expect(parseEnv({}).TTS_MAX_TEXT_LENGTH).toBe(1500);
+    expect(parseEnv({ TTS_MAX_TEXT_LENGTH: '2000' }).TTS_MAX_TEXT_LENGTH).toBe(2000);
+    expect(parseEnv({ TTS_MAX_TEXT_LENGTH: '99' }).TTS_MAX_TEXT_LENGTH).toBe(1500);
+    expect(parseEnv({ TTS_MAX_TEXT_LENGTH: '5001' }).TTS_MAX_TEXT_LENGTH).toBe(1500);
+    expect(parseEnv({ TTS_MAX_TEXT_LENGTH: 'nope' }).TTS_MAX_TEXT_LENGTH).toBe(1500);
+  });
+
   it('falls back to SQLite for the removed json backend', () => {
     expect(parseEnv({ DB_TYPE: 'json' }).DB_TYPE).toBe('sqlite');
   });

@@ -205,6 +205,16 @@ export interface BotConfig {
     /** Whether shadow mode runs the ffmpeg SSIM comparison. */
     shadowSsim: boolean;
   };
+  tts: {
+    /** Requested synthesis backend; Rust falls back to TS. */
+    engine: 'rust' | 'ts';
+    /** Optional path to the `orbit-tts` binary. */
+    sidecarPath?: string;
+    /** Maximum characters accepted after normalization. */
+    maxTextLength: number;
+    /** Voice used for mostly-English text. */
+    englishVoice: string;
+  };
   rateLimit: {
     maxMessagesPerGroup: number;
     windowMs: number;
