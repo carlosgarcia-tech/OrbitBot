@@ -93,6 +93,7 @@ COPY package.json ./
 COPY panel/ ./panel/
 COPY data/ ./data/
 COPY --from=rust-build /native/target/release/orbit-sticker ./bin/orbit-sticker
+COPY --from=rust-build /native/target/release/orbit-tts ./bin/orbit-tts
 
 COPY data/assets/ ./static/assets/
 
@@ -115,7 +116,9 @@ ENV NODE_ENV=production \
     REDIS_HOST=${REDIS_HOST} \
     REDIS_PORT=${REDIS_PORT} \
     PATH="/app/node_modules/.bin:${PATH}" \
-    STICKER_SIDECAR_PATH=/app/bin/orbit-sticker
+    STICKER_SIDECAR_PATH=/app/bin/orbit-sticker \
+    TTS_ENGINE=rust \
+    TTS_SIDECAR_PATH=/app/bin/orbit-tts
 
 ENV ASSETS_DIR=/app/data/assets
 

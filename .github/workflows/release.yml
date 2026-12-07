@@ -74,6 +74,7 @@ jobs:
           docker run --rm --platform linux/arm64 "$IMAGE" ffmpeg -version
           docker run --rm --platform linux/arm64 "$IMAGE" img2webp -version
           docker run --rm --platform linux/arm64 "$IMAGE" /app/bin/orbit-sticker --version
+          docker run --rm --platform linux/arm64 "$IMAGE" /app/bin/orbit-tts --version
 
       # The release may already exist (for example after a manual `gh release
       # create`), so this step updates it instead of failing the whole job.
