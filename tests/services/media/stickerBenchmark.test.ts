@@ -24,7 +24,7 @@ describe('runStickerBenchmark', () => {
     expect(report.iterations).toBe(1);
     expect(report.environment.node).toBe(process.version);
     expect(report.environment.arch).toBe(process.arch);
-    expect(report.engine.active).toBe('ts');
+    expect(['ts', 'rust']).toContain(report.engine.active);
     expect(report.fixtures).toHaveLength(1);
 
     const [fixture] = report.fixtures;

@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [10.5.3] - 2026-12-06
+
+### Fixed
+
+- `npm run sticker:benchmark` now probes the requested sticker engine before measuring and closes the sidecar on exit. Previously `STICKER_ENGINE=rust npm run sticker:benchmark` silently reported `rust-not-available` and measured TS, and a successful probe would leave the CLI hanging on the child process.
+
+### Changed
+
+- Documented the Rust vs TypeScript measurement in `docs/STICKER_BASELINE.md`. The repo default stays `STICKER_ENGINE=ts`: Rust is ~17.5 % faster at the isolated encode step and byte-identical, but the end-to-end `!saudio` p50 is unchanged and its p95/p99 are worse because ffmpeg frame extraction dominates. Rust remains opt-in through `.env`.
+
 ## [10.5.2] - 2026-12-06
 
 ### Changed

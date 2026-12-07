@@ -22,7 +22,12 @@ import {
   resolveStickerFixturePath,
   type StickerFixture,
 } from './stickerFixtures.js';
-import { getStickerEngineStatus, type StickerEngineStatus } from './stickerEngine.js';
+import {
+  getStickerEngineStatus,
+  initializeStickerEngine,
+  type StickerEngineStatus,
+} from './stickerEngine.js';
+import { stickerSidecar } from './stickerSidecarClient.js';
 import {
   percentile,
   StickerMetricsCollector,
@@ -174,11 +179,28 @@ function summarise(
 /**
  * Runs every fixture once as a warm-up, then measures `iterations` runs.
  *
+ * The requested engine is probed first: without it, `STICKER_ENGINE=rust`
+ * would resolve to TS with `rust-not-available` and the report would silently
+ * measure the fallback. The sidecar is closed on the way out so a CLI run does
+ * not hang on the child process.
+ *
  * Failures are recorded per fixture instead of aborting the whole run, so one
  * broken case still produces a report for the rest.
  */
 export async function runStickerBenchmark(
   options: StickerBenchmarkOptions = {},
+): Promise<StickerBenchmarkReport> {
+  await initializeStickerEngine();
+  try {
+    return await measureStickerBenchmark(options);
+  } finally {
+    stickerSidecar.close();
+  }
+}
+
+/** Measures the selected fixtures sequentially, without cross-load skew. */
+async function measureStickerBenchmark(
+  options: StickerBenchmarkOptions,
 ): Promise<StickerBenchmarkReport> {
   const dir = options.fixturesDir ?? DEFAULT_STICKER_FIXTURES_DIR;
   const iterations = Math.max(1, options.iterations ?? 3);
@@ -196,37 +218,9 @@ export async function runStickerBenchmark(
   const results: StickerFixtureBenchmark[] = [];
 
   for (const fixture of selected) {
-    const problems: string[] = [];
-    try {
-      const warmup = await encodeFixture(service, fixture, dir);
-      const before = stickerMetrics.getSamples().length;
-      let lastOutput: Buffer = warmup;
-      for (let i = 0; i < iterations; i++) {
-        lastOutput = await encodeFixture(service, fixture, dir);
-      }
-      problems.push(...(await validateFixture(fixture, lastOutput)));
-
-      const samples = stickerMetrics.getSamples().slice(before);
-      for (const sample of samples) aggregate.record(sample);
-      results.push(summarise(fixture, samples, problems));
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      const missingBinary = fixture.kind === 'audio' && /IMG2WEBP_MISSING/.test(message);
-      results.push({
-        id: fixture.id,
-        kind: fixture.kind,
-        ok: missingBinary,
-        skipped: missingBinary,
-        skipReason: missingBinary ? 'img2webp no instalado' : undefined,
-        samples: 0,
-        durationMs: { p50: 0, p95: 0, max: 0 },
-        cpuSeconds: { p50: 0, total: 0 },
-        outputBytes: { p50: 0, max: 0 },
-        failures: missingBinary ? 0 : 1,
-        problems,
-        error: missingBinary ? undefined : message,
-      });
-    }
+    const { result, samples } = await measureFixture(service, fixture, dir, iterations);
+    for (const sample of samples) aggregate.record(sample);
+    results.push(result);
   }
 
   return {
@@ -237,6 +231,54 @@ export async function runStickerBenchmark(
     fixtures: results,
     aggregate: aggregate.snapshot(),
     ok: results.every(result => result.ok),
+  };
+}
+
+/** Encodes one fixture and returns its summary plus the recorded samples. */
+async function measureFixture(
+  service: StickerService,
+  fixture: StickerFixture,
+  dir: string,
+  iterations: number,
+): Promise<{ result: StickerFixtureBenchmark; samples: readonly StickerSample[] }> {
+  const problems: string[] = [];
+  try {
+    const warmup = await encodeFixture(service, fixture, dir);
+    const before = stickerMetrics.getSamples().length;
+    let lastOutput: Buffer = warmup;
+    for (let i = 0; i < iterations; i++) {
+      lastOutput = await encodeFixture(service, fixture, dir);
+    }
+    problems.push(...(await validateFixture(fixture, lastOutput)));
+
+    const samples = stickerMetrics.getSamples().slice(before);
+    return { result: summarise(fixture, samples, problems), samples };
+  } catch (error) {
+    return { result: failedFixture(fixture, error, problems), samples: [] };
+  }
+}
+
+/** Builds the report row for a fixture that could not be measured. */
+function failedFixture(
+  fixture: StickerFixture,
+  error: unknown,
+  problems: string[],
+): StickerFixtureBenchmark {
+  const message = error instanceof Error ? error.message : String(error);
+  const missingBinary = fixture.kind === 'audio' && /IMG2WEBP_MISSING/.test(message);
+  return {
+    id: fixture.id,
+    kind: fixture.kind,
+    ok: missingBinary,
+    skipped: missingBinary,
+    skipReason: missingBinary ? 'img2webp no instalado' : undefined,
+    samples: 0,
+    durationMs: { p50: 0, p95: 0, max: 0 },
+    cpuSeconds: { p50: 0, total: 0 },
+    outputBytes: { p50: 0, max: 0 },
+    failures: missingBinary ? 0 : 1,
+    problems,
+    error: missingBinary ? undefined : message,
   };
 }
 
