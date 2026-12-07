@@ -16,8 +16,15 @@
 import fs from 'fs';
 import type { Either } from '@/utils/either.js';
 import { left, right } from '@/utils/either.js';
-import { DownloadService, type DownloadResult } from './DownloadService.js';
-import { NetworkError } from '@/utils/errors.js';
+import {
+  DownloadService,
+  imageExtensionFromUrl,
+  MAX_IMAGE_POST_ITEMS,
+  type DownloadError,
+  type DownloadResult,
+  type DownloadSuccess,
+} from './DownloadService.js';
+import { NetworkError, ValidationError } from '@/utils/errors.js';
 import { logError, logger } from '@/utils/logger.js';
 import { TikTokApi } from './TikTokApi.js';
 import {
@@ -33,6 +40,9 @@ export interface TikTokVideo {
   url: string;
   thumbnailUrl?: string;
   duration?: string;
+  /** TikTok photo slideshows are sent as still images, not as a video. */
+  type: 'video' | 'photo';
+  imageCount?: number;
 }
 
 /** tikwm reports whole seconds; the preview expects `m:ss`. */
@@ -94,11 +104,13 @@ export class TikTokDownloader extends DownloadService {
     try {
       const data = await this.api.info(canonical);
       return right({
-        title: data.title?.trim() || 'TikTok video',
+        title: data.title?.trim() || (data.images?.length ? 'TikTok photo' : 'TikTok video'),
         author: data.author?.unique_id ?? data.author?.nickname ?? 'unknown',
         url: canonical,
-        thumbnailUrl: this.api.absolute(data.cover),
+        thumbnailUrl: this.api.absolute(data.cover ?? data.images?.[0]),
         duration: formatDuration(data.duration),
+        type: data.images?.length ? 'photo' : 'video',
+        imageCount: data.images?.length || undefined,
       });
     } catch (error) {
       logger.debug(`[TikTok] tikwm info failed, using yt-dlp: ${(error as Error).message}`);
@@ -128,6 +140,7 @@ export class TikTokDownloader extends DownloadService {
           url: canonical,
           thumbnailUrl: info.thumbnail ?? undefined,
           duration: info.duration_string ?? undefined,
+          type: 'video',
         });
       });
     } catch (error) {
@@ -190,6 +203,79 @@ export class TikTokDownloader extends DownloadService {
       logError('TikTok downloadVideo', error);
       return left(new NetworkError((error as Error).message));
     }
+  }
+
+  /**
+   * Downloads every still image of a TikTok photo slideshow.
+   *
+   * tikwm exposes the slides in `data.images`; there is no yt-dlp fallback
+   * because photo posts have no video formats to download.
+   *
+   * @param url TikTok post or share URL.
+   * @returns Temp files for each slide, capped at `MAX_IMAGE_POST_ITEMS`.
+   */
+  async downloadImages(url: string): Promise<Either<DownloadError, DownloadSuccess[]>> {
+    const validation = this.validateUrl(url);
+    if (validation._tag === 'Left') return left(validation.left);
+
+    let imageUrls: string[];
+    try {
+      const canonical = await this.guard.canonical(url);
+      const data = await this.api.info(canonical);
+      imageUrls = this.absoluteImageUrls(data.images);
+    } catch (error) {
+      logError('TikTok downloadImages', error);
+      return left(new NetworkError((error as Error).message));
+    }
+
+    if (imageUrls.length === 0) {
+      return left(new ValidationError('El post de TikTok no contiene imágenes'));
+    }
+
+    const files: DownloadSuccess[] = [];
+    try {
+      for (const [index, imageUrl] of imageUrls.entries()) {
+        const outputPath = this.generateOutputPath(
+          `tiktok_img_${index}`,
+          imageExtensionFromUrl(imageUrl),
+        );
+        await this.api.downloadToFile(imageUrl, outputPath);
+        const file = this.imageFile(outputPath);
+        if (file._tag === 'Left') {
+          this.removeFiles(files);
+          return left(file.left);
+        }
+        files.push(file.right);
+      }
+      return right(files);
+    } catch (error) {
+      this.removeFiles(files);
+      return left(
+        new NetworkError(`Error al descargar imágenes de TikTok: ${(error as Error).message}`),
+      );
+    }
+  }
+
+  /** Resolves and deduplicates tikwm's relative image paths. */
+  private absoluteImageUrls(images?: string[] | null): string[] {
+    const urls = (images ?? [])
+      .map(image => this.api.absolute(image))
+      .filter((image): image is string => Boolean(image));
+    return [...new Set(urls)].slice(0, MAX_IMAGE_POST_ITEMS);
+  }
+
+  /** Validates one downloaded slide and converts it to a success record. */
+  private imageFile(outputPath: string): Either<ValidationError, DownloadSuccess> {
+    const sizeCheck = this.checkFileSize(outputPath, 'image');
+    if (sizeCheck._tag === 'Left') {
+      fs.rmSync(outputPath, { force: true });
+      return left(sizeCheck.left);
+    }
+    return right({
+      filePath: outputPath,
+      size: sizeCheck.right.sizeMB.toString(),
+      source: 'tikwm',
+    });
   }
 
   /**
