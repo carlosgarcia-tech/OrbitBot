@@ -109,10 +109,9 @@ npm run sticker:parity -- --engines ts,rust
 
 - **Duration** is wall-clock time for the full public call, including ffmpeg
   spawns and temp-file I/O.
-- **CPU** is `process.cpuUsage()` of the Node process. ffmpeg is a child
-  process, so its CPU is **not** included; Rust will be in-process and therefore
-  more directly comparable to this column. Use duration for end-to-end
-  comparisons.
+- **CPU** is `process.cpuUsage()` of the Node process. ffmpeg and the Rust
+  sidecar are child processes, so their CPU is **not** included. Use duration for
+  end-to-end comparisons.
 - **RSS** is sampled every 25 ms while the call runs.
 - **Output** is the final sticker size after the ladder; the pipeline caps video
   stickers at 450 KB and audio visuals at the remaining audio budget.
