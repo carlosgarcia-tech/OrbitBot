@@ -121,6 +121,8 @@ visual (video, imagen o sticker existente) + audio (del video, del sticker o cit
 
 Estos tienen `timeout = 180000` y `parallelizable = true` (se descargan en paralelo, sin bloquear el resto del bot, y nunca se "matan" por tardar: siguen en background).
 
+`instagram` y `tiktok` también aceptan posts de solo imágenes y carruseles. Cuando yt-dlp no encuentra formatos de vídeo, Instagram resuelve las diapositivas por las páginas embed públicas (el post y cada hijo que nombra el error de yt-dlp) y TikTok las lee de `data.images` de tikwm. Cada post se limita a 10 imágenes para no inundar el chat.
+
 ### 3.2 Descargas vía scraping directo (axios)
 
 | Comando | Aliases | Qué hace | Archivo |

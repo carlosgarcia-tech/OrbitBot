@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [10.6.0] - 2026-12-07
+
+### Added
+
+- `!instagram` now downloads image-only posts and photo carousels. yt-dlp reports `No video formats found` for those, so the downloader resolves every slide through the public embed pages (the post plus each carousel child named in the yt-dlp error), downloads it from Instagram's own CDNs and sends it as an image. Slides outside `cdninstagram.com` / `fbcdn.net` are rejected.
+- `!tiktok` now downloads photo slideshows exposed by tikwm as `data.images`, instead of failing while looking for a video format.
+- Both commands send the slides one by one (the first carries the caption), capped at 10 images per post to avoid flooding the chat.
+
 ## [10.5.3] - 2026-12-06
 
 ### Fixed

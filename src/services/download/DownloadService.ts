@@ -24,6 +24,15 @@ import { processSlots } from '@/utils/processSlots.js';
 /** A download attempt must not keep more than this much stderr in memory. */
 const MAX_STDERR_BYTES = 8 * 1024;
 
+/**
+ * A photo carousel is sent one image at a time, so it needs a hard cap to
+ * avoid flooding the chat when a post has dozens of slides.
+ */
+export const MAX_IMAGE_POST_ITEMS = 10;
+
+/** Still images should never approach the video budget. */
+export const MAX_IMAGE_POST_BYTES = 20 * 1024 * 1024;
+
 /** Keeps only the tail of a log: yt-dlp writes the real error last. */
 function keepTail(value: string, maxBytes: number): string {
   return value.length > maxBytes ? value.slice(-maxBytes) : value;
@@ -38,6 +47,19 @@ export type DownloadSuccess = {
 export type DownloadError = ValidationError | NetworkError | VBotError;
 
 export type DownloadResult = Either<DownloadError, DownloadSuccess>;
+
+const IMAGE_EXTENSION_PATTERN = /\.(jpe?g|png|webp|gif)(?:[?#]|$)/i;
+
+/**
+ * Guesses the extension of a downloaded image from its CDN URL.
+ *
+ * @param url Image URL, possibly with a query string.
+ * @returns A lowercase extension, defaulting to `jpg`.
+ */
+export function imageExtensionFromUrl(url: string): string {
+  const extension = IMAGE_EXTENSION_PATTERN.exec(url)?.[1]?.toLowerCase();
+  return extension === 'jpeg' || !extension ? 'jpg' : extension;
+}
 
 const BLOCKED_URL_PATTERNS = [
   // `&` is left out: it is the normal query separator in share links (TikTok,
@@ -199,14 +221,25 @@ export class DownloadService {
     });
   }
 
+  /**
+   * Enforces the per-media size budget.
+   *
+   * @param filePath File produced by a downloader.
+   * @param type Media class; selects the audio, video or image budget.
+   * @returns The size in MB, or a validation error when the file is too big.
+   */
   protected checkFileSize(
     filePath: string,
-    type: 'audio' | 'video',
+    type: 'audio' | 'video' | 'image',
   ): Either<ValidationError, { sizeMB: number }> {
     const stats = fs.statSync(filePath);
     const sizeMB = stats.size / (1024 * 1024);
     const maxSize =
-      type === 'audio' ? DownloadService.MAX_AUDIO_SIZE_MB : DownloadService.MAX_VIDEO_SIZE_MB;
+      type === 'audio'
+        ? DownloadService.MAX_AUDIO_SIZE_MB
+        : type === 'image'
+          ? MAX_IMAGE_POST_BYTES / (1024 * 1024)
+          : DownloadService.MAX_VIDEO_SIZE_MB;
 
     if (sizeMB > maxSize) {
       return left(
@@ -248,6 +281,22 @@ export class DownloadService {
   protected generateOutputPath(filename: string, extension: string): string {
     const sanitized = this.sanitizeFilename(filename);
     return path.join(this.getTempDir(), `${sanitized}_${Date.now()}.${extension}`);
+  }
+
+  /**
+   * Removes files downloaded before a later slide failed, so a partial
+   * carousel does not leave temp files behind.
+   *
+   * @param files Successful downloads to discard.
+   */
+  protected removeFiles(files: DownloadSuccess[]): void {
+    for (const file of files) {
+      try {
+        fs.rmSync(file.filePath, { force: true });
+      } catch (error) {
+        logError('[DownloadService] Could not remove partial file', error);
+      }
+    }
   }
 
   protected async tryDownloadMethods(
