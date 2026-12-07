@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [10.7.0] - 2026-12-07
+
+### Added
+
+- `!tts` now accepts long messages: the default cap grows from 500 to **1.500 characters** and is configurable with `TTS_MAX_TEXT_LENGTH` (100-5000). The limit is measured after removing links and emojis, so they no longer waste the budget.
+- Optional Rust synthesis sidecar `orbit-tts` (`native/tts-cli`) built on `edge-tts-rust`. Set `TTS_ENGINE=rust` to use it; any failure falls back to the TypeScript engine for a cooldown. The Docker image ships the binary and enables Rust by default.
+- The TypeScript engine splits long text at sentence boundaries, retries a failed chunk and concatenates the MP3 frames before the single ffmpeg OGG/Opus transcode. Edge used to drop the final frame around 1.500 characters in one request.
+
+### Changed
+
+- TTS logic now lives in `src/services/external/tts/` (text rules, chunking, Edge/Rust engines, fallback and audio helpers). `src/commands/fun/TTSCommand.ts` only validates input and sends the voice note, and the duplicated synthesis code in `src/services/external/TTSService.ts` is gone.
+- `!tts` runs in the heavy lane, so a slow synthesis no longer holds up other commands.
+- Documented `TTS_ENGINE`, `TTS_SIDECAR_PATH`, `TTS_MAX_TEXT_LENGTH` and `TTS_EN_VOICE` in `.env.example` and `docs/ORBITBOT.md`.
+
 ## [10.6.0] - 2026-12-07
 
 ### Added
