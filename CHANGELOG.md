@@ -7,6 +7,8 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.8.0] - 2026-12-08
+
 ### Added
 
 - Lean `core` Docker image (`:core`, `:core-<version>`) without LibreOffice, Poppler and PyMuPDF: about 1 GB smaller, enough for messaging, media, stickers, TTS and the panel. `docker build --target core` builds it locally; the default target is still the full image used by `docker-compose.yml`.
