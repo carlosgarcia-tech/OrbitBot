@@ -123,25 +123,25 @@ const envSchema = z.object({
   TTS_EN_VOICE: z.string().max(80).optional(),
 
   /** Command prefix */
-  PREFIX: z.string().default('.'),
   BOT_PREFIX: z.string().default('.'),
 
   /** Owner JIDs (phone numbers and LID IDs) - comma separated.
-   *  Set via OWNERS in .env file */
+   *  Set via OWNERS in .env file. Required: without it the bot has no owner
+   *  and never turns on. */
   OWNERS: z
     .string()
-    .default('5219514639799,208924405956643@lid')
+    .default('')
     .transform(val => val.split(',').filter(Boolean)),
 
-  /** Main owner JID - the creator of the bot (first in OWNERS list).
-   *  Set via OWNER_JID in .env file */
-  OWNER_JID: z.string().default('208924405956643@lid'),
+  /** Main owner JID - destination of `!report` and bug reports.
+   *  Set via OWNER_JID in .env file. Empty means "first entry of OWNERS". */
+  OWNER_JID: z.string().default(''),
 
   /** Additional owner JIDs for specific permissions */
   OWNER_JIDS: z
     .string()
     .optional()
-    .default('208924405956643@lid')
+    .default('')
     .transform(val => (val ? val.split(',').filter(Boolean) : [])),
 
   /** Session storage directory path */
@@ -242,26 +242,11 @@ const envSchema = z.object({
   /** Pexels API key for image search (get at https://pexels.com/api) */
   PEXELS_API_KEY: z.string().optional(),
 
-  /** Gemini API key for AI fallback (get at https://makersuite.google.com/app/apikey) */
-  GEMINI_API_KEY: z.string().optional(),
-
   /** Panel webhook token for API authentication */
   PANEL_WEBHOOK_TOKEN: z.string().optional(),
 
   /** Log level: error | warn | info | debug */
   LOG_LEVEL: tolerantEnum(['error', 'warn', 'info', 'debug'] as const, 'debug'),
-
-  /** WebSocket connection timeout in milliseconds */
-  CONNECT_TIMEOUT: z
-    .string()
-    .transform(val => parseInt(val) || 90000)
-    .default(90000),
-
-  /** Keep-alive interval in milliseconds */
-  KEEP_ALIVE_INTERVAL: z
-    .string()
-    .transform(val => parseInt(val) || 25000)
-    .default(25000),
 
   /** Maximum quick restarts before forced delay (orbit.ts) */
   MAX_QUICK_RESTARTS: z
@@ -286,30 +271,6 @@ const envSchema = z.object({
     .string()
     .transform(val => parseInt(val) || 60000)
     .default(60000),
-
-  /** Retry delay in milliseconds */
-  RETRY_DELAY: z
-    .string()
-    .transform(val => parseInt(val) || 200)
-    .default(200),
-
-  /** Maximum database cache size */
-  DB_CACHE_MAX_SIZE: z
-    .string()
-    .transform(val => parseInt(val) || 10000)
-    .default(10000),
-
-  /** Database save delay in milliseconds */
-  DB_SAVE_DELAY: z
-    .string()
-    .transform(val => parseInt(val) || 2000)
-    .default(2000),
-
-  /** Database force save interval in milliseconds */
-  DB_FORCE_SAVE_INTERVAL: z
-    .string()
-    .transform(val => parseInt(val) || 30000)
-    .default(30000),
 
   /** Maximum commands per minute per user */
   MAX_COMMANDS_PER_MINUTE: z

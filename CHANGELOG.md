@@ -7,6 +7,21 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.14.1] - 2026-12-08
+
+### Fixed
+
+- `!report`, `!bugreport` and `!feedback` no longer fall back to the original author's hardcoded LID when `OWNER_JID` is unset: the destination is `OWNER_JID` and then the first configured owner. `OWNERS` is now required for the bot to have an owner, and the three commands share one delivery path instead of three copies.
+
+### Changed
+
+- `.env.example` documents `OWNER_JID` and `SESSION_ENCRYPTION_KEY`, adds the TMDB/Anime/Flirt keys, and drops options the code never read (`CONNECTION_TIMEOUT`, `KEEP_ALIVE_INTERVAL`, `RETRY_DELAY`, `DB_CACHE_MAX_SIZE`, `DB_SAVE_DELAY`, `DB_FORCE_SAVE_INTERVAL`, `GEMINI_API_KEY`, `OLLAMA_URL`).
+- README configuration tables now cover SQLite backups, session encryption and the real test count; `docs/ORBITBOT.md` no longer pins a migration range and `docs/DATABASE.md` uses `!resumirchat`.
+
+### Removed
+
+- Dead environment schema keys: `PREFIX`, `GEMINI_API_KEY`, `CONNECT_TIMEOUT`, `KEEP_ALIVE_INTERVAL`, `RETRY_DELAY`, `DB_CACHE_MAX_SIZE`, `DB_SAVE_DELAY`, `DB_FORCE_SAVE_INTERVAL`.
+
 ## [10.14.0] - 2026-12-08
 
 ### Added

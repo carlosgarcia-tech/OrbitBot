@@ -25,6 +25,10 @@ dotenvConfig({ quiet: true });
 process.env.PANEL_DISABLED = 'true';
 process.env.LOG_LEVEL = 'error';
 process.env.SESSION_PATH = './orbitsession';
+// Owner used by the permission/guard scenarios. It is deliberately different
+// from the fixture senders (they start with 86123456789) and from SENDER_JID.
+process.env.OWNERS = '5215500000000';
+process.env.OWNER_JID = '5215500000000@s.whatsapp.net';
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
