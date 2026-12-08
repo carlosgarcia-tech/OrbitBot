@@ -113,6 +113,13 @@ export interface GroupSettings {
 export class GroupService {
   private readonly COLLECTION = 'groups';
 
+  /** Hot-path read cache: group settings change rarely, messages do not. */
+  private readonly cache = new Map<string, { value: GroupSettings; expiresAt: number }>();
+  /** Milliseconds a cached group stays fresh; writes invalidate immediately. */
+  private static readonly CACHE_TTL_MS = 30_000;
+  /** Bound before the oldest entries are dropped. */
+  private static readonly CACHE_MAX_ENTRIES = 500;
+
   /**
    * Creates a new GroupService instance.
    *
@@ -127,6 +134,11 @@ export class GroupService {
    * @returns GroupSettings object
    */
   async getGroup(jid: string): Promise<GroupSettings> {
+    const cached = this.cache.get(jid);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value;
+    }
+
     const existing = await this.db.get<GroupSettings>(this.COLLECTION, jid);
 
     if (existing) {
@@ -142,6 +154,7 @@ export class GroupService {
           pricePaid: '0',
         };
       }
+      this.remember(jid, existing);
       return existing;
     }
 
@@ -208,7 +221,62 @@ export class GroupService {
     };
 
     await this.db.set(this.COLLECTION, jid, newGroup);
+    this.remember(jid, newGroup);
     return newGroup;
+  }
+
+  /**
+   * Writes a partial update and keeps the cached copy coherent.
+   *
+   * `keepCache` is for counters: the caller just read the group, so dropping
+   * the entry would force a database round-trip on the next message. Setting
+   * changes use the default (invalidate) so every reader sees the new values.
+   *
+   * @param jid Group JID.
+   * @param updates Fields to persist.
+   * @param options Cache strategy after the write.
+   */
+  private async persistUpdate(
+    jid: string,
+    updates: Partial<GroupSettings>,
+    options: { keepCache?: boolean } = {},
+  ): Promise<void> {
+    await this.db.update<GroupSettings>(this.COLLECTION, jid, updates);
+
+    if (options.keepCache) {
+      const cached = this.cache.get(jid);
+      if (cached) Object.assign(cached.value, updates);
+      return;
+    }
+
+    this.cache.delete(jid);
+  }
+
+  /**
+   * Stores a copy in the bounded read cache, dropping the oldest entry when
+   * full. Expired entries are preferred so the map does not thrash.
+   *
+   * @param jid Group JID.
+   * @param value Settings to cache.
+   */
+  private remember(jid: string, value: GroupSettings): void {
+    if (this.cache.size >= GroupService.CACHE_MAX_ENTRIES) {
+      const now = Date.now();
+      for (const [key, entry] of this.cache) {
+        if (entry.expiresAt <= now) {
+          this.cache.delete(key);
+        }
+      }
+      if (this.cache.size >= GroupService.CACHE_MAX_ENTRIES) {
+        const oldest = this.cache.keys().next().value;
+        if (oldest !== undefined) this.cache.delete(oldest);
+      }
+    }
+
+    this.cache.set(jid, {
+      value,
+      expiresAt: Date.now() + GroupService.CACHE_TTL_MS,
+    });
   }
 
   /**
@@ -219,7 +287,7 @@ export class GroupService {
    * @returns Promise<void>
    */
   async updateGroup(jid: string, updates: Partial<GroupSettings>): Promise<void> {
-    await this.db.update<GroupSettings>(this.COLLECTION, jid, {
+    await this.persistUpdate(jid, {
       ...updates,
       updatedAt: Date.now(),
     });
@@ -234,7 +302,7 @@ export class GroupService {
    * @returns Promise<void>
    */
   async setWelcome(jid: string, enabled: boolean, message?: string): Promise<void> {
-    await this.db.update<GroupSettings>(this.COLLECTION, jid, {
+    await this.persistUpdate(jid, {
       welcome: { enabled, message },
       updatedAt: Date.now(),
     });
@@ -250,7 +318,7 @@ export class GroupService {
    * @returns Promise<void>
    */
   async setGoodbye(jid: string, enabled: boolean, message?: string): Promise<void> {
-    await this.db.update<GroupSettings>(this.COLLECTION, jid, {
+    await this.persistUpdate(jid, {
       goodbye: { enabled, message },
       updatedAt: Date.now(),
     });
@@ -266,7 +334,7 @@ export class GroupService {
    */
   async toggleAntiSpam(jid: string, enabled: boolean): Promise<void> {
     const group = await this.getGroup(jid);
-    await this.db.update<GroupSettings>(this.COLLECTION, jid, {
+    await this.persistUpdate(jid, {
       antiSpam: { ...group.antiSpam, enabled },
       updatedAt: Date.now(),
     });
@@ -282,7 +350,7 @@ export class GroupService {
    */
   async toggleAntiLink(jid: string, enabled: boolean): Promise<void> {
     const group = await this.getGroup(jid);
-    await this.db.update<GroupSettings>(this.COLLECTION, jid, {
+    await this.persistUpdate(jid, {
       antiLink: { ...group.antiLink, enabled },
       updatedAt: Date.now(),
     });
@@ -300,7 +368,7 @@ export class GroupService {
     const group = await this.getGroup(jid);
     const domains = [...group.antiLink.allowedDomains, domain];
 
-    await this.db.update<GroupSettings>(this.COLLECTION, jid, {
+    await this.persistUpdate(jid, {
       antiLink: { ...group.antiLink, allowedDomains: domains },
       updatedAt: Date.now(),
     });
@@ -318,7 +386,7 @@ export class GroupService {
     const group = await this.getGroup(jid);
     const domains = group.antiLink.allowedDomains.filter(d => d !== domain);
 
-    await this.db.update<GroupSettings>(this.COLLECTION, jid, {
+    await this.persistUpdate(jid, {
       antiLink: { ...group.antiLink, allowedDomains: domains },
       updatedAt: Date.now(),
     });
@@ -329,7 +397,7 @@ export class GroupService {
     const group = await this.getGroup(jid);
     const words = [...group.antiWords.words, word.toLowerCase()];
 
-    await this.db.update<GroupSettings>(this.COLLECTION, jid, {
+    await this.persistUpdate(jid, {
       antiWords: { ...group.antiWords, words },
       updatedAt: Date.now(),
     });
@@ -340,7 +408,7 @@ export class GroupService {
     const group = await this.getGroup(jid);
     const words = group.antiWords.words.filter(w => w !== word.toLowerCase());
 
-    await this.db.update<GroupSettings>(this.COLLECTION, jid, {
+    await this.persistUpdate(jid, {
       antiWords: { ...group.antiWords, words },
       updatedAt: Date.now(),
     });
@@ -349,26 +417,34 @@ export class GroupService {
 
   async incrementMessageCount(jid: string): Promise<void> {
     const group = await this.getGroup(jid);
-    await this.db.update<GroupSettings>(this.COLLECTION, jid, {
-      stats: {
-        ...group.stats,
-        totalMessages: group.stats.totalMessages + 1,
+    await this.persistUpdate(
+      jid,
+      {
+        stats: {
+          ...group.stats,
+          totalMessages: group.stats.totalMessages + 1,
+        },
+        updatedAt: Date.now(),
       },
-      updatedAt: Date.now(),
-    });
-    await this.db.flush();
+      { keepCache: true },
+    );
+    // No flush here: a WAL checkpoint on every message blocked the database
+    // for a counter that SQLite already made durable on commit.
   }
 
   async incrementCommandCount(jid: string): Promise<void> {
     const group = await this.getGroup(jid);
-    await this.db.update<GroupSettings>(this.COLLECTION, jid, {
-      stats: {
-        ...group.stats,
-        totalCommands: group.stats.totalCommands + 1,
+    await this.persistUpdate(
+      jid,
+      {
+        stats: {
+          ...group.stats,
+          totalCommands: group.stats.totalCommands + 1,
+        },
+        updatedAt: Date.now(),
       },
-      updatedAt: Date.now(),
-    });
-    await this.db.flush();
+      { keepCache: true },
+    );
   }
 
   async getAllGroups(): Promise<GroupSettings[]> {
@@ -398,7 +474,7 @@ export class GroupService {
    * @returns Promise<void>
    */
   async setOnlyAdmin(jid: string, enabled: boolean): Promise<void> {
-    await this.db.update<GroupSettings>(this.COLLECTION, jid, {
+    await this.persistUpdate(jid, {
       onlyAdmin: enabled,
       updatedAt: Date.now(),
     });
@@ -417,7 +493,7 @@ export class GroupService {
   }
 
   async toggleAudios(jid: string, enabled: boolean): Promise<void> {
-    await this.db.update<GroupSettings>(this.COLLECTION, jid, {
+    await this.persistUpdate(jid, {
       audios: enabled,
       updatedAt: Date.now(),
     });
@@ -425,7 +501,7 @@ export class GroupService {
   }
 
   async toggleNSFW(jid: string, enabled: boolean): Promise<void> {
-    await this.db.update<GroupSettings>(this.COLLECTION, jid, {
+    await this.persistUpdate(jid, {
       nsfw: enabled,
       updatedAt: Date.now(),
     });

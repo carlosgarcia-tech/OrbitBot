@@ -20,6 +20,10 @@ import type { MessageContext } from '@/types/index.js';
 import { logError } from '@/utils/logger.js';
 import { serviceManager } from '@/services/system/Servicemanager.js';
 import { middlewareCache } from './MiddlewareCache.js';
+import { normalizeJid } from '@/services/permission/index.js';
+
+/** How long a "not muted" verdict is trusted before re-reading the database. */
+const NEGATIVE_CACHE_TTL_MS = 30_000;
 
 export class MuteMiddleware extends Middleware {
   name = 'mute';
@@ -29,16 +33,27 @@ export class MuteMiddleware extends Middleware {
    * can lose entries (restart, LRU eviction), so a persisted mute must still
    * apply — and the hydration TTL comes from the mute's remaining time, so
    * expired mutes stop applying on their own.
+   *
+   * Both verdicts are cached: caching only `true` meant every message from a
+   * non-muted user in a group still paid a database round-trip.
    */
   static async resolveMute(chatJid: string, senderJid: string): Promise<boolean> {
-    const cacheKey = `${chatJid}:${senderJid}`;
+    const cacheKey = `${normalizeJid(chatJid)}:${normalizeJid(senderJid)}`;
     const cached = middlewareCache.userMuted.get<{ value: boolean }>(cacheKey);
-    if (cached?.value === true) return true;
+    if (cached) return cached.value;
 
     const mute = await serviceManager.moderationService.getMuteInfo(chatJid, senderJid);
-    if (!mute) return false;
+    if (!mute) {
+      middlewareCache.userMuted.set(cacheKey, { value: false }, { ttlMs: NEGATIVE_CACHE_TTL_MS });
+      return false;
+    }
 
     const remaining = Math.max(0, mute.expiresAt - Date.now());
+    if (remaining === 0) {
+      middlewareCache.userMuted.set(cacheKey, { value: false }, { ttlMs: NEGATIVE_CACHE_TTL_MS });
+      return false;
+    }
+
     middlewareCache.userMuted.set(cacheKey, { value: true }, { ttlMs: remaining });
     return true;
   }

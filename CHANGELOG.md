@@ -11,10 +11,17 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 - Lean `core` Docker image (`:core`, `:core-<version>`) without LibreOffice, Poppler and PyMuPDF: about 1 GB smaller, enough for messaging, media, stickers, TTS and the panel. `docker build --target core` builds it locally; the default target is still the full image used by `docker-compose.yml`.
 - CI now publishes an SPDX SBOM, scans committed secrets with gitleaks, audits the Rust dependencies with `cargo audit` and builds both Docker targets on every pull request.
+- Table retention in the hourly sweep: dedup entries older than 7 days and moderation history older than 90 days are pruned, so the database no longer grows with traffic forever.
 
 ### Changed
 
 - CI runs the test suite once with coverage instead of twice; the thresholds in `vitest.config.ts` fail the job when coverage drops.
+- **Sequential commands are serialized per chat.** A slow economy, moderation or group-settings command no longer stalls every other conversation; the lane keeps strict FIFO order inside each chat and still caps how many chats run such commands at once (4).
+
+### Fixed
+
+- `processed_messages` is keyed by `(message_id, bot_id)`. With `message_id` alone, the second bot to see a message replaced the first bot's dedup row, so one of them could replay commands after a reconnect.
+- Added the missing indexes for moderation history (`userId`/`groupId` + `timestamp`), active mutes per group and the `(bot_id, processed_at)` dedup lookup.
 
 ## [10.7.0] - 2026-12-07
 

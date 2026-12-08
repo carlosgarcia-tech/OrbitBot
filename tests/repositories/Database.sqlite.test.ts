@@ -54,6 +54,31 @@ describe('DatabaseManager (node:sqlite)', () => {
     expect(new Set(applied.map(row => row.version)).size).toBe(applied.length);
   });
 
+  it('keys processed messages by bot, not by message alone', () => {
+    const columns = manager.fetchAll<{ name: string; pk: number }>(
+      'PRAGMA table_info(processed_messages)',
+    );
+    const primaryKey = columns.filter(column => column.pk > 0).map(column => column.name);
+
+    expect(primaryKey.sort()).toEqual(['bot_id', 'message_id']);
+  });
+
+  it('creates the moderation and mute indexes used by their queries', () => {
+    const indexes = manager
+      .fetchAll<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'index'")
+      .map(row => row.name);
+
+    expect(indexes).toEqual(
+      expect.arrayContaining([
+        'idx_moderation_logs_user',
+        'idx_moderation_logs_group',
+        'idx_mutes_group',
+        'idx_mutes_expires',
+        'idx_processed_messages_bot_time',
+      ]),
+    );
+  });
+
   it('applies the custom column-checking migrations', () => {
     const userColumns = manager
       .fetchAll<{ name: string }>('PRAGMA table_info(users)')

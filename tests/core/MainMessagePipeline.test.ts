@@ -881,6 +881,22 @@ describe('MainMessagePipeline', () => {
         expect.any(String),
         expect.any(Function),
         'parallel',
+        expect.any(String),
+      );
+    });
+
+    it('passes the chat JID as the sequential serialization key', async () => {
+      const { fire, messageProcessor } = createPipeline();
+      registerCommand('pipekey', { category: CommandCategory.ECONOMY });
+
+      fireUpsert(fire, makeMessage('.pipekey'));
+      await flush();
+
+      expect(messageProcessor.process).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(Function),
+        'sequential',
+        PRIVATE_JID,
       );
     });
 
@@ -895,6 +911,7 @@ describe('MainMessagePipeline', () => {
         expect.any(String),
         expect.any(Function),
         'sequential',
+        expect.any(String),
       );
     });
 
@@ -910,6 +927,7 @@ describe('MainMessagePipeline', () => {
         expect.any(String),
         expect.any(Function),
         'sequential',
+        expect.any(String),
       );
     });
 
@@ -1012,6 +1030,7 @@ describe('MainMessagePipeline', () => {
         expect.any(String),
         expect.any(Function),
         'parallel',
+        expect.any(String),
       );
     });
 
@@ -1026,6 +1045,7 @@ describe('MainMessagePipeline', () => {
         expect.any(String),
         expect.any(Function),
         'parallel',
+        expect.any(String),
       );
     });
 
@@ -1040,6 +1060,7 @@ describe('MainMessagePipeline', () => {
         expect.any(String),
         expect.any(Function),
         'sequential',
+        expect.any(String),
       );
     });
 
@@ -1054,6 +1075,7 @@ describe('MainMessagePipeline', () => {
         expect.any(String),
         expect.any(Function),
         'sequential',
+        expect.any(String),
       );
     });
 
@@ -1068,6 +1090,7 @@ describe('MainMessagePipeline', () => {
         expect.any(String),
         expect.any(Function),
         'heavy',
+        expect.any(String),
       );
     });
 
@@ -1082,6 +1105,7 @@ describe('MainMessagePipeline', () => {
         expect.any(String),
         expect.any(Function),
         'heavy',
+        expect.any(String),
       );
     });
 
@@ -1096,6 +1120,7 @@ describe('MainMessagePipeline', () => {
         expect.any(String),
         expect.any(Function),
         'heavy',
+        expect.any(String),
       );
     });
 
@@ -1110,6 +1135,7 @@ describe('MainMessagePipeline', () => {
         expect.any(String),
         expect.any(Function),
         'sequential',
+        expect.any(String),
       );
     });
 
@@ -1143,6 +1169,7 @@ describe('MainMessagePipeline', () => {
         expect.any(String),
         expect.any(Function),
         'heavy',
+        expect.any(String),
       );
     });
 
@@ -1162,6 +1189,7 @@ describe('MainMessagePipeline', () => {
         expect.any(String),
         expect.any(Function),
         'sequential',
+        expect.any(String),
       );
     });
 

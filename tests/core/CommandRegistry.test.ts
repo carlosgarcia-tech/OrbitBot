@@ -119,6 +119,25 @@ describe('CommandRegistry', () => {
 
       expect(canExecute).toBe(true);
     });
+
+    it('does not keep a timer alive per cooldown entry', () => {
+      vi.useFakeTimers();
+
+      registry.checkCooldown('cmd', 'user1', COOLDOWN);
+
+      expect(vi.getTimerCount()).toBe(0);
+      vi.useRealTimers();
+    });
+
+    it('allows the command again once the cooldown expires', () => {
+      vi.useFakeTimers();
+      registry.checkCooldown('cmd', 'user1', COOLDOWN);
+
+      vi.advanceTimersByTime(COOLDOWN + 1);
+
+      expect(registry.checkCooldown('cmd', 'user1', COOLDOWN)).toBe(true);
+      vi.useRealTimers();
+    });
   });
 
   describe('getCooldownRemaining', () => {

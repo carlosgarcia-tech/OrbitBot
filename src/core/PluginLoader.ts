@@ -12,6 +12,7 @@
  * @created 2026-03-16
  */
 
+import { existsSync } from 'fs';
 import { readdir, stat } from 'fs/promises';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -19,32 +20,13 @@ import type { ICommand } from '@/types/index.js';
 import { logger, logError } from '@/utils/logger.js';
 import { PluginLoadError } from '@/utils/errors.js';
 import { createCache, type LruMemoryCache } from '@/services/system/MemoryCacheService.js';
+import {
+  COMMAND_MANIFEST,
+  type CommandManifestEntry,
+} from '../commands/commandManifest.generated.js';
+import { extractCommandsFromModule } from './commandModule.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-
-interface MaybeCommand {
-  name?: unknown;
-  execute?: unknown;
-  prototype?: { execute?: unknown };
-}
-
-function isValidCommand(cmd: unknown): cmd is ICommand {
-  if (typeof cmd !== 'object' || cmd === null) return false;
-  const c = cmd as MaybeCommand;
-  return typeof c.name === 'string' && c.name.length > 0 && typeof c.execute === 'function';
-}
-
-type CommandConstructor = new () => MaybeCommand;
-
-function isCommandClass(value: unknown): value is CommandConstructor {
-  return (
-    typeof value === 'function' &&
-    // Classes with mandatory constructor parameters (e.g. ListaCommand)
-    // cannot be instantiated without config: the loader only uses no-arg classes.
-    (value as CommandConstructor).length === 0 &&
-    typeof (value as CommandConstructor).prototype?.execute === 'function'
-  );
-}
 
 export class PluginLoader {
   private static instance: PluginLoader;
@@ -52,10 +34,11 @@ export class PluginLoader {
   private loadedCommands: Map<string, ICommand> = new Map();
   /** Deferred commands: command name -> file that would provide it. */
   private commandFiles: Map<string, string> = new Map();
+  /** Alias -> canonical command name, from the build-time manifest. */
+  private aliasToName: Map<string, string> = new Map();
   private lazyCache: LruMemoryCache<ICommand>;
   /** Imports in progress, so concurrent lookups share one module load. */
   private inflightLoads: Map<string, Promise<ICommand[]>> = new Map();
-  private lazyLoadingEnabled = true;
   /** Categories imported eagerly at startup; everything else loads on demand. */
   private preloadCategories: Set<string> = new Set();
 
@@ -75,8 +58,8 @@ export class PluginLoader {
   }
 
   /**
-   * Walks the commands tree and eagerly imports every file in a preloaded
-   * category, registering the rest as deferred name -> file entries.
+   * Reads the build-time manifest, eagerly imports the requested categories
+   * and defers the rest as name -> file entries.
    *
    * @param preload Categories to import now; defaults to admin/owner/utility/creative.
    */
@@ -98,14 +81,19 @@ export class PluginLoader {
     }
 
     try {
-      await this.loadFromDirectory(commandsPath, commands);
-
-      for (const cmd of commands) {
-        this.loadedCommands.set(cmd.name, cmd);
+      if (COMMAND_MANIFEST.length === 0) {
+        // A checkout without the generated file still boots, at the old cost.
+        logger.warn('[loader] manifest vacío; descubriendo comandos por importación');
+        await this.loadFromDirectory(commandsPath, commands);
+        for (const cmd of commands) {
+          this.loadedCommands.set(cmd.name, cmd);
+        }
+      } else {
+        await this.loadFromManifest(commandsPath, commands);
       }
 
       if (commands.length > 0) {
-        logger.info(` Comandos cargados: ${commands.length}`);
+        logger.info(` Comandos cargados: ${commands.length} (${this.commandFiles.size} diferidos)`);
         logger.debug(`Categorías pre-cargadas: ${[...this.preloadCategories].join(', ')}`);
       }
     } catch (error) {
@@ -113,6 +101,54 @@ export class PluginLoader {
     }
 
     return commands;
+  }
+
+  /**
+   * Populates the deferred index from the manifest and imports only the
+   * categories requested for eager loading.
+   *
+   * @param commandsPath Absolute path to the commands directory.
+   * @param commands Output array receiving the eagerly loaded commands.
+   */
+  private async loadFromManifest(commandsPath: string, commands: ICommand[]): Promise<void> {
+    const filesToPreload = new Map<string, string>();
+
+    for (const entry of COMMAND_MANIFEST) {
+      const filePath = this.resolveManifestFile(commandsPath, entry);
+
+      for (const alias of entry.aliases) {
+        this.aliasToName.set(alias, entry.name);
+      }
+
+      if (this.preloadCategories.has(entry.category)) {
+        filesToPreload.set(entry.file, filePath);
+      } else {
+        this.commandFiles.set(entry.name, filePath);
+      }
+    }
+
+    const batches = await Promise.all(
+      [...filesToPreload.values()].map(filePath => this.loadCommandFile(filePath)),
+    );
+    for (const batch of batches) {
+      commands.push(...batch);
+    }
+    for (const command of commands) {
+      this.loadedCommands.set(command.name, command);
+    }
+  }
+
+  /**
+   * Resolves a manifest entry to the file that exists in this runtime. The
+   * manifest records source `.ts` paths; the compiled image ships `.js`.
+   *
+   * @param commandsPath Absolute path to the commands directory.
+   * @param entry Manifest entry to resolve.
+   * @returns Absolute path to the importable module.
+   */
+  private resolveManifestFile(commandsPath: string, entry: CommandManifestEntry): string {
+    const sourcePath = join(commandsPath, entry.file);
+    return existsSync(sourcePath) ? sourcePath : sourcePath.replace(/\.ts$/, '.js');
   }
 
   private async loadFromDirectory(
@@ -163,40 +199,27 @@ export class PluginLoader {
     );
   }
 
-  private async scanDirectory(dir: string): Promise<void> {
-    try {
-      const files = await readdir(dir);
-      for (const file of files) {
-        if (file.endsWith('Command.ts') || file.endsWith('Command.js')) {
-          const commandName = file.replace(/\.(ts|js)$/, '');
-          const filePath = join(dir, file);
-          this.commandFiles.set(commandName, filePath);
-        }
-      }
-    } catch (error) {
-      logError('[PluginLoader]', error);
-    }
-  }
-
   /**
    * Resolves a command by name or alias, importing its module on first use.
    *
-   * Lookup order: already-loaded map, LRU lazy cache, deferred file entry, then
-   * a linear alias scan as a last resort. Once a deferred command is imported
-   * its file entries are dropped, so a name never triggers a second import.
+   * Lookup order: already-loaded canonical name, LRU lazy cache, deferred file
+   * entry, then a linear alias scan for modules loaded before the manifest.
+   * Once a deferred file is imported its entries are dropped, so a name never
+   * triggers a second import.
    */
   async getCommand(name: string): Promise<ICommand | null> {
-    if (this.loadedCommands.has(name)) {
-      const cmd = this.loadedCommands.get(name);
-      if (cmd) return cmd;
+    const canonical = this.aliasToName.get(name) ?? name;
+
+    if (this.loadedCommands.has(canonical)) {
+      return this.loadedCommands.get(canonical) ?? null;
     }
 
-    const cached = this.lazyCache.get(name);
+    const cached = this.lazyCache.get(canonical) ?? this.lazyCache.get(name);
     if (cached) {
       return cached;
     }
 
-    const filePath = this.commandFiles.get(name);
+    const filePath = this.commandFiles.get(canonical);
     if (filePath) {
       try {
         const loaded = await this.loadCommandFile(filePath);
@@ -206,6 +229,7 @@ export class PluginLoader {
           this.lazyCache.set(cmd.name, cmd);
           cmd.aliases?.forEach(alias => {
             this.lazyCache.set(alias, cmd);
+            this.aliasToName.set(alias, cmd.name);
           });
         }
 
@@ -215,13 +239,18 @@ export class PluginLoader {
           }
         }
 
-        return this.loadedCommands.get(name) ?? this.lazyCache.get(name) ?? null;
+        return (
+          this.loadedCommands.get(canonical) ??
+          this.lazyCache.get(canonical) ??
+          this.lazyCache.get(name) ??
+          null
+        );
       } catch (error) {
         logError(`PluginLoader.getCommand(${name})`, error);
       }
     }
 
-    for (const [, cmd] of this.loadedCommands.entries()) {
+    for (const cmd of this.loadedCommands.values()) {
       if (cmd.aliases?.includes(name)) {
         return cmd;
       }
@@ -250,7 +279,7 @@ export class PluginLoader {
     try {
       const fileUrl = `file://${filePath.replace(/\\/g, '/')}`;
       const module: Record<string, unknown> = await import(fileUrl);
-      const extracted = this.extractCommands(module, filePath);
+      const extracted = extractCommandsFromModule(module, filePath);
       if (extracted.length === 0) {
         // A new command with a missing `name`/`execute` would otherwise be
         // indexed nowhere and only surface as "command not found" at runtime.
@@ -266,48 +295,14 @@ export class PluginLoader {
     return results;
   }
 
-  /**
-   * Pulls command instances out of an imported module, accepting either a
-   * ready instance or an exported command class that needs instantiation.
-   * A class whose constructor throws is logged and skipped, so one broken
-   * plugin cannot prevent the rest of the module from loading.
-   */
-  private extractCommands(module: Record<string, unknown>, __filename: string): ICommand[] {
-    const results: ICommand[] = [];
-    const seen = new Set<string>();
-
-    for (const [, value] of Object.entries(module)) {
-      if (!value) continue;
-
-      if (typeof value === 'object' && isValidCommand(value)) {
-        if (!seen.has(value.name)) {
-          seen.add(value.name);
-          results.push(value);
-        }
-        continue;
-      }
-
-      if (isCommandClass(value)) {
-        try {
-          const instance = new value();
-          if (isValidCommand(instance) && !seen.has(instance.name)) {
-            // Modules may export both the class and an instance (or a default
-            // class alias); without the name check one file yields two
-            // instances of the same command and the registry logs a collision.
-            seen.add(instance.name);
-            results.push(instance);
-          }
-        } catch (error) {
-          logError(`[PluginLoader] ${__filename}`, error);
-        }
-      }
-    }
-
-    return results;
-  }
-
   hasCommand(name: string): boolean {
-    return this.loadedCommands.has(name) || this.commandFiles.has(name) || this.lazyCache.has(name);
+    const canonical = this.aliasToName.get(name) ?? name;
+    return (
+      this.loadedCommands.has(canonical) ||
+      this.commandFiles.has(canonical) ||
+      this.lazyCache.has(name) ||
+      this.lazyCache.has(canonical)
+    );
   }
 
   getLoadedCommands(): ICommand[] {
@@ -338,50 +333,18 @@ export class PluginLoader {
   }
 
   getCommandCount(): { loaded: number; lazy: number; total: number } {
-    return {
-      loaded: this.loadedCommands.size,
-      lazy: this.commandFiles.size,
-      total: this.loadedCommands.size + this.commandFiles.size,
-    };
-  }
+    const totalNames = new Set(COMMAND_MANIFEST.map(entry => entry.name));
 
-  getStats(): {
-    loaded: number;
-    lazy: number;
-    cache: ReturnType<LruMemoryCache<ICommand>['getStats']>;
-  } {
-    return {
-      loaded: this.loadedCommands.size,
-      lazy: this.commandFiles.size,
-      cache: this.lazyCache.getStats() as ReturnType<LruMemoryCache<ICommand>['getStats']>,
-    };
-  }
-
-  enableLazyLoading(): void {
-    this.lazyLoadingEnabled = true;
-  }
-
-  disableLazyLoading(): void {
-    this.lazyLoadingEnabled = false;
-  }
-
-  preloadCategory(category: string): void {
-    this.preloadCategories.add(category);
-  }
-
-  async preloadAll(): Promise<void> {
-    const commandsPath = join(__dirname, '../commands');
-    const commands: ICommand[] = [];
-    await this.loadFromDirectory(commandsPath, commands);
-
-    for (const cmd of commands) {
-      if (!this.loadedCommands.has(cmd.name)) {
-        this.loadedCommands.set(cmd.name, cmd);
-      }
+    if (totalNames.size === 0) {
+      return {
+        loaded: this.loadedCommands.size,
+        lazy: this.commandFiles.size,
+        total: this.loadedCommands.size + this.commandFiles.size,
+      };
     }
 
-    this.commandFiles.clear();
-    logger.info(`Todos los comandos precargados: ${this.loadedCommands.size}`);
+    const loaded = [...totalNames].filter(name => this.loadedCommands.has(name)).length;
+    return { loaded, lazy: totalNames.size - loaded, total: totalNames.size };
   }
 }
 

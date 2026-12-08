@@ -8,6 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import { fileURLToPath } from 'url';
 import { PluginLoader } from '../../src/core/PluginLoader.js';
+import { COMMAND_MANIFEST } from '../../src/commands/commandManifest.generated.js';
 import { lazyFixtureBuilds } from '../mocks/LazyFixtureCommand.js';
 
 const FIXTURE = fileURLToPath(new URL('../mocks/LazyFixtureCommand.ts', import.meta.url));
@@ -36,5 +37,32 @@ describe('PluginLoader', () => {
   it('returns null for a name nobody exports instead of throwing', async () => {
     const loader = PluginLoader.getInstance();
     await expect(loader.getCommand('comandoquenoexisteni123')).resolves.toBeNull();
+  });
+
+  it('indexes every manifest command without importing the deferred ones', async () => {
+    const loader = PluginLoader.getInstance();
+    if (loader.getCommandCount().loaded === 0) {
+      await loader.loadCommands();
+    }
+
+    const counts = loader.getCommandCount();
+    const uniqueNames = new Set(COMMAND_MANIFEST.map(entry => entry.name));
+
+    expect(counts.total).toBe(uniqueNames.size);
+    expect(counts.loaded).toBeGreaterThan(0);
+    expect(counts.lazy).toBeGreaterThan(0);
+  });
+
+  it('imports a deferred command on first use and registers it', async () => {
+    const loader = PluginLoader.getInstance();
+    if (!loader.hasCommand('daily')) {
+      await loader.loadCommands();
+    }
+    const deferredBefore = loader.getCommandCount().lazy;
+
+    const command = await loader.getCommand('daily');
+
+    expect(command?.name).toBe('daily');
+    expect(loader.getCommandCount().lazy).toBeLessThanOrEqual(deferredBefore - 1);
   });
 });
