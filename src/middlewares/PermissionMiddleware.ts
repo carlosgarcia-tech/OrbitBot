@@ -17,7 +17,6 @@ import type { CommandRegistry } from '@/core/CommandRegistry.js';
 import { PermissionLevel, BotPermission } from '@/types/index.js';
 import { serviceManager } from '@/services/system/Servicemanager.js';
 import { PermissionService } from '@/services/PermissionService.js';
-import { middlewareCache } from './MiddlewareCache.js';
 
 /**
  * Middleware that validates user and bot permissions before command execution.
@@ -87,17 +86,13 @@ export class PermissionMiddleware extends Middleware {
     await next();
   }
 
+  /**
+   * Reads admin-only mode through GroupService, which caches the group and
+   * invalidates on every settings write. Keeping a second cache here made a
+   * toggle take up to 30s to apply because nothing invalidated it.
+   */
   private async getOnlyAdmin(groupJid: string): Promise<boolean> {
-    const cacheKey = groupJid;
-    let cached = middlewareCache.onlyAdminMode.get<{ value: boolean }>(cacheKey);
-
-    if (cached === undefined) {
-      const onlyAdmin = await serviceManager.groupService.getOnlyAdmin(groupJid);
-      cached = { value: onlyAdmin };
-      middlewareCache.onlyAdminMode.set(cacheKey, cached);
-    }
-
-    return cached.value;
+    return serviceManager.groupService.getOnlyAdmin(groupJid);
   }
 
   /**

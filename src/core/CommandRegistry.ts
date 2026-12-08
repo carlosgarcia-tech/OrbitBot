@@ -14,16 +14,25 @@
 import type { ICommand } from '@/types/index.js';
 import { logger } from '@/utils/logger.js';
 
+/** One active cooldown: the instant after which the command is available. */
+interface CooldownEntry {
+  /** Epoch milliseconds after which the command is available again. */
+  expiresAt: number;
+}
+
 /**
  * Registry for managing commands and their aliases.
  */
 export class CommandRegistry {
   private commands = new Map<string, ICommand>();
   private aliases = new Map<string, string>();
-  private cooldowns = new Map<string, Map<string, number>>();
-  private cooldownTimers = new Map<string, Map<string, NodeJS.Timeout>>();
-  /** Duration (ms) of the active cooldown, keyed `command|user`. */
-  private cooldownDurations = new Map<string, number>();
+  /**
+   * Active cooldowns keyed `command|user`. Entries carry their own expiry and
+   * are swept lazily, so a cooldown does not keep a timer alive per user.
+   */
+  private cooldowns = new Map<string, CooldownEntry>();
+  /** Entries allowed before an opportunistic sweep of expired cooldowns. */
+  private static readonly COOLDOWN_SWEEP_THRESHOLD = 10_000;
 
   register(command: ICommand): void {
     const existing = this.commands.get(command.name);
@@ -61,57 +70,25 @@ export class CommandRegistry {
   }
 
   checkCooldown(commandName: string, userId: string, cooldownTime: number): boolean {
-    let timestamps = this.cooldowns.get(commandName);
-    if (!timestamps) {
-      timestamps = new Map();
-      this.cooldowns.set(commandName, timestamps);
-    }
-    let timers = this.cooldownTimers.get(commandName);
-    if (!timers) {
-      timers = new Map();
-      this.cooldownTimers.set(commandName, timers);
-    }
-
+    const key = this.cooldownKey(commandName, userId);
     const now = Date.now();
+    const entry = this.cooldowns.get(key);
 
-    if (timestamps.has(userId)) {
-      const userTimestamp = timestamps.get(userId);
-      if (userTimestamp !== undefined) {
-        const expirationTime = userTimestamp + cooldownTime;
-        if (now < expirationTime) {
-          return false;
-        }
-      }
+    if (entry && now < entry.expiresAt) {
+      return false;
     }
 
-    const existingTimer = timers.get(userId);
-    if (existingTimer) {
-      clearTimeout(existingTimer);
+    if (this.cooldowns.size >= CommandRegistry.COOLDOWN_SWEEP_THRESHOLD) {
+      this.sweepExpiredCooldowns(now);
     }
 
-    timestamps.set(userId, now);
-    this.cooldownDurations.set(`${commandName}|${userId}`, cooldownTime);
-    timers.set(
-      userId,
-      setTimeout(() => {
-        timestamps.delete(userId);
-        timers.delete(userId);
-        this.cooldownDurations.delete(`${commandName}|${userId}`);
-      }, cooldownTime),
-    );
+    this.cooldowns.set(key, { expiresAt: now + cooldownTime });
 
     return true;
   }
 
   clearCooldowns(): void {
-    for (const timers of this.cooldownTimers.values()) {
-      for (const timer of timers.values()) {
-        clearTimeout(timer);
-      }
-    }
     this.cooldowns.clear();
-    this.cooldownTimers.clear();
-    this.cooldownDurations.clear();
   }
 
   /**
@@ -119,11 +96,30 @@ export class CommandRegistry {
    * 0 when no active cooldown exists.
    */
   getCooldownRemaining(commandName: string, userId: string): number {
-    const userTimestamp = this.cooldowns.get(commandName)?.get(userId);
-    const duration = this.cooldownDurations.get(`${commandName}|${userId}`);
-    if (userTimestamp === undefined || duration === undefined) return 0;
-    const remaining = userTimestamp + duration - Date.now();
-    return remaining > 0 ? remaining : 0;
+    const key = this.cooldownKey(commandName, userId);
+    const entry = this.cooldowns.get(key);
+    if (!entry) return 0;
+
+    const remaining = entry.expiresAt - Date.now();
+    if (remaining <= 0) {
+      this.cooldowns.delete(key);
+      return 0;
+    }
+
+    return remaining;
+  }
+
+  private cooldownKey(commandName: string, userId: string): string {
+    return `${commandName}|${userId}`;
+  }
+
+  /** Drops every expired entry so the map stays bounded without timers. */
+  private sweepExpiredCooldowns(now: number): void {
+    for (const [key, entry] of this.cooldowns) {
+      if (now >= entry.expiresAt) {
+        this.cooldowns.delete(key);
+      }
+    }
   }
 
   get size(): number {
