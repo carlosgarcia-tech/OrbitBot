@@ -227,6 +227,9 @@ Rules:
 4. After a rollback, the parity harness must reproduce the failing fixture
    before the flag is enabled again.
 
+The step-by-step rollout, thresholds and abort criteria are in
+[`CANARY_RUNBOOK.md`](./CANARY_RUNBOOK.md).
+
 ---
 
 ## 9. Observability
