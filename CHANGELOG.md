@@ -7,6 +7,14 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.12.0] - 2026-12-08
+
+### Added
+
+- `PANEL_TRUST_PROXY` lets the panel rate limit key on the real client IP behind a reverse proxy (default off; `true` means one trusted hop, never "trust everything").
+- `npm run panel:load-test` measures rps and p50/p95/p99 against the panel API with a bounded worker pool and exits non-zero on failed or non-2xx requests.
+- `express.urlencoded` now shares the explicit 1 MB body limit used by JSON.
+
 ## [10.11.0] - 2026-12-08
 
 ### Added

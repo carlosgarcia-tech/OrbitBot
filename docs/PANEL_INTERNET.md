@@ -66,8 +66,9 @@ Checklist del proxy:
 - [ ] Redirigir HTTP (80) a HTTPS (443).
 - [ ] HSTS, CSP y `X-Content-Type-Options` en el proxy (helmet ya cubre parte
       en la app, pero el proxy debe reforzarlo).
-- [ ] `proxy_set_header X-Forwarded-*` y configurar `trust proxy` en Express
-      para que el rate limit use la IP real y no la del proxy.
+- [ ] `proxy_set_header X-Forwarded-*` y `PANEL_TRUST_PROXY=1` para que el rate
+      limit use la IP real y no la del proxy. Nunca `true` en producción sin
+      proxy: permitiría falsear `X-Forwarded-For`.
 - [ ] Timeouts y límite de tamaño de request.
 - [ ] Ocultar `/api/health` al exterior si no lo necesita el monitor público.
 
@@ -114,6 +115,16 @@ Checklist del proxy:
 - [ ] Confirmar que un origen no listado no recibe CORS.
 - [ ] Probar rotación de token sin tumbar el bot.
 - [ ] Revisar que los logs del proxy no guarden query strings con secretos.
+- [ ] Carga de referencia antes de exponerlo:
+
+      ```bash
+      PANEL_WEBHOOK_TOKEN=... npm run panel:load-test -- \
+        --path /api/health --path /api/stats \
+        --requests 500 --concurrency 20
+      ```
+
+      El script imprime rps y p50/p95/p99 y sale con código 1 si hay fallos o
+      respuestas no-2xx. Anotar los números y repetirlos tras cada cambio.
 
 ## 8. Cambios de configuración mínimos
 
