@@ -7,7 +7,9 @@
  * requirements:
  *
  * - **Sequential**: commands that mutate shared state (economy, levels,
- *   moderation, group settings) run strictly one at a time, in FIFO order.
+ *   moderation, group settings) run one at a time **per chat**, in FIFO order.
+ *   A slow command in one group no longer stops every other group; a global
+ *   cap still bounds how many such commands run at once.
  * - **Parallel** (the default for commands that share no state): read-only
  *   lookups and light I/O run with a small fixed cap so a burst cannot
  *   saturate the event loop or trip WhatsApp's rate limits.
@@ -44,6 +46,10 @@ const PARALLEL_MAX = 5;
 const HEAVY_MAX = 2;
 /** Guard work touches the DB and the socket: keep it small and off the command lanes. */
 const GUARD_MAX = 3;
+/** State-mutating commands may run per chat, but not unbounded across chats. */
+const SEQUENTIAL_MAX = 4;
+/** Serialization key for callers that do not pass a chat JID. */
+const DEFAULT_SEQUENTIAL_KEY = '*';
 /** Sliding window used to report non-command traffic per minute. */
 const GUARD_RATE_WINDOW_MS = 60_000;
 /** Cap on retained arrival samples so a flood cannot grow the window forever. */
@@ -70,7 +76,14 @@ export class RealTimeMessageProcessor extends EventEmitter {
   private processing = new Set<string>();
   /** IDs queued or executing, used to reject duplicate submissions. */
   private pending = new Set<string>();
-  private sequentialQueue: QueuedMessage[] = [];
+  /** One FIFO promise chain per chat, so a slow command only blocks its chat. */
+  private sequentialChains = new Map<string, Promise<void>>();
+  /** Sequential items scheduled but not yet executing. */
+  private sequentialQueued = 0;
+  /** Sequential items executing right now, bounded by SEQUENTIAL_MAX. */
+  private sequentialActive = 0;
+  /** FIFO waiters for a free sequential slot once the cap is reached. */
+  private sequentialWaiters: Array<() => void> = [];
   private readonly parallelLane: CappedLane = { queue: [], active: 0, max: PARALLEL_MAX };
   private readonly heavyLane: CappedLane = { queue: [], active: 0, max: HEAVY_MAX };
   private readonly guardLane: CappedLane = { queue: [], active: 0, max: GUARD_MAX };
@@ -78,10 +91,6 @@ export class RealTimeMessageProcessor extends EventEmitter {
   private guardArrivals: number[] = [];
   /** Guards that exceeded their deadline, surfaced to the panel and logs. */
   private guardTimeouts = 0;
-  /** Guard flag preventing a second sequential drain loop from starting. */
-  private isProcessingSequential = false;
-  /** Message the sequential lane is running right now, for the queue log. */
-  private activeSequentialId: string | null = null;
 
   /**
    * Enqueues a message handler on the queue matching its concurrency class.
@@ -89,12 +98,14 @@ export class RealTimeMessageProcessor extends EventEmitter {
    * @param messageId Dedup key; a second submission while queued or running is ignored.
    * @param handler Work to run once a slot is available.
    * @param lane Concurrency class; defaults to the strict sequential lane.
+   * @param laneKey Serialization key for the sequential lane (the chat JID).
    * @returns False when the message ID is already pending, true otherwise.
    */
   async process(
     messageId: string,
     handler: () => Promise<void>,
     lane: MessageLane = 'sequential',
+    laneKey: string = DEFAULT_SEQUENTIAL_KEY,
   ): Promise<boolean> {
     if (this.pending.has(messageId)) {
       logger.info(`[lane] id=${messageId} ignorado: ya está en cola o ejecutándose`);
@@ -105,12 +116,11 @@ export class RealTimeMessageProcessor extends EventEmitter {
     const item: QueuedMessage = { id: messageId, handler, lane, enqueuedAt: Date.now() };
 
     if (lane === 'sequential') {
-      this.sequentialQueue.push(item);
+      this.enqueueSequential(laneKey, item);
       logger.info(
-        `[lane] encolado lane=sequential id=${messageId} cola=${this.sequentialQueue.length} ` +
-          `ejecutando=${this.activeSequentialId ?? 'nada'}`,
+        `[lane] encolado lane=sequential id=${messageId} chat=${laneKey} ` +
+          `cola=${this.sequentialQueued} activos=${this.sequentialActive}/${SEQUENTIAL_MAX}`,
       );
-      setImmediate(() => void this.processSequentialQueue());
     } else {
       const target = lane === 'heavy' ? this.heavyLane : this.parallelLane;
       target.queue.push(item);
@@ -231,37 +241,75 @@ export class RealTimeMessageProcessor extends EventEmitter {
   }
 
   /**
-   * Drains the sequential queue in strict FIFO order, one item at a time.
+   * Appends an item to the chat's FIFO chain.
    *
-   * The `isProcessingSequential` guard makes re-entrancy harmless: if a second
-   * drain is requested while one is awaiting a handler, it returns immediately
-   * and the in-flight loop will pick up any newly queued items itself.
+   * Each chat owns a promise chain: item N+1 starts only after item N settles,
+   * so per-chat ordering is preserved without a global queue that would let one
+   * slow command block every other chat. Chains are deleted when they drain.
+   *
+   * @param key Serialization key (chat JID).
+   * @param item Work to run.
    */
-  private async processSequentialQueue(): Promise<void> {
-    if (this.isProcessingSequential) return;
-    if (this.sequentialQueue.length === 0) return;
-    this.isProcessingSequential = true;
-    try {
-      while (this.sequentialQueue.length > 0) {
-        const item = this.sequentialQueue.shift();
-        if (!item) break;
-        this.activeSequentialId = item.id;
+  private enqueueSequential(key: string, item: QueuedMessage): void {
+    const chainKey = key || DEFAULT_SEQUENTIAL_KEY;
+    this.sequentialQueued++;
+
+    const previous = this.sequentialChains.get(chainKey) ?? Promise.resolve();
+    const current = previous
+      // A failed predecessor must not poison every later item in the chat.
+      .catch(() => undefined)
+      .then(async () => {
+        await this.acquireSequentialSlot();
+        this.sequentialQueued--;
         try {
           await this.runItem(item);
         } finally {
-          this.activeSequentialId = null;
+          this.releaseSequentialSlot();
         }
-      }
-    } finally {
-      this.isProcessingSequential = false;
+      })
+      .finally(() => {
+        if (this.sequentialChains.get(chainKey) === current) {
+          this.sequentialChains.delete(chainKey);
+        }
+      });
+
+    this.sequentialChains.set(chainKey, current);
+  }
+
+  /**
+   * Takes a global sequential slot, waiting in FIFO order when the cap is
+   * reached.
+   */
+  private acquireSequentialSlot(): Promise<void> {
+    if (this.sequentialActive < SEQUENTIAL_MAX) {
+      this.sequentialActive++;
+      return Promise.resolve();
     }
+
+    return new Promise<void>(resolve => {
+      this.sequentialWaiters.push(resolve);
+    });
+  }
+
+  /**
+   * Frees a sequential slot, handing it directly to the next waiter so the
+   * counter can never exceed SEQUENTIAL_MAX.
+   */
+  private releaseSequentialSlot(): void {
+    const next = this.sequentialWaiters.shift();
+    if (next) {
+      next();
+      return;
+    }
+    this.sequentialActive = Math.max(0, this.sequentialActive - 1);
   }
 
   /** Queue snapshot used by the client's periodic maintenance log and the panel. */
   getStats() {
     return {
       processing: this.processing.size,
-      sequentialQueued: this.sequentialQueue.length,
+      sequentialQueued: this.sequentialQueued,
+      sequentialActive: this.sequentialActive,
       parallelQueued: this.parallelLane.queue.length,
       heavyQueued: this.heavyLane.queue.length,
       guardQueued: this.guardLane.queue.length,

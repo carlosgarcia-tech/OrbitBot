@@ -19,6 +19,7 @@ import {
   processedMessagesRepository,
   ProcessedMessagesRepository,
 } from './ProcessedMessagesRepository.js';
+import { retentionRepository, RetentionRepository } from './RetentionRepository.js';
 
 export {
   initializeDatabase,
@@ -31,6 +32,8 @@ export {
   RuntimeStateRepository,
   processedMessagesRepository,
   ProcessedMessagesRepository,
+  retentionRepository,
+  RetentionRepository,
 };
 
 export type { SubBotRecord, CreateSubBotInput, UpdateSubBotInput } from './SubBotRepository.js';
@@ -40,6 +43,7 @@ export type {
   ConnectionState,
 } from './RuntimeStateRepository.js';
 export type { ProcessedMessageRecord } from './ProcessedMessagesRepository.js';
+export type { RetentionResult } from './RetentionRepository.js';
 
 let _initialized = false;
 
@@ -76,4 +80,5 @@ export default {
   subBotRepository,
   runtimeStateRepository,
   processedMessagesRepository,
+  retentionRepository,
 };

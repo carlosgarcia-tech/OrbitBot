@@ -1,8 +1,8 @@
 /**
  * CleanupService.ts
  *
- * Periodic housekeeping: removes long-inactive user records and disables
- * expired licences.
+ * Periodic housekeeping: removes long-inactive user records, disables expired
+ * licences and applies table retention (dedup ledger and moderation history).
  *
  * Both timers are unref'd so they never hold the process open, and the first
  * run is delayed five minutes to keep it off the startup path. Owners are never
@@ -13,6 +13,7 @@
  */
 
 import { serviceManager } from './Servicemanager.js';
+import { retentionRepository } from '@/repositories/RetentionRepository.js';
 import { logger, logError } from '@/utils/logger.js';
 
 export class CleanupService {
@@ -101,6 +102,8 @@ export class CleanupService {
         logError('[CleanupService] Error verificando licencias:', licenseError);
       }
 
+      this.runRetention();
+
       if (removedCount > 0) {
         logger.info(`🧹 Limpieza completada: ${removedCount} usuario(s) eliminado(s)`);
       } else {
@@ -108,6 +111,26 @@ export class CleanupService {
       }
     } catch (error) {
       logError('Error en limpieza:', error);
+    }
+  }
+
+  /**
+   * Prunes the tables whose rows expire.
+   *
+   * Runs in its own try/catch: retention is housekeeping, so a SQLite error must
+   * not abort the user and licence cleanup that already succeeded.
+   */
+  private runRetention(): void {
+    try {
+      const result = retentionRepository.purge();
+      if (result.processedMessages > 0 || result.moderationLogs > 0) {
+        logger.info(
+          `[Cleanup] retención: ${result.processedMessages} mensaje(s) procesado(s) ` +
+            `y ${result.moderationLogs} registro(s) de moderación eliminados`,
+        );
+      }
+    } catch (error) {
+      logError('[CleanupService] Error aplicando retención:', error);
     }
   }
 
@@ -133,6 +156,7 @@ export class CleanupService {
     );
 
     logger.info(`🧹 Limpieza manual completada: ${removedCount} usuario(s) eliminado(s)`);
+    this.runRetention();
     return removedCount;
   }
 

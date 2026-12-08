@@ -70,6 +70,63 @@ describe('RealTimeMessageProcessor', () => {
     expect(processor.getStats().sequentialQueued).toBe(0);
   });
 
+  it('runs sequential commands from different chats concurrently', async () => {
+    const processor = new RealTimeMessageProcessor();
+    const started: string[] = [];
+    const gates = ['chat-a', 'chat-b'].map((chat, index) => {
+      const gate = deferred();
+      void processor.process(
+        `chat-message-${index}`,
+        async () => {
+          started.push(chat);
+          await gate.promise;
+        },
+        'sequential',
+        chat,
+      );
+      return gate;
+    });
+
+    await flush();
+    expect(started.sort()).toEqual(['chat-a', 'chat-b']);
+
+    gates.forEach(gate => gate.resolve());
+    await flush();
+    expect(processor.getStats().sequentialQueued).toBe(0);
+    expect(processor.getStats().sequentialActive).toBe(0);
+  });
+
+  it('caps concurrent sequential chats at four', async () => {
+    const processor = new RealTimeMessageProcessor();
+    const gates: Array<ReturnType<typeof deferred>> = [];
+
+    for (let index = 0; index < 5; index++) {
+      const gate = deferred();
+      gates.push(gate);
+      void processor.process(
+        `capped-${index}`,
+        async () => {
+          await gate.promise;
+        },
+        'sequential',
+        `chat-${index}`,
+      );
+    }
+
+    await flush();
+    expect(processor.getStats().sequentialActive).toBe(4);
+
+    gates[0].resolve();
+    await flush();
+    // The freed slot is handed to the fifth chat, so the cap holds at four.
+    expect(processor.getStats().sequentialActive).toBe(4);
+
+    gates.slice(1).forEach(gate => gate.resolve());
+    await flush();
+    expect(processor.getStats().sequentialActive).toBe(0);
+    expect(processor.getStats().sequentialQueued).toBe(0);
+  });
+
   it('caps the parallel lane at five tasks', async () => {
     const processor = new RealTimeMessageProcessor();
     const started: string[] = [];

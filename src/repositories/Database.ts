@@ -540,6 +540,45 @@ const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    version: 28,
+    name: 'processed_messages_composite_key_and_indexes',
+    up: `
+      -- The old primary key was message_id alone, so a second bot recording the
+      -- same message replaced the first bot's row: one of them lost its dedup
+      -- entry and replayed commands after a reconnect. Dedup is per bot, so the
+      -- pair is the key.
+      CREATE TABLE IF NOT EXISTS processed_messages_v2 (
+        message_id TEXT NOT NULL,
+        bot_id TEXT NOT NULL,
+        processed_at TEXT NOT NULL,
+        PRIMARY KEY (message_id, bot_id)
+      );
+      INSERT OR IGNORE INTO processed_messages_v2 (message_id, bot_id, processed_at)
+        SELECT message_id, bot_id, processed_at FROM processed_messages;
+      DROP TABLE processed_messages;
+      ALTER TABLE processed_messages_v2 RENAME TO processed_messages;
+
+      -- Per-bot retention and the MAX(processed_at) watermark.
+      CREATE INDEX IF NOT EXISTS idx_processed_messages_bot_time
+        ON processed_messages(bot_id, processed_at);
+      CREATE INDEX IF NOT EXISTS idx_processed_messages_time
+        ON processed_messages(processed_at);
+
+      -- Moderation history is always read filtered by user or group, sorted by
+      -- timestamp, so the composite indexes cover filter and order together.
+      CREATE INDEX IF NOT EXISTS idx_moderation_logs_user
+        ON moderation_logs(userId, timestamp);
+      CREATE INDEX IF NOT EXISTS idx_moderation_logs_group
+        ON moderation_logs(groupId, timestamp);
+
+      -- Active mutes per group and the expiry sweep.
+      CREATE INDEX IF NOT EXISTS idx_mutes_group
+        ON mutes(groupId, expiresAt);
+      CREATE INDEX IF NOT EXISTS idx_mutes_expires
+        ON mutes(expiresAt);
+    `,
+  },
 ];
 
 export interface QueryResult {
