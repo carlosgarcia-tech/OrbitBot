@@ -1,6 +1,6 @@
 {
   "name": "orbit",
-  "version": "10.12.0",
+  "version": "10.13.0",
   "description": "OrbitBot — production-grade WhatsApp automation system built with TypeScript",
   "repository": {
     "type": "git",
@@ -35,6 +35,7 @@
     "sticker:benchmark": "tsx scripts/sticker-benchmark.ts",
     "sticker:parity": "tsx scripts/sticker-parity.ts",
     "panel:load-test": "tsx scripts/panel-load-test.ts",
+    "db:restore": "tsx scripts/restore-db.ts",
     "sticker:sidecar": "cargo build --release --locked --manifest-path native/Cargo.toml"
   },
   "keywords": [

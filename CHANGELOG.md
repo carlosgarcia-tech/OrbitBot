@@ -7,6 +7,14 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.13.0] - 2026-12-08
+
+### Added
+
+- Automatic SQLite backups: every 6 hours (configurable) the bot writes a consistent `VACUUM INTO` snapshot to `data/backups/sqlite_backup_<timestamp>.db`, validates it with `PRAGMA integrity_check` and keeps the newest 7. `DB_BACKUP_ENABLED`, `DB_BACKUP_INTERVAL_HOURS`, `DB_BACKUP_RETENTION` and `DB_BACKUP_PATH` control it; MongoDB deployments skip it.
+- `npm run db:restore -- --file <snapshot> --yes` restores an offline snapshot after validating its header and integrity, preserving the previous database as `orbit.db.pre-restore_<timestamp>`.
+- `GET /api/health/detailed` now reports the last database snapshot.
+
 ## [10.12.0] - 2026-12-08
 
 ### Added
