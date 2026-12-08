@@ -7,6 +7,8 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.10.0] - 2026-12-08
+
 ### Added
 
 - Sticker sidecar canary: `STICKER_ENGINE=canary` sends `STICKER_CANARY_PERCENT` (default 5%) of the audio-sticker encodes to Rust and keeps the rest on TypeScript, with per-request fallback and the real engine split in `/api/metrics/stickers`. Raise the percentage from 5 to 50 to 100 without changing code.
