@@ -17,6 +17,7 @@
  */
 
 import { circuitBreakerManager } from './CircuitBreakerService.js';
+import { databaseBackupService } from './DatabaseBackupService.js';
 import { serviceManager } from './Servicemanager.js';
 import { existsSync, statSync } from 'fs';
 import { join } from 'path';
@@ -94,6 +95,8 @@ export const MEM_WARN_PCT = 40;
 /** System RAM percentage above which the health check fails. */
 export const MEM_CRITICAL_PCT = 60;
 
+const HOUR_MS = 60 * 60 * 1000;
+
 export class HealthCheckService {
   private static instance: HealthCheckService;
 
@@ -115,6 +118,7 @@ export class HealthCheckService {
   async performHealthCheck(): Promise<HealthCheckResult> {
     const checkPromises: Promise<HealthCheck>[] = [
       this.checkDatabase(),
+      Promise.resolve(this.checkBackup()),
       Promise.resolve(this.checkSession()),
       Promise.resolve(this.checkTempStorage()),
       Promise.resolve(this.checkCircuitBreakers()),
@@ -224,6 +228,68 @@ export class HealthCheckService {
       return {
         name: 'database',
         status: 'fail',
+        message: error instanceof Error ? error.message : 'Unknown error',
+        latency: Date.now() - start,
+      };
+    }
+  }
+
+  /**
+   * Freshness of the newest SQLite snapshot.
+   *
+   * A missing or stale snapshot is a warning, not a failure: the bot still
+   * serves traffic when backups break, but the operator should learn about it
+   * before a data loss makes it matter.
+   */
+  private checkBackup(): HealthCheck {
+    const start = Date.now();
+    try {
+      const assessment = databaseBackupService.assessFreshness();
+      const details = {
+        state: assessment.state,
+        ageHours: assessment.ageMs === null ? null : Math.round(assessment.ageMs / HOUR_MS),
+        staleAfterHours: Math.round(assessment.staleAfterMs / HOUR_MS),
+      };
+      const latency = Date.now() - start;
+
+      if (assessment.state === 'disabled') {
+        return {
+          name: 'database_backup',
+          status: 'pass',
+          message: 'Database backups disabled',
+          latency,
+          details,
+        };
+      }
+      if (assessment.state === 'missing') {
+        return {
+          name: 'database_backup',
+          status: 'warn',
+          message: 'No database snapshot yet',
+          latency,
+          details,
+        };
+      }
+      if (assessment.state === 'stale') {
+        return {
+          name: 'database_backup',
+          status: 'warn',
+          message: `Last database snapshot is ${details.ageHours}h old (limit ${details.staleAfterHours}h)`,
+          latency,
+          details,
+        };
+      }
+      return {
+        name: 'database_backup',
+        status: 'pass',
+        message: `Database snapshot is ${details.ageHours}h old`,
+        latency,
+        details,
+      };
+    } catch (error) {
+      return {
+        name: 'database_backup',
+        status: 'warn',
         message: error instanceof Error ? error.message : 'Unknown error',
         latency: Date.now() - start,
       };

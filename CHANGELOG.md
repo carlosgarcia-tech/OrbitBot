@@ -7,6 +7,12 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.14.0] - 2026-12-08
+
+### Added
+
+- Health probe `database_backup`: `/api/health/detailed` now warns when the newest SQLite snapshot is missing or older than twice `DB_BACKUP_INTERVAL_HOURS`, and stays quiet when backups are disabled on purpose.
+
 ## [10.13.0] - 2026-12-08
 
 ### Added

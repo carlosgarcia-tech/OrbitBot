@@ -38,6 +38,26 @@ export const BACKUP_PREFIX = 'sqlite_backup_';
 export const BACKUP_EXTENSION = '.db';
 
 /**
+ * Snapshots older than this many intervals are stale.
+ *
+ * Two intervals means one missed cycle is tolerated (a slow backup or a short
+ * restart) before the health check complains; two misses are a real problem.
+ */
+export const STALE_AFTER_INTERVALS = 2;
+
+/** Verdict for the newest snapshot. */
+export type BackupFreshness = 'disabled' | 'missing' | 'current' | 'stale';
+
+/** Result of comparing the newest snapshot against the configured interval. */
+export interface BackupAssessment {
+  state: BackupFreshness;
+  /** Age of the newest snapshot; null when there is none or backups are off. */
+  ageMs: number | null;
+  /** Age from which a snapshot counts as stale. */
+  staleAfterMs: number;
+}
+
+/**
  * Builds the options from environment variables.
  *
  * @returns Configuration with the safe defaults from `env.ts`.
@@ -60,6 +80,39 @@ export function buildBackupOptions(): DatabaseBackupOptions {
  */
 export function backupTimestamp(now: number): string {
   return new Date(now).toISOString().replace(/[:.]/g, '-');
+}
+
+/**
+ * Decides whether the newest snapshot is fresh enough.
+ *
+ * Kept pure so the health probe can be tested without files or timers.
+ *
+ * @param params Backup settings, last snapshot instant and current time.
+ * @returns Verdict, snapshot age and the staleness threshold.
+ */
+export function assessBackup(params: {
+  enabled: boolean;
+  backend: DatabaseBackend;
+  intervalMinutes: number;
+  lastBackupAt: number | null;
+  now: number;
+}): BackupAssessment {
+  const staleAfterMs = params.intervalMinutes * 60 * 1000 * STALE_AFTER_INTERVALS;
+
+  if (!params.enabled || params.backend !== 'sqlite') {
+    return { state: 'disabled', ageMs: null, staleAfterMs };
+  }
+  if (params.lastBackupAt === null) {
+    return { state: 'missing', ageMs: null, staleAfterMs };
+  }
+
+  // A clock jump backwards must not mark a fresh backup as stale.
+  const ageMs = Math.max(0, params.now - params.lastBackupAt);
+  return {
+    state: ageMs > staleAfterMs ? 'stale' : 'current',
+    ageMs,
+    staleAfterMs,
+  };
 }
 
 export class DatabaseBackupService {
@@ -159,6 +212,22 @@ export class DatabaseBackupService {
   /** Last successful snapshot, or null before the first one. */
   getStatus(): { lastBackupPath: string | null; lastBackupAt: number | null } {
     return { lastBackupPath: this.lastBackupPath, lastBackupAt: this.lastBackupAt };
+  }
+
+  /**
+   * Reports how fresh the newest snapshot is.
+   *
+   * @param now Current instant, injectable for deterministic tests.
+   * @returns Verdict based on this service's configuration and last snapshot.
+   */
+  assessFreshness(now: number = Date.now()): BackupAssessment {
+    return assessBackup({
+      enabled: this.options.enabled,
+      backend: this.options.backend,
+      intervalMinutes: this.options.intervalMinutes,
+      lastBackupAt: this.lastBackupAt,
+      now,
+    });
   }
 
   /** Runs `backupNow` with the configured path; kept for the interval callback. */
