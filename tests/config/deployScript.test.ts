@@ -10,7 +10,7 @@
  * @author **Carlos G**
  */
 
-import { execFileSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { describe, expect, it } from 'vitest';
@@ -31,13 +31,13 @@ describe('deploy.sh', () => {
     expect(script).toContain('pids+=("$!")');
     expect(script).toContain('sleep $(( i * 3 ))');
 
-    const boot = script.indexOf(
-      'boot_screen\nensure_docker\nensure_env\nprefetch_images',
-    );
-    const steps = script.indexOf('if $UPDATE_MODE; then\n\n  step 1', boot);
+    const boot = script.indexOf('boot_screen\nensure_docker\nensure_env');
+    const prefetch = script.indexOf('\nprefetch_images\n', boot);
+    const steps = script.indexOf('if $UPDATE_MODE; then\n\n  step 1', prefetch);
 
     expect(boot).toBeGreaterThan(-1);
-    expect(steps).toBeGreaterThan(boot);
+    expect(prefetch).toBeGreaterThan(boot);
+    expect(steps).toBeGreaterThan(prefetch);
   });
 
   it('acquires the orbit image exactly once, inside the prefetch', () => {
@@ -46,8 +46,33 @@ describe('deploy.sh', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('builds the develop image with BuildKit', () => {
-    expect(script).toContain('DOCKER_BUILDKIT=1 docker build -t "$IMAGE" .');
+  it('builds the selected target with BuildKit', () => {
+    expect(script).toContain(
+      'DOCKER_BUILDKIT=1 docker build --target "$DOCKER_TARGET" -t "$IMAGE" .',
+    );
+  });
+
+  it('defaults to the full variant and the runner target', () => {
+    expect(script).toContain('ORBIT_VARIANT="${ORBIT_VARIANT:-full}"');
+    expect(script).toContain('DEFAULT_DOCKER_TARGET="runner"');
+    expect(script).toContain('DOCKER_TARGET="${DOCKER_TARGET:-$DEFAULT_DOCKER_TARGET}"');
+    expect(script).toContain('IMAGE="ghcr.io/carlosgarcia-tech/orbitbot:${VERSION}"');
+  });
+
+  it('uses the core target and the core-version registry tag for the lean variant', () => {
+    expect(script).toContain('[[ "$ORBIT_VARIANT" == "core" ]] && DEFAULT_DOCKER_TARGET="core"');
+    expect(script).toContain('orbitbot:core-${VERSION}');
+    expect(script).toContain('los comandos de documentos');
+  });
+
+  it('rejects an unknown ORBIT_VARIANT before touching Docker', () => {
+    const result = spawnSync('/bin/bash', [SCRIPT_PATH], {
+      encoding: 'utf-8',
+      env: { ...process.env, ORBIT_VARIANT: 'wasm', PATH: '/nonexistent' },
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("ORBIT_VARIANT debe ser 'full' o 'core'");
   });
 
   it('checks container state with docker inspect instead of grep', () => {
