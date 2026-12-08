@@ -281,6 +281,8 @@ docker-compose logs -f
 
 Images are built and published automatically by CI on every push to `main` (tagged `latest`, full version, and major/minor) for `linux/amd64` and `linux/arm64`.
 
+A lean `core` image (same tags prefixed with `core`, e.g. `ghcr.io/carlosgarcia-tech/orbitbot:core`) drops LibreOffice, Poppler and PyMuPDF, which are only needed for document conversion. It is roughly 1 GB smaller and covers messaging, media, stickers, TTS and the panel; `docx→pdf` and `ppt→pdf` return an error there. To build it locally use `docker build --target core -t orbit:core .`; omitting `--target` still builds the full image that `docker-compose.yml` expects.
+
 ### Local development
 
 ```bash

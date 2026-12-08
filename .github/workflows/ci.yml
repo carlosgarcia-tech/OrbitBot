@@ -79,6 +79,54 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 
+  secret-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          # gitleaks needs the full history to scan the PR's commits.
+          fetch-depth: 0
+
+      - name: Scan for committed secrets
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  sbom:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Generate SPDX SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: orbit-sbom.spdx.json
+          artifact-name: orbit-sbom.spdx.json
+
+  cargo-audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Audit Rust dependencies
+        uses: rustsec/audit-check@v2.0.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          working-directory: native
+
   typecheck:
     runs-on: ubuntu-latest
     steps:
@@ -115,10 +163,9 @@ jobs:
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg webp
 
-      - name: Run tests
-        run: npm run test
-
-      - name: Run coverage
+      # One run produces the results and the coverage report; `test:coverage`
+      # fails the job when a threshold in vitest.config.ts is not met.
+      - name: Run tests with coverage
         run: npm run test:coverage
 
       - name: Upload coverage to Codecov
@@ -244,9 +291,65 @@ jobs:
           shellcheck --version
           shellcheck -S warning deploy.sh entrypoint.sh install-termux.sh stop.sh OrbitBot.sh
 
+  docker-build:
+    # Builds both targets on every PR without pushing, so a broken Dockerfile or
+    # a missing runtime dependency fails before it reaches main.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    needs: [build, typecheck, test]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the lean core image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          target: core
+          platforms: linux/amd64
+          tags: orbit-core:ci
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke-test the core image
+        run: |
+          docker run --rm orbit-core:ci node --input-type=module -e "await import('@napi-rs/canvas'); await import('@resvg/resvg-js'); await import('node-webpmux');"
+          docker run --rm orbit-core:ci ffmpeg -version
+          docker run --rm orbit-core:ci img2webp -version
+          docker run --rm orbit-core:ci /app/bin/orbit-sticker --version
+
+      - name: Build the full image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          target: runner
+          platforms: linux/amd64
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
   docker:
     runs-on: ubuntu-latest
-    needs: [build, lint, typecheck, test, e2e, shellcheck, sticker-harness, rust-sidecar]
+    needs:
+      [
+        build,
+        lint,
+        typecheck,
+        test,
+        e2e,
+        shellcheck,
+        sticker-harness,
+        rust-sidecar,
+        audit,
+        secret-scan,
+        cargo-audit,
+      ]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     permissions:
       contents: read
@@ -290,6 +393,15 @@ jobs:
             type=raw,value=${{ steps.pkg.outputs.major }}
             type=raw,value=${{ steps.pkg.outputs.minor }}
 
+      - name: Extract metadata for the core image
+        id: core-meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=core
+            type=raw,value=core-${{ steps.pkg.outputs.version }}
+
       - name: Build and push Docker image
         uses: docker/build-push-action@v7
         with:
@@ -302,13 +414,30 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Build and push the lean core image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          target: core
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.core-meta.outputs.tags }}
+          labels: ${{ steps.core-meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
       # The arm64 build runs under QEMU; pulling the pushed image and importing
       # the native media modules proves the optional binaries shipped.
       - name: Smoke-test the arm64 image
         run: |
           IMAGE="${{ env.REGISTRY }}/${IMAGE_NAME,,}:${{ steps.pkg.outputs.version }}"
+          CORE_IMAGE="${{ env.REGISTRY }}/${IMAGE_NAME,,}:core-${{ steps.pkg.outputs.version }}"
           docker run --rm --platform linux/arm64 "$IMAGE" \
             node --input-type=module -e "await import('@napi-rs/canvas'); await import('@resvg/resvg-js'); await import('node-webpmux');"
           docker run --rm --platform linux/arm64 "$IMAGE" ffmpeg -version
           docker run --rm --platform linux/arm64 "$IMAGE" img2webp -version
           docker run --rm --platform linux/arm64 "$IMAGE" /app/bin/orbit-sticker --version
+          docker run --rm --platform linux/arm64 "$CORE_IMAGE" \
+            node --input-type=module -e "await import('@napi-rs/canvas'); await import('@resvg/resvg-js'); await import('node-webpmux');"
+          docker run --rm --platform linux/arm64 "$CORE_IMAGE" /app/bin/orbit-sticker --version
