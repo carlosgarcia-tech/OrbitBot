@@ -25,11 +25,12 @@ const workflows = [
 describe.each(workflows)('%s', (_name, workflow) => {
   it('registers QEMU before Buildx so the arm64 build can run', () => {
     const qemu = workflow.indexOf('docker/setup-qemu-action');
-    const buildx = workflow.indexOf('docker/setup-buildx-action');
+    // Only the publishing job needs QEMU; the PR build job runs amd64 only, so
+    // compare against the first Buildx *after* QEMU rather than the first one.
+    const buildx = workflow.indexOf('docker/setup-buildx-action', qemu);
 
     expect(qemu).toBeGreaterThan(-1);
-    expect(buildx).toBeGreaterThan(-1);
-    expect(qemu).toBeLessThan(buildx);
+    expect(buildx).toBeGreaterThan(qemu);
   });
 
   it('publishes both amd64 and arm64', () => {
@@ -49,8 +50,23 @@ describe.each(workflows)('%s', (_name, workflow) => {
   });
 });
 
-describe('release.yml publishing', () => {
-  const release = readWorkflow('release.yml');
+describe('ci.yml pull-request image build', () => {
+  const ci = readWorkflow('ci.yml');
+
+  it('builds the core and full targets without pushing', () => {
+    expect(ci).toContain("if: github.event_name == 'pull_request'");
+    expect(ci).toContain('target: core');
+    expect(ci).toContain('target: runner');
+    expect(ci).toContain('push: false');
+  });
+
+  it('publishes the lean core image alongside the full one', () => {
+    expect(ci).toContain('type=raw,value=core');
+    expect(ci).toContain('type=raw,value=core-${{ steps.pkg.outputs.version }}');
+  });
+});
+
+describe('release.yml publishing', () => {  const release = readWorkflow('release.yml');
 
   it('creates the GitHub release idempotently', () => {
     // A release created manually (or by a previous run) must not fail the job.
