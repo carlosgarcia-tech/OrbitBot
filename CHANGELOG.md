@@ -7,6 +7,8 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.12.0] - 2026-12-08
+
 ### Added
 
 - `PANEL_TRUST_PROXY` lets the panel rate limit key on the real client IP behind a reverse proxy (default off; `true` means one trusted hop, never "trust everything").
