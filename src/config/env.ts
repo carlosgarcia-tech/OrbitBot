@@ -73,11 +73,20 @@ const envSchema = z.object({
   STICKER_CONTACT: z.string().max(60).optional(),
 
   /**
-   * Sticker encoder backend: 'ts' (default), 'rust', or 'shadow'.
+   * Sticker encoder backend: 'ts' (default), 'rust', 'shadow' or 'canary'.
    * `rust` falls back to TS when the sidecar cannot start; `shadow` keeps TS
-   * as the user-visible output and samples the Rust encoder for parity.
+   * as the user-visible output and samples the Rust encoder for parity;
+   * `canary` sends `STICKER_CANARY_PERCENT` of the requests to Rust.
    */
-  STICKER_ENGINE: tolerantEnum(['rust', 'ts', 'shadow'] as const, 'ts'),
+  STICKER_ENGINE: tolerantEnum(['rust', 'ts', 'shadow', 'canary'] as const, 'ts'),
+  /** Percentage of requests routed to Rust while `STICKER_ENGINE=canary`. */
+  STICKER_CANARY_PERCENT: z
+    .string()
+    .optional()
+    .transform(value => {
+      const percent = Number.parseInt(value ?? '', 10);
+      return Number.isFinite(percent) && percent >= 0 && percent <= 100 ? percent : 5;
+    }),
   /** Optional absolute path to the `orbit-sticker` binary. */
   STICKER_SIDECAR_PATH: z.string().max(512).optional(),
   /** Fraction of rungs re-encoded by Rust while `STICKER_ENGINE=shadow`. */

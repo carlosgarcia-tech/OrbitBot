@@ -99,6 +99,8 @@ export const config: BotConfig = {
     engine: env.STICKER_ENGINE,
     /** Optional sidecar binary override. */
     sidecarPath: env.STICKER_SIDECAR_PATH,
+    /** Percentage of requests routed to Rust while the canary is active. */
+    canaryPercent: env.STICKER_CANARY_PERCENT,
     /** Sampling rate for shadow mode. */
     shadowRate: env.STICKER_SHADOW_RATE,
     /** Whether shadow mode also runs the ffmpeg SSIM comparison. */

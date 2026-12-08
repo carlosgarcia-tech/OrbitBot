@@ -197,9 +197,11 @@ export interface BotConfig {
   database: DatabaseConfig;
   sticker: {
     /** Requested encoder backend; the Rust one may fall back to TS. */
-    engine: 'rust' | 'ts' | 'shadow';
+    engine: 'rust' | 'ts' | 'shadow' | 'canary';
     /** Optional path to the sidecar binary. */
     sidecarPath?: string;
+    /** Percentage of requests routed to Rust while the canary is active. */
+    canaryPercent: number;
     /** Fraction of rungs sampled in shadow mode. */
     shadowRate: number;
     /** Whether shadow mode runs the ffmpeg SSIM comparison. */

@@ -2040,8 +2040,9 @@
       const durations = data.durationMs || {};
 
       setText('stickerEngine', String(engine.active || '-').toUpperCase());
+      const canary = engine.canary ? ` · canary ${engine.canaryPercent}% rust` : '';
       const reason = engine.fallback ? ` · fallback: ${engine.reason || 'unknown'}` : '';
-      setText('stickerEngineSub', `requested ${engine.requested || '-'}${reason}`);
+      setText('stickerEngineSub', `requested ${engine.requested || '-'}${canary}${reason}`);
 
       setText('stickerSidecar', sidecar.available ? 'READY' : 'OFF');
       setText(

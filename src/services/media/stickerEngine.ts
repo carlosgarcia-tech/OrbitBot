@@ -6,7 +6,8 @@
  *
  * `ts` is the default and the kill switch. `rust` uses the sidecar and falls
  * back to TS when it cannot start. `shadow` keeps the TS output and samples
- * the sidecar in the background for parity data.
+ * the sidecar in the background for parity data. `canary` routes only
+ * `STICKER_CANARY_PERCENT` of the requests to Rust while the rest stay on TS.
  *
  * @author **Carlos G**
  * @created 2026-12-04
@@ -18,38 +19,53 @@ import type { StickerEngineId } from './stickerMetrics.js';
 import { stickerSidecar } from './stickerSidecarClient.js';
 
 /** Value accepted by `STICKER_ENGINE`. */
-export type StickerEngineMode = 'ts' | 'rust' | 'shadow';
+export type StickerEngineMode = 'ts' | 'rust' | 'shadow' | 'canary';
 
 /** Why the requested backend is not the active one. */
 export type StickerEngineFallbackReason = 'rust-not-available' | 'invalid-value';
+
+/** Percentage used when `STICKER_CANARY_PERCENT` is missing or invalid. */
+export const DEFAULT_CANARY_PERCENT = 5;
 
 /** Resolved engine selection, including the fallback decision. */
 export interface StickerEngineStatus {
   /** Value the operator asked for. */
   requested: StickerEngineMode;
-  /** Backend that produces the user-visible output. */
+  /** Backend that produces the user-visible output; the canary target when mixed. */
   active: StickerEngineId;
   /** True when Rust was requested but cannot run. */
   fallback: boolean;
   /** True when the sidecar is sampled in the background. */
   shadow: boolean;
+  /** True when Rust receives only a percentage of the requests. */
+  canary: boolean;
+  /** Percentage of requests routed to Rust while `canary` is true. */
+  canaryPercent: number;
   reason?: StickerEngineFallbackReason;
 }
 
 export interface ResolveStickerEngineOptions {
   /** Availability probe; defaults to the process-wide flag. */
   rustAvailable?: boolean;
+  /** Overrides `STICKER_CANARY_PERCENT`; clamped to 0-100. */
+  canaryPercent?: number;
 }
 
 let rustAvailable = false;
 let cachedStatus: StickerEngineStatus | undefined;
 let warnedReason: string | undefined;
 
+/** Clamps a canary percentage to the inclusive 0-100 range. */
+function clampCanaryPercent(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_CANARY_PERCENT;
+  return Math.min(100, Math.max(0, Math.round(value)));
+}
+
 /**
  * Normalises `STICKER_ENGINE` and falls back to TypeScript.
  *
  * @param requested Raw environment value; unknown values mean TypeScript.
- * @param options Availability probe for the Rust backend.
+ * @param options Availability probe and canary percentage overrides.
  */
 export function resolveStickerEngine(
   requested: string | undefined,
@@ -57,27 +73,69 @@ export function resolveStickerEngine(
 ): StickerEngineStatus {
   const normalised = requested?.trim().toLowerCase();
   const available = options.rustAvailable ?? rustAvailable;
+  const canaryPercent = clampCanaryPercent(
+    options.canaryPercent ?? env.STICKER_CANARY_PERCENT ?? DEFAULT_CANARY_PERCENT,
+  );
 
   if (normalised === 'rust') {
     return available
-      ? { requested: 'rust', active: 'rust', fallback: false, shadow: false }
+      ? {
+          requested: 'rust',
+          active: 'rust',
+          fallback: false,
+          shadow: false,
+          canary: false,
+          canaryPercent,
+        }
       : {
           requested: 'rust',
           active: 'ts',
           fallback: true,
           shadow: false,
+          canary: false,
+          canaryPercent,
+          reason: 'rust-not-available',
+        };
+  }
+
+  if (normalised === 'canary') {
+    return available
+      ? {
+          requested: 'canary',
+          active: 'rust',
+          fallback: false,
+          shadow: false,
+          canary: true,
+          canaryPercent,
+        }
+      : {
+          requested: 'canary',
+          active: 'ts',
+          fallback: true,
+          shadow: false,
+          canary: false,
+          canaryPercent,
           reason: 'rust-not-available',
         };
   }
 
   if (normalised === 'shadow') {
     return available
-      ? { requested: 'shadow', active: 'ts', fallback: false, shadow: true }
+      ? {
+          requested: 'shadow',
+          active: 'ts',
+          fallback: false,
+          shadow: true,
+          canary: false,
+          canaryPercent,
+        }
       : {
           requested: 'shadow',
           active: 'ts',
           fallback: true,
           shadow: false,
+          canary: false,
+          canaryPercent,
           reason: 'rust-not-available',
         };
   }
@@ -88,11 +146,38 @@ export function resolveStickerEngine(
       active: 'ts',
       fallback: true,
       shadow: false,
+      canary: false,
+      canaryPercent,
       reason: 'invalid-value',
     };
   }
 
-  return { requested: 'ts', active: 'ts', fallback: false, shadow: false };
+  return {
+    requested: 'ts',
+    active: 'ts',
+    fallback: false,
+    shadow: false,
+    canary: false,
+    canaryPercent,
+  };
+}
+
+/**
+ * Picks the engine for one request when the canary is active.
+ *
+ * Non-canary statuses are returned unchanged, so callers can use this as the
+ * single routing point without duplicating the percentage logic.
+ *
+ * @param status Resolved engine status.
+ * @param randomValue Uniform value in [0, 1); injectable for tests.
+ * @returns Backend that must encode this request.
+ */
+export function selectStickerEngine(
+  status: StickerEngineStatus,
+  randomValue: number = Math.random(),
+): StickerEngineId {
+  if (!status.canary) return status.active;
+  return randomValue < status.canaryPercent / 100 ? 'rust' : 'ts';
 }
 
 /**
