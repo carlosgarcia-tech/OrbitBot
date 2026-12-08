@@ -11,7 +11,7 @@ import { Command } from '../Command.js';
 import { CommandCategory, CommandContext, PermissionLevel } from '@/types/index.js';
 import type { MessageContext } from '@/types/index.js';
 import { serviceManager } from '@/services/system/Servicemanager.js';
-import { env } from '@/config/env.js';
+import { notifyOwnerOfReport } from '@/services/system/OwnerNotifier.js';
 import { logError } from '@/utils/logger.js';
 import type { Report } from '@/services/system/ReportService.js';
 
@@ -72,23 +72,10 @@ export class ReportCommand extends Command {
           `🕐 Recibirás respuesta pronto`,
       );
 
-      await this.notifyOwner(ctx, report);
+      await notifyOwnerOfReport(ctx, report);
     } catch (error) {
       logError('[ReportCommand] Error', error);
       await ctx.reply('❌ Error al enviar el reporte. Intenta de nuevo más tarde.');
-    }
-  }
-
-  private async notifyOwner(ctx: MessageContext, report: Report): Promise<void> {
-    try {
-      const message = serviceManager.reportService.formatReportForOwner(report);
-
-      await ctx.sock.sendMessage(env.OWNER_JID, {
-        text: message,
-        mentions: [ctx.sender.jid],
-      });
-    } catch (error) {
-      logError('[ReportCommand] Error notifying owner', error);
     }
   }
 }
@@ -151,23 +138,10 @@ export class BugReportCommand extends Command {
           `📋 ID: \`${report.id}\``,
       );
 
-      await this.notifyOwner(ctx, report);
+      await notifyOwnerOfReport(ctx, report);
     } catch (error) {
       logError('[BugReportCommand] Error', error);
       await ctx.reply('❌ Error al enviar el reporte. Intenta de nuevo más tarde.');
-    }
-  }
-
-  private async notifyOwner(ctx: MessageContext, report: Report): Promise<void> {
-    try {
-      const message = serviceManager.reportService.formatReportForOwner(report);
-
-      await ctx.sock.sendMessage(env.OWNER_JID, {
-        text: message,
-        mentions: [ctx.sender.jid],
-      });
-    } catch (error) {
-      logError('[BugReportCommand] Error notifying owner', error);
     }
   }
 }
@@ -227,23 +201,10 @@ export class FeedbackCommand extends Command {
           `📋 ID: \`${report.id}\``,
       );
 
-      await this.notifyOwner(ctx, report);
+      await notifyOwnerOfReport(ctx, report);
     } catch (error) {
       logError('[FeedbackCommand] Error', error);
       await ctx.reply('❌ Error al enviar el feedback. Intenta de nuevo más tarde.');
-    }
-  }
-
-  private async notifyOwner(ctx: MessageContext, report: Report): Promise<void> {
-    try {
-      const message = serviceManager.reportService.formatReportForOwner(report);
-
-      await ctx.sock.sendMessage(env.OWNER_JID, {
-        text: message,
-        mentions: [ctx.sender.jid],
-      });
-    } catch (error) {
-      logError('[FeedbackCommand] Error notifying owner', error);
     }
   }
 }

@@ -303,7 +303,7 @@ Useful scripts:
 | `npm run build`               | compile TypeScript to `dist/`            |
 | `npm run start:dist`          | run the compiled build (`ORBIT_RUNTIME=dist`) |
 | `npm run check`               | typecheck + lint + format check          |
-| `npm test`                    | full Vitest suite (~1300 tests)          |
+| `npm test`                    | full Vitest suite (~1800 tests)           |
 | `npm run test:coverage`       | coverage report                          |
 
 Auth on first run: scan the QR, or use `USE_PAIRING_CODE=true` with `PHONE_NUMBER` to get a linking code. The session persists in `SESSION_PATH` (default `./orbitsession`).
@@ -324,7 +324,8 @@ The old names (`.orbiton`, `.orbitoff`, `.orbitstatus`, `.boton`, `.botoff`, `.e
 
 | Variable                | Description                                           | Example          |
 | ----------------------- | ----------------------------------------------------- | ---------------- |
-| `OWNERS` / `OWNER_JIDS` | Your WhatsApp number(s); required to activate the bot | `5215512345678`  |
+| `OWNERS`                | Your WhatsApp number(s); required to activate the bot | `5215512345678`  |
+| `OWNER_JID`             | Destination of `!report`; also an owner. Set it explicitly or reports go to a hardcoded LID | `5215512345678@s.whatsapp.net` |
 | `PHONE_NUMBER`          | Bot number (needed for pairing-code auth)             | `+5215512345678` |
 
 ### AI
@@ -332,17 +333,24 @@ The old names (`.orbiton`, `.orbitoff`, `.orbitstatus`, `.boton`, `.botoff`, `.e
 | Variable         | Description                | Default |
 | ---------------- | -------------------------- | ------- |
 | `GROQ_API_KEY`   | Groq API key (`gsk_...`)   | —       |
-| `GEMINI_API_KEY` | Optional fallback provider | —       |
 
 ### Storage & infra
 
-| Variable        | Description                            | Default                  |
-| --------------- | -------------------------------------- | ------------------------ |
-| `DB_TYPE`       | `sqlite` or `mongodb`                  | `sqlite`                 |
-| `DB_URI`        | MongoDB connection string (if mongodb) | —                        |
-| `SESSION_PATH`  | WhatsApp session directory             | `./orbitsession`         |
-| `CACHE_ENABLED` | In-memory cache layer                  | `true`                   |
-| `REDIS_URL`     | Redis (optional, Docker setups)        | `redis://localhost:6379` |
+| Variable                   | Description                                    | Default                  |
+| -------------------------- | ---------------------------------------------- | ------------------------ |
+| `DB_TYPE`                  | `sqlite` or `mongodb`                          | `sqlite`                 |
+| `DB_URI`                   | MongoDB connection string (if mongodb)         | —                        |
+| `DB_BACKUP_ENABLED`        | Automatic SQLite snapshots                     | `true`                   |
+| `DB_BACKUP_INTERVAL_HOURS` | Hours between snapshots (1–168)                | `6`                      |
+| `DB_BACKUP_RETENTION`      | Snapshots kept (1–90); 7 × 6 h = 42 h          | `7`                      |
+| `DB_BACKUP_PATH`           | Snapshot directory                             | `./data/backups`         |
+| `SESSION_PATH`             | WhatsApp session directory                     | `./orbitsession`         |
+| `SESSION_ENCRYPTION_KEY`   | Encrypts SubBot sessions (AES-256-GCM)         | — (all-zero key)         |
+| `CACHE_ENABLED`            | In-memory cache layer                          | `true`                   |
+| `REDIS_URL`                | Redis (optional, Docker setups)                | `redis://localhost:6379` |
+
+See [`.env.example`](.env.example) and `src/config/env.ts` for the full list of
+tunables (rate limits, TTS, sticker sidecar, restart policy).
 
 > Upgrading from 9.x: if `data/database.json` still exists, start once with
 > `DB_TYPE=json` (or `MIGRATE_JSON_DB=true`). The file is copied to

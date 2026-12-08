@@ -16,7 +16,7 @@ describe('environment schema', () => {
     const result = parseEnv({});
 
     expect(result.BOT_NAME).toBe('OrbitBot');
-    expect(result.PREFIX).toBe('.');
+    expect(result.BOT_PREFIX).toBe('.');
     expect(result.DB_TYPE).toBe('sqlite');
     expect(result.MAX_RECONNECT_ATTEMPTS).toBe(10);
     expect(result.AUTO_RECONNECT).toBe(true);
@@ -96,5 +96,30 @@ describe('environment schema', () => {
 
     expect(result.MAX_RECONNECT_ATTEMPTS).toBe(10);
     expect(result.LOG_LEVEL).toBe('debug');
+  });
+
+  it('ignores removed options so stale .env files do not show phantom config', () => {
+    const removed = [
+      'GEMINI_API_KEY',
+      'CONNECT_TIMEOUT',
+      'KEEP_ALIVE_INTERVAL',
+      'RETRY_DELAY',
+      'DB_CACHE_MAX_SIZE',
+      'DB_SAVE_DELAY',
+      'DB_FORCE_SAVE_INTERVAL',
+      'PREFIX',
+    ];
+    const stale = Object.fromEntries(removed.map(name => [name, 'x']));
+    const result = parseEnv(stale as NodeJS.ProcessEnv);
+
+    for (const name of removed) expect(name in result).toBe(false);
+  });
+
+  it('has no hardcoded owner fallback', () => {
+    const result = parseEnv({});
+
+    expect(result.OWNERS).toEqual([]);
+    expect(result.OWNER_JID).toBe('');
+    expect(result.OWNER_JIDS).toEqual([]);
   });
 });
