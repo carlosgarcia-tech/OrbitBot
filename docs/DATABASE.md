@@ -139,6 +139,11 @@ GroupSettings {
 Con `DB_TYPE=mongodb` el servicio no hace nada. El primer snapshot se toma al
 arrancar y el resto en el intervalo configurado.
 
+`GET /api/health/detailed` lleva un probe `database_backup`: avisa (`warn`) si
+todavía no hay snapshot o si el último supera el doble del intervalo configurado
+(con 6 h, más de 12 h), y pasa sin ruido cuando los backups están desactivados a
+propósito.
+
 Restauración (siempre con el bot **parado**; el script conserva la base actual
 como `orbit.db.pre-restore_<timestamp>` y valida el snapshot antes de tocar
 nada):

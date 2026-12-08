@@ -14,10 +14,14 @@ import { join } from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   DatabaseBackupService,
+  STALE_AFTER_INTERVALS,
+  assessBackup,
   backupTimestamp,
 } from '../../../src/services/system/DatabaseBackupService.js';
 import { getDatabase, initializeDatabase } from '../../../src/repositories/Database.js';
 import { createMarkerDatabase, listSnapshots, readMarker } from '../../helpers/sqlite.js';
+
+const HOUR_MS = 60 * 60 * 1000;
 
 describe('DatabaseBackupService', () => {
   let dir: string;
@@ -97,5 +101,54 @@ describe('DatabaseBackupService', () => {
     backups.stop();
 
     expect(listSnapshots(backupPath)).toHaveLength(1);
+  });
+
+  it('assesses freshness with its own interval and status', () => {
+    const backups = service();
+    const now = Date.now();
+
+    expect(backups.assessFreshness(now).state).toBe('missing');
+
+    backups.backupNow(now);
+    expect(backups.assessFreshness(now + HOUR_MS).state).toBe('current');
+    expect(backups.assessFreshness(now + 3 * HOUR_MS).state).toBe('stale');
+  });
+});
+
+describe('assessBackup', () => {
+  const now = 10 * HOUR_MS;
+  const config = { enabled: true, backend: 'sqlite' as const, intervalMinutes: 60, now };
+
+  it('is disabled when the service is off or the backend is Mongo', () => {
+    expect(assessBackup({ ...config, enabled: false, lastBackupAt: now }).state).toBe('disabled');
+    expect(assessBackup({ ...config, backend: 'mongodb', lastBackupAt: now }).state).toBe(
+      'disabled',
+    );
+  });
+
+  it('is missing before the first snapshot', () => {
+    expect(assessBackup({ ...config, lastBackupAt: null })).toEqual({
+      state: 'missing',
+      ageMs: null,
+      staleAfterMs: STALE_AFTER_INTERVALS * HOUR_MS,
+    });
+  });
+
+  it('is current up to the staleness threshold', () => {
+    const assessment = assessBackup({ ...config, lastBackupAt: now - 2 * HOUR_MS });
+
+    expect(assessment.state).toBe('current');
+    expect(assessment.ageMs).toBe(2 * HOUR_MS);
+  });
+
+  it('is stale one millisecond after the threshold', () => {
+    expect(assessBackup({ ...config, lastBackupAt: now - 2 * HOUR_MS - 1 }).state).toBe('stale');
+  });
+
+  it('treats a clock jump backwards as a fresh snapshot', () => {
+    const assessment = assessBackup({ ...config, lastBackupAt: now + HOUR_MS });
+
+    expect(assessment.state).toBe('current');
+    expect(assessment.ageMs).toBe(0);
   });
 });

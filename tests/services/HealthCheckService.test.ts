@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { BackupAssessment } from '@/services/system/DatabaseBackupService.js';
 
 describe('HealthCheckService - Module Structure', () => {
   it('should export HealthCheckService class', async () => {
@@ -103,5 +104,59 @@ describe('AutoRestartService - Configuration', () => {
     const { AutoRestartService } = await import('@/services/system/HealthCheckService.js');
 
     expect(AutoRestartService.getInstance()).toBe(AutoRestartService.getInstance());
+  });
+});
+
+describe('HealthCheckService - Database backup probe', () => {
+  const HOUR_MS = 60 * 60 * 1000;
+  const staleAfterMs = 12 * HOUR_MS;
+
+  afterEach(() => vi.restoreAllMocks());
+
+  /**
+   * Runs the real aggregate with a stubbed backup verdict.
+   *
+   * @param assessment Verdict the backup service should report.
+   * @returns The `database_backup` probe, if the aggregate ran it.
+   */
+  async function runWith(assessment: BackupAssessment) {
+    const { databaseBackupService } = await import('@/services/system/DatabaseBackupService.js');
+    const { healthCheckService } = await import('@/services/system/HealthCheckService.js');
+    vi.spyOn(databaseBackupService, 'assessFreshness').mockReturnValue(assessment);
+    const result = await healthCheckService.performHealthCheck();
+    return result.checks.find(check => check.name === 'database_backup');
+  }
+
+  it('runs the probe inside the aggregate', async () => {
+    const check = await runWith({ state: 'current', ageMs: HOUR_MS, staleAfterMs });
+
+    expect(check).toBeDefined();
+  });
+
+  it('passes when the newest snapshot is fresh', async () => {
+    const check = await runWith({ state: 'current', ageMs: HOUR_MS, staleAfterMs });
+
+    expect(check?.status).toBe('pass');
+    expect(check?.message).toContain('1h');
+  });
+
+  it('warns when the snapshot is older than the threshold', async () => {
+    const check = await runWith({ state: 'stale', ageMs: 13 * HOUR_MS, staleAfterMs });
+
+    expect(check?.status).toBe('warn');
+    expect(check?.message).toContain('13h');
+  });
+
+  it('warns before the first snapshot exists', async () => {
+    const check = await runWith({ state: 'missing', ageMs: null, staleAfterMs });
+
+    expect(check?.status).toBe('warn');
+    expect(check?.message).toBe('No database snapshot yet');
+  });
+
+  it('passes when backups are disabled on purpose', async () => {
+    const check = await runWith({ state: 'disabled', ageMs: null, staleAfterMs });
+
+    expect(check?.status).toBe('pass');
   });
 });
