@@ -7,6 +7,15 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.14.2] - 2026-12-08
+
+### Changed
+
+- `release.yml` now runs a `verify` job (manifest check, build, type-check, lint, format and the full test suite) before publishing; the Docker job `needs: verify`, so a tag can no longer ship code the CI gates would reject. The tag must also match `package.json`, and a release in progress is never cancelled.
+- `ci.yml` defaults `GITHUB_TOKEN` to `contents: read` and elevates per job, cancels superseded pull-request runs (never `main` pushes), and adds `dependency-review-action` to block pull requests that introduce a high or critical advisory.
+- `.husky/pre-commit` is no longer empty: it runs ESLint (with the Prettier rule) on the staged TypeScript under `src/`, so lint and formatting drift fail before the commit.
+- README describes the release verification, dependency review, pre-commit hook and the real test count.
+
 ## [10.14.1] - 2026-12-08
 
 ### Fixed

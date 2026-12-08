@@ -1,2 +1,14 @@
 #!/bin/sh
-# pre-commit: aquí van linters, tests, etc. (NO validación de mensaje)
+# Local quality gate: lint the TypeScript that is actually being committed.
+#
+# ESLint uses the repository config, which already fails on Prettier drift, so
+# this catches lint and formatting issues before they reach CI. The full gate
+# (type-check, full test suite, build) runs in CI to keep commits fast.
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR -- src orbit.ts | grep -E '\.ts$' || true)
+
+if [ -z "$staged" ]; then
+  exit 0
+fi
+
+printf '%s\n' "$staged" | tr '\n' '\0' | xargs -0 npx --no-install eslint --max-warnings 0 --

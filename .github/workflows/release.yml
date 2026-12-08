@@ -5,8 +5,59 @@ on:
     tags:
       - 'v*'
 
+# A tag is published once: never cancel a release that is already pushing
+# images to the registry.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
 jobs:
+  # A tag must never publish an image that the CI gates would reject. These are
+  # the same commands ci.yml runs on main, so a release cannot skip them.
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Verify the tag matches package.json
+        run: |
+          TAG_VERSION="${GITHUB_REF#refs/tags/v}"
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Tag v$TAG_VERSION does not match package.json version $PKG_VERSION"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg webp
+
+      - name: Verify command manifest is up to date
+        run: npm run commands:manifest:check
+
+      - name: Build project
+        run: npm run build
+
+      - name: Type-check, lint and format
+        run: npm run check
+
+      - name: Run the test suite
+        run: npm run test:coverage
+
   release:
+    needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: write
