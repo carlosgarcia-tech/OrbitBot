@@ -6,6 +6,16 @@ on:
   pull_request:
     branches: [main, develop]
 
+# Read-only by default; each job that needs more asks for it explicitly.
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request supersedes the previous run.
+# Pushes to main are never cancelled because they publish container images.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
@@ -78,6 +88,24 @@ jobs:
 
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+
+  dependency-review:
+    # Catches advisories in the dependencies a pull request adds or bumps,
+    # before they reach main. `npm audit` only sees what is already installed.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
 
   secret-scan:
     runs-on: ubuntu-latest

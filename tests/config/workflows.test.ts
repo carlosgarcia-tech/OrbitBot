@@ -66,7 +66,8 @@ describe('ci.yml pull-request image build', () => {
   });
 });
 
-describe('release.yml publishing', () => {  const release = readWorkflow('release.yml');
+describe('release.yml publishing', () => {
+  const release = readWorkflow('release.yml');
 
   it('creates the GitHub release idempotently', () => {
     // A release created manually (or by a previous run) must not fail the job.
@@ -78,5 +79,50 @@ describe('release.yml publishing', () => {  const release = readWorkflow('releas
 
   it('marks alpha and beta tags as prereleases', () => {
     expect(release).toMatch(/\*alpha\*\|\*beta\*\)\s*PRERELEASE="--prerelease"/);
+  });
+});
+
+describe('ci.yml workflow hygiene', () => {
+  const ci = readWorkflow('ci.yml');
+
+  it('keeps the token read-only unless a job asks for more', () => {
+    expect(ci).toMatch(/^permissions:\n {2}contents: read$/m);
+    // The publishing job still needs to push images.
+    expect(ci).toContain('packages: write');
+  });
+
+  it('cancels superseded pull-request runs but never main pushes', () => {
+    expect(ci).toContain('concurrency:');
+    expect(ci).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}");
+  });
+
+  it('blocks pull requests that add vulnerable dependencies', () => {
+    expect(ci).toContain('actions/dependency-review-action');
+    expect(ci).toContain('fail-on-severity: high');
+    expect(ci).toContain('comment-summary-in-pr: on-failure');
+  });
+});
+
+describe('release.yml verification gate', () => {
+  const release = readWorkflow('release.yml');
+
+  it('publishes only after the verification job passes', () => {
+    expect(release).toMatch(/^ {2}release:\n {4}needs: verify$/m);
+  });
+
+  it('runs the same gates as CI, not just the Docker build', () => {
+    expect(release).toContain('npm run commands:manifest:check');
+    expect(release).toContain('npm run build');
+    expect(release).toContain('npm run check');
+    expect(release).toContain('npm run test:coverage');
+  });
+
+  it('refuses to publish when the tag and package.json disagree', () => {
+    expect(release).toContain('does not match package.json version');
+    expect(release).toContain('exit 1');
+  });
+
+  it('does not cancel a release that is already publishing', () => {
+    expect(release).toContain('cancel-in-progress: false');
   });
 });
