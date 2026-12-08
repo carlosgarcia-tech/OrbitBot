@@ -12,6 +12,7 @@ import os from 'os';
 import { webhookService } from '../WebhookService.js';
 import { subBotDatabase } from '@/services/subbot/SubBotDatabase.js';
 import { healthCheckService } from '@/services/system/HealthCheckService.js';
+import { databaseBackupService } from '@/services/system/DatabaseBackupService.js';
 import { cacheManager } from '@/core/CacheManager.js';
 import {
   stickerMetricsHandler,
@@ -106,6 +107,7 @@ export function createSystemRouter(webhookToken: string): Router {
             external: memory.external,
           },
         },
+        backup: databaseBackupService.getStatus(),
       });
     } catch (error) {
       res.status(500).json({ error: String(error) });

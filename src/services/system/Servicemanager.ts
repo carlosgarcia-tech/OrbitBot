@@ -38,6 +38,7 @@ import { logger, logError } from '@/utils/logger.js';
 import { cleanupService } from './CleanupService.js';
 import { healthCheckService, AutoRestartService } from './HealthCheckService.js';
 import { sessionBackupService } from './SessionBackupService.js';
+import { databaseBackupService } from './DatabaseBackupService.js';
 import { persistenceService } from './PersistenceService.js';
 import { antiDeleteService } from './AntiDeleteService.js';
 import { ensureDatabaseInitialized } from '@/repositories/Database.js';
@@ -57,6 +58,7 @@ export class ServiceManager {
   public primeService!: PrimeService;
   public licenseService = licenseService;
   public sessionBackupService = sessionBackupService;
+  public databaseBackupService = databaseBackupService;
   public persistenceService = persistenceService;
 
   /**
@@ -118,6 +120,7 @@ export class ServiceManager {
       this.autoRestartService.start();
 
       await this.sessionBackupService.start();
+      await this.databaseBackupService.start();
 
       logger.debug('Servicios inicializados correctamente');
     } catch (error) {
@@ -209,6 +212,7 @@ export class ServiceManager {
       logger.info('Cerrando servicios...');
       cleanupService.stop();
       this.sessionBackupService.stop();
+      this.databaseBackupService.stop();
       this.autoRestartService.stop();
       persistenceService.stop();
       antiDeleteService.stop();

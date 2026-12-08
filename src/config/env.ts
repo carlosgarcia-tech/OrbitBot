@@ -170,6 +170,36 @@ const envSchema = z.object({
   /** MongoDB connection URI (required if DB_TYPE=mongodb) */
   DB_URI: z.string().optional(),
 
+  /** Automatic SQLite backups; enabled unless explicitly disabled. */
+  DB_BACKUP_ENABLED: z
+    .string()
+    .optional()
+    .transform(val => {
+      const cleaned = val?.trim().toLowerCase();
+      return cleaned !== 'false' && cleaned !== '0' && cleaned !== 'no';
+    }),
+  /** Hours between backups; clamped to 1-168 (one week). */
+  DB_BACKUP_INTERVAL_HOURS: z
+    .string()
+    .optional()
+    .transform(val => {
+      const hours = Number.parseInt(val ?? '', 10);
+      return Number.isFinite(hours) && hours >= 1 && hours <= 168 ? hours : 6;
+    }),
+  /** Backups kept on disk; clamped to 1-90. */
+  DB_BACKUP_RETENTION: z
+    .string()
+    .optional()
+    .transform(val => {
+      const keep = Number.parseInt(val ?? '', 10);
+      return Number.isFinite(keep) && keep >= 1 && keep <= 90 ? keep : 7;
+    }),
+  /** Directory for SQLite snapshots and the legacy JSON migration copies. */
+  DB_BACKUP_PATH: z
+    .string()
+    .optional()
+    .transform(val => val?.trim() || './data/backups'),
+
   /** Node environment: 'development' or 'production' */
   NODE_ENV: tolerantEnum(['development', 'production', 'test'] as const, 'development'),
 
