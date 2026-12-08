@@ -46,11 +46,18 @@ export class ProcessedMessagesRepository {
     return result !== null;
   }
 
-  /** Records a message as handled. INSERT OR REPLACE keeps it idempotent. */
+  /**
+   * Records a message as handled.
+   *
+   * `INSERT OR IGNORE` keeps the first timestamp: replaying the same ID must not
+   * move it forward in the retention window. Dedup is keyed by
+   * `(message_id, bot_id)` so two bots observing the same message each keep
+   * their own row.
+   */
   markProcessed(messageId: string, botId: string): void {
     const now = new Date().toISOString();
     getDatabase().query(
-      `INSERT OR REPLACE INTO processed_messages (message_id, bot_id, processed_at) VALUES (?, ?, ?)`,
+      `INSERT OR IGNORE INTO processed_messages (message_id, bot_id, processed_at) VALUES (?, ?, ?)`,
       { params: [messageId, botId, now] },
     );
   }
@@ -64,15 +71,15 @@ export class ProcessedMessagesRepository {
   }
 
   /**
-   * Prunes entries older than the given age.
+   * Prunes entries older than the given age for every bot.
+   * @param olderThanMs Retention window in milliseconds.
    * @returns Number of deleted rows.
    */
-  cleanOldProcessedMessages(botId: string, olderThanMs: number): number {
+  purgeOlderThan(olderThanMs: number): number {
     const cutoff = new Date(Date.now() - olderThanMs).toISOString();
-    const result = getDatabase().query(
-      'DELETE FROM processed_messages WHERE bot_id = ? AND processed_at < ?',
-      { params: [botId, cutoff] },
-    );
+    const result = getDatabase().query('DELETE FROM processed_messages WHERE processed_at < ?', {
+      params: [cutoff],
+    });
     return result?.changes ?? 0;
   }
 
