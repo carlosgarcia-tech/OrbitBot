@@ -7,6 +7,10 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `deploy.sh` can deploy the lean `core` image with `ORBIT_VARIANT=core`: local builds use the `core` target and production pulls the `core-<version>` tag published by CI. `DOCKER_TARGET` still allows debugging other Dockerfile stages, and the script warns that document commands are unavailable on the lean variant.
+
 ## [10.8.0] - 2026-12-08
 
 ### Added
