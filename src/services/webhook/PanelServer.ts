@@ -25,12 +25,15 @@ import { createSlotRouter } from './routers/SlotRouter.js';
 import { createModerationRouter } from './routers/ModerationRouter.js';
 import { createGroupRouter } from './routers/GroupRouter.js';
 import { isOriginAllowed, parseAllowedOrigins } from './corsPolicy.js';
+import { parseTrustProxy, type TrustProxySetting } from './trustProxy.js';
 
 export interface PanelConfig {
   port: number;
   host: string;
   webhookToken: string;
   allowedOrigins: string[];
+  /** Express `trust proxy` setting; `false` unless the operator opts in. */
+  trustProxy: TrustProxySetting;
   panelPath: string;
   callbackSecret?: string;
 }
@@ -52,6 +55,8 @@ export function buildDefaultConfig(): PanelConfig {
     // Empty means same-origin only; operators opt into cross-origin hosts with
     // an explicit comma-separated allow-list.
     allowedOrigins: parseAllowedOrigins(process.env.PANEL_ALLOWED_ORIGINS),
+    // Off by default: a direct connection already has a real client IP.
+    trustProxy: parseTrustProxy(process.env.PANEL_TRUST_PROXY),
     panelPath: process.env.PANEL_PATH || './panel',
     callbackSecret: process.env.PANEL_CALLBACK_SECRET,
   };
@@ -87,6 +92,8 @@ export class PanelServer {
       );
     }
     this.app = express();
+    // Must be set before the rate limiter reads `req.ip`.
+    this.app.set('trust proxy', this.config.trustProxy);
     this.setupMiddleware();
     this.setupRoutes();
     this.setupErrorHandling();
@@ -120,7 +127,8 @@ export class PanelServer {
     );
 
     this.app.use(express.json({ limit: '1mb' }));
-    this.app.use(express.urlencoded({ extended: true }));
+    // Same ceiling as JSON: form endpoints never receive large payloads.
+    this.app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
     const apiLimiter = rateLimit({
       windowMs: 15 * 60 * 1000,
