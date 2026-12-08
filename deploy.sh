@@ -15,7 +15,13 @@ set -e
 # y reinicia el daemon (systemctl restart docker).
 #
 # Variables de entorno soportadas: REDIS_IMAGE, REDIS_PULL_RETRIES,
-# REDIS_PULL_TIMEOUT, PANEL_BIND, PANEL_PORT.
+# REDIS_PULL_TIMEOUT, PANEL_BIND, PANEL_PORT, ORBIT_VARIANT y DOCKER_TARGET.
+#
+# ORBIT_VARIANT=core despliega la imagen ligera (sin LibreOffice, Poppler ni
+# PyMuPDF) construida desde el target `core` o descargada del tag `core-<versión>`
+# publicado por CI. Por defecto se usa `full`, que mantiene los comandos de
+# documentos. DOCKER_TARGET solo se necesita para depurar otras etapas del
+# Dockerfile; si se omite, se deriva de ORBIT_VARIANT.
 # ---------------------------------------------------------------------------
 # Single source of truth for the version: package.json (overridable as 2nd arg).
 PKG_VERSION=$(node -p "require('./package.json').version" 2>/dev/null || echo "8.3.0")
@@ -24,6 +30,18 @@ PKG_VERSION=$(node -p "require('./package.json').version" 2>/dev/null || echo "8
 # `PANEL_BIND=192.168.1.10 ./deploy.sh`.
 PANEL_BIND="${PANEL_BIND:-127.0.0.1}"
 PANEL_PORT="${PANEL_PORT:-3000}"
+ORBIT_VARIANT="${ORBIT_VARIANT:-full}"
+case "$ORBIT_VARIANT" in
+  full|core) ;;
+  *)
+    echo "  ORBIT_VARIANT debe ser 'full' o 'core' (recibido: $ORBIT_VARIANT)" >&2
+    exit 1
+    ;;
+esac
+# The full variant installs the office/PDF stack; core skips it.
+DEFAULT_DOCKER_TARGET="runner"
+[[ "$ORBIT_VARIANT" == "core" ]] && DEFAULT_DOCKER_TARGET="core"
+DOCKER_TARGET="${DOCKER_TARGET:-$DEFAULT_DOCKER_TARGET}"
 NEON_GREEN='\033[38;5;82m'
 MATRIX='\033[38;5;46m'
 ELECTRIC='\033[38;5;51m'
@@ -51,6 +69,8 @@ if [[ "$RAW_MODE" == "" ]]; then
   esac
 fi
 IMAGE="ghcr.io/carlosgarcia-tech/orbitbot:${VERSION}"
+# CI publishes the lean image as `core-<version>`, not as a bare version tag.
+[[ "$ORBIT_VARIANT" == "core" ]] && IMAGE="ghcr.io/carlosgarcia-tech/orbitbot:core-${VERSION}"
 # Imagen de Redis usada por el stack. Se puede sobreescribir, por ejemplo:
 #   REDIS_IMAGE=redis:7.2-alpine ./deploy.sh develop update
 #   REDIS_IMAGE=mirror.local/redis:7-alpine ./deploy.sh develop update
@@ -288,6 +308,8 @@ boot_screen() {
   printf "  ${GHOST}│${NC}  ${GHOST}dock${NC}  ${NEON_GREEN}%-24s${NC}  ${GHOST}time${NC}  ${DIM}%-12s${NC}${GHOST}│${NC}\n" \
     "v${_DOCKER}" "${_DATE:0:12}"
   printf "  ${GHOST}│${NC}  ${GHOST}img ${NC}  ${DIM}%-52s${NC}${GHOST}│${NC}\n" "${IMAGE:0:52}"
+  printf "  ${GHOST}│${NC}  ${GHOST}var ${NC}  ${NEON_YELLOW}%-24s${NC}  ${GHOST}target${NC}  ${DIM}%-12s${NC}${GHOST}│${NC}\n" \
+    "$ORBIT_VARIANT" "$DOCKER_TARGET"
   if $UPDATE_MODE; then
     local cur_ver
     cur_ver=$(docker inspect orbit --format '{{.Config.Image}}' 2>/dev/null \
@@ -364,7 +386,7 @@ acquire_image() {
     fi
     ok "Imagen ${NEON_ORANGE}${BOLD}${IMAGE}${NC} descargada del registro"
   else
-    if ! DOCKER_BUILDKIT=1 docker build -t "$IMAGE" .; then
+    if ! DOCKER_BUILDKIT=1 docker build --target "$DOCKER_TARGET" -t "$IMAGE" .; then
       fail "Could not build image ${IMAGE}"
     fi
     ok "Imagen ${NEON_ORANGE}${BOLD}${IMAGE}${NC} construida localmente"
@@ -651,6 +673,7 @@ case "${DEPLOY_ENV}" in
     echo -e "       production  → pull de la imagen del registry" >&2
     echo -e "       save-images → exportar alpine, redis y orbit a un .tgz" >&2
     echo -e "       load-images <archivo.tgz> → importar esas imágenes" >&2
+    echo -e "       ORBIT_VARIANT=core → imagen ligera (sin LibreOffice/Poppler/PyMuPDF)" >&2
     exit 1
     ;;
 esac
@@ -658,6 +681,9 @@ esac
 boot_screen
 ensure_docker
 ensure_env
+if [[ "$ORBIT_VARIANT" == "core" ]]; then
+  warn "Variante core: los comandos de documentos (LibreOffice, Poppler y PyMuPDF) no están disponibles"
+fi
 prefetch_images
 
 if $UPDATE_MODE; then
