@@ -19,7 +19,8 @@ import { dirname, join } from 'path';
 import { logger, logError } from '@/utils/logger.js';
 
 const DB_DIR = './storage/database';
-const DB_PATH: string = join(DB_DIR, 'orbit.db');
+/** Default SQLite file, also used by the backup and restore tooling. */
+export const DEFAULT_DATABASE_PATH: string = join(DB_DIR, 'orbit.db');
 
 export interface DatabaseConfig {
   /** File path of the database; defaults to ./storage/database/orbit.db. */
@@ -639,7 +640,7 @@ class DatabaseManager {
 
   private constructor(config: DatabaseConfig = {}) {
     this.config = {
-      path: DB_PATH,
+      path: DEFAULT_DATABASE_PATH,
       mustExist: false,
       ...config,
     };
@@ -661,7 +662,7 @@ class DatabaseManager {
     if (this._initialized) return;
 
     try {
-      const dbPath = this.config.path ?? DB_PATH;
+      const dbPath = this.config.path ?? DEFAULT_DATABASE_PATH;
 
       if (!existsSync(dbPath)) {
         if (this.config.mustExist) {
@@ -815,6 +816,23 @@ class DatabaseManager {
 
   isInitialized(): boolean {
     return this._initialized;
+  }
+
+  /**
+   * Writes a consistent snapshot of the live database to `destination`.
+   *
+   * `VACUUM INTO` reads through the current connection, so it includes every
+   * committed row and produces a defragmented file that can be opened directly.
+   * It refuses to overwrite an existing file, which makes timestamped backups
+   * the natural caller.
+   *
+   * @param destination Absolute or relative path of the new SQLite file.
+   * @throws Error when the database is not initialized.
+   * @throws SQLite errors (for example, destination already exists).
+   */
+  backupTo(destination: string): void {
+    if (!this.db) throw new Error('Database not initialized');
+    this.db.prepare('VACUUM INTO ?').run(destination);
   }
 
   isSQLite(): boolean {

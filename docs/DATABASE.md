@@ -122,6 +122,36 @@ GroupSettings {
 | `ai_sessions` | `src/services/external/AISessionStore.ts` (clave `chatJid::senderJid`) | `ConversationSession {chatJid, senderJid, history: AIMessage[{role, content}], createdAt, lastActivity}` | memoria de conversación con IA, persist periódica + TTL |
 | `game_state` | `src/services/rpg/GameStateService.ts` (clave única `'state'`) | `PersistedGameState {marketOffers[], userMissions[], activeCombats[], loans[], savedAt}` — auto-save cada 60s si hay cambios | mercado de jugadores, misiones diarias, combates activos, préstamos (`LoanService`, `TradeService`, `DailyMissionService`, `CombatService`, `MobService`) |
 
+### A.6. Backups y restauración de SQLite
+
+`DatabaseBackupService` escribe un snapshot consistente con `VACUUM INTO`
+(no copia el archivo a ciegas: incluye el WAL y defragmenta), lo valida con
+`PRAGMA integrity_check` y rota los más antiguos. Los snapshots viven en
+`data/backups/sqlite_backup_<timestamp>.db`.
+
+| Variable | Default | Efecto |
+|---|---|---|
+| `DB_BACKUP_ENABLED` | `true` | Apaga el servicio sin tocar el resto del bot. |
+| `DB_BACKUP_INTERVAL_HOURS` | `6` | Horas entre snapshots (1–168). |
+| `DB_BACKUP_RETENTION` | `7` | Snapshots conservados (1–90). |
+| `DB_BACKUP_PATH` | `./data/backups` | Directorio de destino. |
+
+Con `DB_TYPE=mongodb` el servicio no hace nada. El primer snapshot se toma al
+arrancar y el resto en el intervalo configurado.
+
+Restauración (siempre con el bot **parado**; el script conserva la base actual
+como `orbit.db.pre-restore_<timestamp>` y valida el snapshot antes de tocar
+nada):
+
+```bash
+npx tsx scripts/restore-db.ts --file data/backups/sqlite_backup_2026-12-08T19-00-00-000Z.db --yes
+# Opcional: --db storage/database/orbit.db
+```
+
+Tras restaurar, arrancar el bot y comprobar `GET /api/health`. Los backups de
+sesión (`session_backup_*`) siguen siendo independientes: recuperar la base no
+recupera las credenciales de WhatsApp, y viceversa.
+
 ---
 
 ## B. Stores JSON sueltos (`JsonFileStore`)
@@ -174,6 +204,7 @@ data/
 ├── temp/                    # efímero: downloads/, audio/, tmp de stickers/media
 ├── backups/
 │   ├── session_backup_*/    # backups rotativos de la sesión (5)
+│   ├── sqlite_backup_*.db   # snapshots de SQLite (7, cada 6 h)
 │   └── db_backup_*.json     # copia del database.json legacy al migrar (máx 5)
 ├── antidelete.json          # config antidelete
 ├── anticall.json            # config anticall

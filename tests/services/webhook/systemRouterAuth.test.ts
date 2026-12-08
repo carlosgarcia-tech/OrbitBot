@@ -12,6 +12,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import express from 'express';
 import type { Server } from 'http';
 import { createSystemRouter } from '../../../src/services/webhook/routers/SystemRouter.js';
+import { healthCheckService } from '../../../src/services/system/HealthCheckService.js';
+import type { HealthCheckResult } from '../../../src/services/system/HealthCheckService.js';
 import { subBotDatabase } from '../../../src/services/subbot/SubBotDatabase.js';
 import { cacheManager } from '../../../src/core/CacheManager.js';
 
@@ -136,5 +138,26 @@ describe('system router authentication', () => {
 
     expect(response.status).toBe(200);
     expect(body.cache).toEqual({ size: 5, hits: 4, misses: 1 });
+  });
+
+  it('reports the last database backup in /health/detailed', async () => {
+    const health: HealthCheckResult = {
+      healthy: true,
+      status: 'healthy',
+      timestamp: new Date(0).toISOString(),
+      uptime: 1,
+      checks: [],
+      summary: { total: 0, passed: 0, failed: 0, warnings: 0 },
+      alerts: [],
+    };
+    vi.spyOn(healthCheckService, 'performHealthCheck').mockResolvedValue(health);
+
+    const response = await fetch(`${baseUrl}/api/health/detailed`, {
+      headers: { 'x-api-token': PANEL_TOKEN },
+    });
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.backup).toEqual({ lastBackupPath: null, lastBackupAt: null });
   });
 });
