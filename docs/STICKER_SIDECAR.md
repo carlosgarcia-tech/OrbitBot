@@ -177,6 +177,14 @@ the cooldown where every request goes straight to TS.
   of rungs is re-encoded by Rust in the background.
   - `STICKER_SHADOW_RATE` (0–1, default `0.01`) sets the sampling rate.
   - `STICKER_SHADOW_SSIM=true` adds the ffmpeg SSIM pass (off by default).
+- `STICKER_ENGINE=canary`: routes `STICKER_CANARY_PERCENT` (0–100, default `5`)
+  of the requests to Rust and keeps the rest on TS. Every failed Rust request
+  falls back to TS individually and records its reason, so the canary never
+  sends a broken sticker.
+  - Rollout: `5` → `50` → `100`, changing the variable and restarting between
+    steps. Watch the `byEngine` split and the fallback rate at
+    `GET /api/metrics/stickers`.
+  - A `STICKER_CANARY_PERCENT=100` behaves like `rust`; `0` keeps TS.
 - `STICKER_SIDECAR_PATH` overrides binary discovery. Without it, Node checks
   `native/target/release/orbit-sticker`, `native/target/debug/orbit-sticker`
   and `bin/orbit-sticker` under the working directory and the app root.
@@ -230,7 +238,8 @@ per-engine split.
 
 `GET /api/metrics/stickers` adds:
 
-- `engine`: `requested`, `active`, `fallback`, `shadow` and `reason`.
+- `engine`: `requested`, `active`, `fallback`, `shadow`, `canary`,
+  `canaryPercent` and `reason`.
 - `sidecar`: availability, path, build, last error and cooldown.
 - `fallback`: count, rate and a per-code breakdown.
 - `shadow`: sample count, failures, size-ratio p50/p95/max, SSIM p50/p95 and

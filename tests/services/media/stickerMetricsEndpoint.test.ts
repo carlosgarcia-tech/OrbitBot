@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/config/env.js', () => ({
   env: {
     STICKER_ENGINE: 'ts',
+    STICKER_CANARY_PERCENT: 5,
     STICKER_SIDECAR_PATH: undefined,
     STICKER_SHADOW_RATE: 0.01,
     STICKER_SHADOW_SSIM: false,
@@ -55,7 +56,7 @@ describe('GET /api/metrics/stickers', () => {
     expect(response.status).toBe(200);
     expect(body).toMatchObject({
       sampleCount: 0,
-      engine: { requested: 'ts', active: 'ts', fallback: false },
+      engine: { requested: 'ts', active: 'ts', fallback: false, canary: false, canaryPercent: 5 },
       failure: { count: 0, rate: 0 },
     });
     expect(body.durationMs).toEqual({ p50: 0, p95: 0, p99: 0, max: 0 });

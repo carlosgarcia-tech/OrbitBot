@@ -48,6 +48,7 @@ import {
   getStickerEngineStatus,
   isRustStickerEngineAvailable,
   resolveStickerEngine,
+  selectStickerEngine,
   setRustStickerEngineAvailable,
   type StickerEngineMode,
   type StickerEngineStatus,
@@ -505,6 +506,7 @@ export class StickerService {
     if (sources.length === 0) throw new Error('AUDIO_STICKER_ENCODE_FAILED');
 
     const status = this.engineStatus();
+    const engine = selectStickerEngine(status);
     const request = {
       dir,
       frames: sources,
@@ -515,7 +517,7 @@ export class StickerService {
     };
 
     const result = await encodeWithFallback(
-      status.active === 'rust' ? sidecarStickerEncoder : null,
+      engine === 'rust' ? sidecarStickerEncoder : null,
       img2webpStickerEncoder,
       request,
       {
