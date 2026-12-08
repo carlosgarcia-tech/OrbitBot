@@ -23,20 +23,28 @@ interface MiddlewareCacheOptions {
   maxSize: number;
   /** Entry lifetime in milliseconds. */
   ttlMs: number;
+  /**
+   * Whether reading an entry restarts its TTL. Defaults to true for caches
+   * keyed by an external lifetime; mute entries set it false so a chatty user
+   * cannot keep an expired mute alive by reading it.
+   */
+  updateAgeOnGet?: boolean;
 }
 
 /** Generic bounded cache wrapper; values are stored untyped for reuse. */
 export class MiddlewareCache {
   private cache: LRUCache<string, {}>;
-  private readonly ttlMs: number;
 
   constructor(options: MiddlewareCacheOptions) {
-    this.ttlMs = options.ttlMs;
     this.cache = new LRUCache<string, {}>({
       max: options.maxSize,
       ttl: options.ttlMs,
-      updateAgeOnGet: true,
+      updateAgeOnGet: options.updateAgeOnGet ?? true,
       allowStale: false,
+      // lru-cache defaults to performance.now(), which fake timers cannot
+      // advance because the module captures the real object at import time.
+      // Date.now() is what starts already use and keeps TTLs testable.
+      perf: Date,
     });
   }
 
@@ -68,6 +76,18 @@ export class MiddlewareCache {
     }
   }
 
+  /**
+   * Drops every entry whose key ends with `suffix`. Cache keys are usually
+   * `${chatJid}:${userJid}`, so user-wide invalidation needs the suffix form.
+   */
+  invalidateBySuffix(suffix: string): void {
+    for (const key of this.cache.keys()) {
+      if (key.endsWith(suffix)) {
+        this.cache.delete(key);
+      }
+    }
+  }
+
   clear(): void {
     this.cache.clear();
   }
@@ -85,23 +105,19 @@ export class MiddlewareCacheManager {
   readonly userMuted: MiddlewareCache;
   /** Resolved permissions. Short TTL, so demotions take effect quickly. */
   readonly userPermissions: MiddlewareCache;
-  /** Per-group admin-only flag. */
-  readonly onlyAdminMode: MiddlewareCache;
 
   private constructor() {
     this.userMuted = new MiddlewareCache({
       maxSize: 500,
       ttlMs: 24 * 60 * 60 * 1000,
+      // A positive entry expires at the mute's remaining time; refreshing it
+      // on every message would extend the mute for as long as the user talks.
+      updateAgeOnGet: false,
     });
 
     this.userPermissions = new MiddlewareCache({
       maxSize: 300,
       ttlMs: 60 * 1000,
-    });
-
-    this.onlyAdminMode = new MiddlewareCache({
-      maxSize: 200,
-      ttlMs: 30 * 1000,
     });
   }
 
@@ -113,18 +129,18 @@ export class MiddlewareCacheManager {
   }
 
   invalidateGroup(groupJid: string): void {
-    this.onlyAdminMode.invalidateByPrefix(groupJid + ':');
+    this.userMuted.invalidateByPrefix(groupJid + ':');
   }
 
   invalidateUser(userJid: string): void {
-    this.userMuted.invalidateByPrefix(userJid + ':');
-    this.userPermissions.invalidateByPrefix(userJid + ':');
+    // Mute keys are `${chatJid}:${userJid}`, so the user is the suffix.
+    this.userMuted.invalidateBySuffix(':' + userJid);
+    this.userPermissions.invalidateBySuffix(':' + userJid);
   }
 
   invalidateAll(): void {
     this.userMuted.clear();
     this.userPermissions.clear();
-    this.onlyAdminMode.clear();
   }
 
   clear(): void {

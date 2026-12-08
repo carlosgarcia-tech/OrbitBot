@@ -40,7 +40,6 @@ import { AntiSpamService } from '@/services/system/AntiSpamService.js';
 import { subBotManager } from '@/services/subbot/SubBotManager.js';
 import { rateLimitService } from '@/services/system/RateLimitService.js';
 import { listaManager } from '@/services/game/ListaManager.js';
-import { PinVerificationMiddleware } from '@/middlewares/PinVerificationMiddleware.js';
 import { RealTimeMessageProcessor } from './RealTimeMessageProcessor.js';
 import { MainMessagePipeline } from './MainMessagePipeline.js';
 import { clientEventHandlers } from './ClientEventHandlers.js';
@@ -164,11 +163,9 @@ export class WhatsAppClient {
       { middleware: new RegistrationMiddleware(), priority: 1, canRunParallel: false },
       { middleware: new MuteMiddleware(), priority: 3, canRunParallel: false },
       { middleware: new LoggerMiddleware(), priority: 3, canRunParallel: true },
-      {
-        middleware: new PinVerificationMiddleware(),
-        priority: 3,
-        canRunParallel: true,
-      },
+      // PIN confirmation runs as a guard in MainMessagePipeline before a
+      // command is resolved; registering it here as parallel was dead code,
+      // because a parallel middleware does not receive the real `next`.
       // ValidationMiddleware rejects the command when the context does not
       // apply (wrong chat type, disabled command). It cannot be parallel:
       // a parallel middleware runs concurrently, so its `return` would not

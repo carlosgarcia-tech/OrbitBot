@@ -81,4 +81,33 @@ describe('MuteMiddleware', () => {
     expect(ctx.sock.sendMessage).not.toHaveBeenCalled();
     expect(next).toHaveBeenCalledTimes(1);
   });
+
+  it('caches the negative verdict so the next message skips the database', async () => {
+    mockManager.moderationService.getMuteInfo.mockResolvedValue(null);
+
+    await middleware.execute(ctx, next);
+    await middleware.execute(ctx, next);
+
+    expect(mockManager.moderationService.getMuteInfo).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledTimes(2);
+  });
+
+  it('re-reads the database after the user cache is invalidated', async () => {
+    mockManager.moderationService.getMuteInfo.mockResolvedValue(null);
+    await middleware.execute(ctx, next);
+
+    middlewareCache.invalidateUser(SENDER);
+    await middleware.execute(ctx, next);
+
+    expect(mockManager.moderationService.getMuteInfo).toHaveBeenCalledTimes(2);
+  });
+
+  it('treats an already expired mute as not muted', async () => {
+    mockManager.moderationService.getMuteInfo.mockResolvedValue({ expiresAt: Date.now() - 1 });
+
+    await middleware.execute(ctx, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(middlewareCache.userMuted.get(`${GROUP}:${SENDER}`)).toEqual({ value: false });
+  });
 });

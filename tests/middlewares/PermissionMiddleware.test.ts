@@ -188,17 +188,18 @@ describe('PermissionMiddleware', () => {
       expect(mockNext).toHaveBeenCalled();
     });
 
-    it('should consult getOnlyAdmin and cache the value per group', async () => {
+    it('delegates admin-only lookup to GroupService, which caches per group', async () => {
       const registryGet = vi.fn().mockReturnValue(createCommand());
       middleware = new PermissionMiddleware({ get: registryGet } as never);
 
       const first = createCtx();
       await middleware.execute(first, mockNext);
-      // Second execution for the same group must hit the cache.
+      // The service call happens per execution; GroupService owns the cache,
+      // so this middleware must not keep a second copy that nobody invalidates.
       const second = createCtx();
       await middleware.execute(second, mockNext);
 
-      expect(mockGetOnlyAdmin).toHaveBeenCalledTimes(1);
+      expect(mockGetOnlyAdmin).toHaveBeenCalledTimes(2);
       expect(mockGetOnlyAdmin).toHaveBeenCalledWith(GROUP_JID);
       expect(mockNext).toHaveBeenCalledTimes(2);
     });

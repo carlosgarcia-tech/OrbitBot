@@ -309,24 +309,65 @@ describe('GroupService', () => {
     });
   });
 
-  describe('getAllGroups & getActiveGroups', () => {
-    it('should get all groups', async () => {
-      const groups = [createMockGroup(), createMockGroup()];
-      vi.mocked(mockDb.getAll).mockResolvedValueOnce(groups);
+  describe('cache', () => {
+    it('serves a second read from memory without touching the database', async () => {
+      vi.mocked(mockDb.get).mockResolvedValue(createMockGroup({ jid: 'cached@g.us' }));
 
-      const result = await groupService.getAllGroups();
+      await groupService.getGroup('cached@g.us');
+      const second = await groupService.getGroup('cached@g.us');
 
-      expect(result).toHaveLength(2);
+      expect(second.jid).toBe('cached@g.us');
+      expect(mockDb.get).toHaveBeenCalledTimes(1);
     });
 
-    it('should get active groups', async () => {
-      const groups = [createMockGroup({ isActive: true }), createMockGroup({ isActive: false })];
-      vi.mocked(mockDb.find).mockResolvedValueOnce([groups[0]]);
+    it('drops the cached copy after an update so the next read is fresh', async () => {
+      vi.mocked(mockDb.get).mockResolvedValueOnce(createMockGroup({ name: 'Before' }));
+      await groupService.getGroup('write@g.us');
 
-      const result = await groupService.getActiveGroups();
+      await groupService.updateGroup('write@g.us', { name: 'After' });
 
-      expect(result).toHaveLength(1);
-      expect(result[0].isActive).toBe(true);
+      vi.mocked(mockDb.get).mockResolvedValueOnce(createMockGroup({ name: 'After' }));
+      const fresh = await groupService.getGroup('write@g.us');
+
+      expect(fresh.name).toBe('After');
+      expect(mockDb.get).toHaveBeenCalledTimes(2);
+    });
+
+    it('drops the cached copy after a settings toggle', async () => {
+      const group = createMockGroup();
+      vi.mocked(mockDb.get).mockResolvedValue(group);
+      await groupService.getGroup('toggle@g.us');
+
+      await groupService.setOnlyAdmin('toggle@g.us', true);
+      await groupService.getGroup('toggle@g.us');
+
+      expect(mockDb.get).toHaveBeenCalledTimes(2);
+    });
+
+    it('creates the default row once when the group is unknown', async () => {
+      vi.mocked(mockDb.get).mockResolvedValue(null);
+
+      const first = await groupService.getGroup('new@g.us');
+      const second = await groupService.getGroup('new@g.us');
+
+      expect(second).toBe(first);
+      expect(mockDb.set).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts a command without flushing and keeps the cached stats in sync', async () => {
+      vi.mocked(mockDb.get).mockResolvedValue(
+        createMockGroup({
+          jid: 'count@g.us',
+          stats: { totalMessages: 2, totalCommands: 3 },
+        }),
+      );
+
+      await groupService.incrementCommandCount('count@g.us');
+
+      expect(mockDb.flush).not.toHaveBeenCalled();
+      const cached = await groupService.getGroup('count@g.us');
+      expect(cached.stats.totalCommands).toBe(4);
+      expect(mockDb.get).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -8,6 +8,7 @@
 
 import type { IDatabase } from '../database/Database';
 import { normalizeJid } from '../PermissionService.js';
+import { middlewareCache } from '../../middlewares/MiddlewareCache.js';
 
 export interface ModerationAction {
   userId: string;
@@ -158,6 +159,8 @@ export class ModerationService {
 
     await this.db.set(this.MUTES_COLLECTION, muteKey, muteRecord);
     await this.db.flush();
+    // A cached "not muted" verdict must not outlive the mute that contradicts it.
+    middlewareCache.invalidateUser(normalizedUserId);
 
     await this.logAction({
       userId: normalizedUserId,
@@ -181,6 +184,7 @@ export class ModerationService {
 
     await this.db.delete(this.MUTES_COLLECTION, muteKey);
     await this.db.flush();
+    middlewareCache.invalidateUser(normalizedUserId);
     return true;
   }
 
