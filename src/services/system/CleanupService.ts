@@ -14,6 +14,11 @@
 
 import { serviceManager } from './Servicemanager.js';
 import { retentionRepository } from '@/repositories/RetentionRepository.js';
+import {
+  STICKER_SNAPSHOT_RETENTION_MS,
+  stickerMetricsRepository,
+} from '@/repositories/StickerMetricsRepository.js';
+import { stickerMetricsHistory } from '@/services/media/stickerMetricsHistory.js';
 import { logger, logError } from '@/utils/logger.js';
 
 export class CleanupService {
@@ -103,6 +108,7 @@ export class CleanupService {
       }
 
       this.runRetention();
+      this.persistStickerMetrics();
 
       if (removedCount > 0) {
         logger.info(`🧹 Limpieza completada: ${removedCount} usuario(s) eliminado(s)`);
@@ -135,6 +141,24 @@ export class CleanupService {
   }
 
   /**
+   * Stores one sticker-metrics snapshot and drops expired ones.
+   *
+   * Runs in its own try/catch: a missing analytics row must not abort the user
+   * and licence cleanup. An empty window records nothing.
+   */
+  private persistStickerMetrics(): void {
+    try {
+      const inserted = stickerMetricsHistory.capture();
+      const removed = stickerMetricsRepository.purge(Date.now() - STICKER_SNAPSHOT_RETENTION_MS);
+      if (inserted !== null || removed > 0) {
+        logger.debug(`[Cleanup] sticker metrics: snapshot=${inserted ?? 'none'} purged=${removed}`);
+      }
+    } catch (error) {
+      logError('[CleanupService] Error persistiendo métricas de stickers:', error);
+    }
+  }
+
+  /**
    * Runs the sweep immediately on demand (owner command / panel action).
    * @returns Number of users removed.
    */
@@ -157,6 +181,7 @@ export class CleanupService {
 
     logger.info(`🧹 Limpieza manual completada: ${removedCount} usuario(s) eliminado(s)`);
     this.runRetention();
+    this.persistStickerMetrics();
     return removedCount;
   }
 

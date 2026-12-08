@@ -1466,6 +1466,31 @@
         </div>
         <div id="stickerShadow"><div class="empty-state">No shadow samples</div></div>
       </div>
+      <div class="section">
+        <div class="section-header">
+          <h3 class="section-title">Canary history (last 7 days)</h3>
+        </div>
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Captured</th>
+                <th>Mode</th>
+                <th>Ops</th>
+                <th>Rust / TS</th>
+                <th>p95</th>
+                <th>Fallback</th>
+                <th>Failures</th>
+              </tr>
+            </thead>
+            <tbody id="stickerHistoryBody">
+              <tr>
+                <td colspan="7" class="empty-state">Loading…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
     <div id="tab-moderation" class="tab-content">
@@ -2028,9 +2053,54 @@
         renderStickerCards(data);
         renderStickerTable(data);
         renderStickerShadow(data.shadow);
+        await loadStickerHistory();
       } catch (err) {
         console.error('Stickers error:', err);
       }
+    }
+
+    async function loadStickerHistory() {
+      try {
+        const res = await apiFetch('/api/metrics/stickers/history?hours=168');
+        if (!res.ok) {
+          console.error('[panel] sticker history failed:', res.status, res.statusText);
+          return;
+        }
+        const data = await res.json();
+        renderStickerHistory(data.snapshots || []);
+      } catch (err) {
+        console.error('Sticker history error:', err);
+      }
+    }
+
+    function renderStickerHistory(snapshots) {
+      const body = document.getElementById('stickerHistoryBody');
+      if (!body) return;
+      if (!snapshots.length) {
+        body.innerHTML =
+          '<tr><td colspan="7" class="empty-state">No snapshots yet (one per hourly cleanup)</td></tr>';
+        return;
+      }
+      body.innerHTML = snapshots
+        .slice()
+        .reverse()
+        .map(snapshot => {
+          const mode = snapshot.canaryPercent
+            ? `${snapshot.engine} ${snapshot.canaryPercent}%`
+            : snapshot.engine;
+          return `
+            <tr>
+              <td>${new Date(snapshot.capturedAt).toLocaleString()}</td>
+              <td>${escapeHtml(mode)}</td>
+              <td>${snapshot.sampleCount}</td>
+              <td>${snapshot.rustCount} / ${snapshot.tsCount}</td>
+              <td>${formatMs(snapshot.durationP95)}</td>
+              <td>${formatPercent(snapshot.fallbackRate)} (${snapshot.fallbackCount})</td>
+              <td>${formatPercent(snapshot.failureRate)} (${snapshot.failureCount})</td>
+            </tr>
+          `;
+        })
+        .join('');
     }
 
     function renderStickerCards(data) {

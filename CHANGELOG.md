@@ -7,6 +7,10 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Sticker metrics history: the hourly cleanup stores one `sticker_metrics_snapshots` row per active hour (engine, canary percentage, p50/p95/p99, fallback, failures and the Rust/TS split), prunes it after 30 days and exposes it at `GET /api/metrics/stickers/history?hours=168`. The panel's Stickers tab renders the last 7 days so the 5 → 50 → 100 canary rollout survives restarts.
+
 ## [10.10.0] - 2026-12-08
 
 ### Added

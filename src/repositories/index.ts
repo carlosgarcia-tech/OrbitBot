@@ -20,6 +20,7 @@ import {
   ProcessedMessagesRepository,
 } from './ProcessedMessagesRepository.js';
 import { retentionRepository, RetentionRepository } from './RetentionRepository.js';
+import { stickerMetricsRepository, StickerMetricsRepository } from './StickerMetricsRepository.js';
 
 export {
   initializeDatabase,
@@ -34,6 +35,8 @@ export {
   ProcessedMessagesRepository,
   retentionRepository,
   RetentionRepository,
+  stickerMetricsRepository,
+  StickerMetricsRepository,
 };
 
 export type { SubBotRecord, CreateSubBotInput, UpdateSubBotInput } from './SubBotRepository.js';
@@ -44,6 +47,10 @@ export type {
 } from './RuntimeStateRepository.js';
 export type { ProcessedMessageRecord } from './ProcessedMessagesRepository.js';
 export type { RetentionResult } from './RetentionRepository.js';
+export type {
+  StickerMetricsSnapshotInput,
+  StickerMetricsSnapshotRecord,
+} from './StickerMetricsRepository.js';
 
 let _initialized = false;
 

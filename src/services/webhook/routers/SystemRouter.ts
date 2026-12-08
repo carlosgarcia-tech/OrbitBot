@@ -13,7 +13,10 @@ import { webhookService } from '../WebhookService.js';
 import { subBotDatabase } from '@/services/subbot/SubBotDatabase.js';
 import { healthCheckService } from '@/services/system/HealthCheckService.js';
 import { cacheManager } from '@/core/CacheManager.js';
-import { stickerMetricsHandler } from '@/services/media/stickerMetricsEndpoint.js';
+import {
+  stickerMetricsHandler,
+  stickerMetricsHistoryHandler,
+} from '@/services/media/stickerMetricsEndpoint.js';
 import type { WhatsAppClient } from '@/core/Client.js';
 import { requireApiToken } from './auth.js';
 
@@ -205,6 +208,7 @@ export function createSystemRouter(webhookToken: string): Router {
 
   /** Sticker pipeline latency, CPU, RSS, engine split and fallbacks. */
   router.get('/metrics/stickers', stickerMetricsHandler);
+  router.get('/metrics/stickers/history', stickerMetricsHistoryHandler);
 
   router.get('/metrics/realtime', (_req: Request, res: Response) => {
     const stats = getClient()?.getStats();
