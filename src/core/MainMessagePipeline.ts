@@ -267,6 +267,9 @@ export class MainMessagePipeline {
             messageId,
             () => this.processCommand(message, messageId),
             plan.lane,
+            // Sequential commands are serialized per chat, so one slow group
+            // cannot hold up every other conversation.
+            message.key.remoteJid ?? undefined,
           );
         }
         this.maybeLogStats();
