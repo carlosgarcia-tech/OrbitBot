@@ -13,6 +13,12 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 - Sticker sidecar canary: `STICKER_ENGINE=canary` sends `STICKER_CANARY_PERCENT` (default 5%) of the audio-sticker encodes to Rust and keeps the rest on TypeScript, with per-request fallback and the real engine split in `/api/metrics/stickers`. Raise the percentage from 5 to 50 to 100 without changing code.
 
+## [10.9.0] - 2026-12-08
+
+### Added
+
+- `deploy.sh` can deploy the lean `core` image with `ORBIT_VARIANT=core`: local builds use the `core` target and production pulls the `core-<version>` tag published by CI. `DOCKER_TARGET` still allows debugging other Dockerfile stages, and the script warns that document commands are unavailable on the lean variant.
+
 ## [10.8.0] - 2026-12-08
 
 ### Added
