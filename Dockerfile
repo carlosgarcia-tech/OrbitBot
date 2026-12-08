@@ -32,7 +32,29 @@ COPY tsconfig.json ./
 COPY src/ ./src/
 RUN npm run build && npm prune --omit=dev
 
-FROM node:24-bookworm-slim AS runner
+# Runtime payload, assembled from the build outputs and the repository assets.
+# Keeping it in its own stage lets both images copy the same files without
+# shipping src/ or the dev dependencies.
+FROM node:24-bookworm-slim AS app
+
+WORKDIR /app
+
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY tsconfig.json ./
+COPY package.json ./
+COPY panel/ ./panel/
+COPY data/ ./data/
+COPY --from=rust-build /native/target/release/orbit-sticker ./bin/orbit-sticker
+COPY --from=rust-build /native/target/release/orbit-tts ./bin/orbit-tts
+COPY data/assets/ ./static/assets/
+
+RUN mkdir -p orbitsession data/temp logs
+
+# Shared operating system layer. The office/PDF stack is deliberately absent:
+# only document commands use it, so `core` ships this layer as-is and `runner`
+# adds the optional stack on top.
+FROM node:24-bookworm-slim AS system
 
 LABEL org.opencontainers.image.title="OrbitBot IA"
 LABEL org.opencontainers.image.authors="Carlos Garcia"
@@ -40,16 +62,14 @@ LABEL org.opencontainers.image.licenses="MIT"
 
 WORKDIR /app
 
-RUN apt-get update \
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     ca-certificates \
     ffmpeg \
     webp \
     python3 \
     python3-pip \
-    libreoffice-writer \
-    libreoffice-impress \
-    poppler-utils \
     libcairo2 \
     libpango1.0-0 \
     libgif7 \
@@ -74,9 +94,6 @@ RUN pip3 install --no-cache-dir --timeout 120 --retries 10 --break-system-packag
 # every site (YouTube, Facebook…) write cookies into TikTok's file.
 RUN printf -- '--impersonate chrome\n--extractor-retries 3\n' > /etc/yt-dlp.conf
 
-RUN pip3 install --no-cache-dir --timeout 120 --retries 10 \
-    pymupdf --break-system-packages
-
 ENV TZ=America/Mexico_City
 
 RUN groupadd --system --gid 1001 orbit \
@@ -85,22 +102,6 @@ RUN groupadd --system --gid 1001 orbit \
     && chown -R orbit:orbit /home/orbit/.cache \
     && chmod 777 /var/cache/fontconfig \
     && fc-cache -f
-
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/dist ./dist
-COPY tsconfig.json ./
-COPY package.json ./
-COPY panel/ ./panel/
-COPY data/ ./data/
-COPY --from=rust-build /native/target/release/orbit-sticker ./bin/orbit-sticker
-COPY --from=rust-build /native/target/release/orbit-tts ./bin/orbit-tts
-
-COPY data/assets/ ./static/assets/
-
-RUN mkdir -p orbitsession data/temp logs \
-    && chown -R orbit:orbit /app
-
-USER orbit
 
 # Build arguments for environment customization
 ARG USE_REDIS=false
@@ -126,3 +127,36 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
     CMD curl -f http://localhost:3000/api/health || exit 1
 
 CMD ["node", "dist/orbit.js", "qr"]
+
+# Lean image: no LibreOffice, no Poppler, no PyMuPDF. Document conversion
+# commands fail here; messaging, media, stickers, TTS and the panel work the
+# same. Build it with `docker build --target core`.
+FROM system AS core
+
+COPY --from=app /app /app
+
+RUN chown -R orbit:orbit /app
+
+USER orbit
+
+# Default image, and what docker-compose builds: core plus the office/PDF stack.
+# Installing the extras before copying the app keeps source changes from
+# invalidating a ~1 GB layer of LibreOffice packages.
+FROM system AS runner
+
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    libreoffice-writer \
+    libreoffice-impress \
+    poppler-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pip3 install --no-cache-dir --timeout 120 --retries 10 \
+    pymupdf --break-system-packages
+
+COPY --from=app /app /app
+
+RUN chown -R orbit:orbit /app
+
+USER orbit
