@@ -579,6 +579,35 @@ const MIGRATIONS: Migration[] = [
         ON mutes(expiresAt);
     `,
   },
+  {
+    version: 29,
+    name: 'create_sticker_metrics_snapshots',
+    up: `
+      -- The canary needs evidence that survives restarts. One row per hourly
+      -- snapshot keeps the 5 -> 50 -> 100 rollout auditable without storing
+      -- every sticker.
+      CREATE TABLE IF NOT EXISTS sticker_metrics_snapshots (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        captured_at INTEGER NOT NULL,
+        engine TEXT NOT NULL,
+        canary_percent INTEGER NOT NULL,
+        sample_count INTEGER NOT NULL,
+        duration_p50 REAL NOT NULL,
+        duration_p95 REAL NOT NULL,
+        duration_p99 REAL NOT NULL,
+        failure_count INTEGER NOT NULL,
+        failure_rate REAL NOT NULL,
+        fallback_count INTEGER NOT NULL,
+        fallback_rate REAL NOT NULL,
+        rust_count INTEGER NOT NULL,
+        ts_count INTEGER NOT NULL,
+        output_p95 INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_sticker_snapshots_captured
+        ON sticker_metrics_snapshots(captured_at);
+    `,
+  },
 ];
 
 export interface QueryResult {

@@ -227,6 +227,9 @@ Rules:
 4. After a rollback, the parity harness must reproduce the failing fixture
    before the flag is enabled again.
 
+The step-by-step rollout, thresholds and abort criteria are in
+[`CANARY_RUNBOOK.md`](./CANARY_RUNBOOK.md).
+
 ---
 
 ## 9. Observability
@@ -244,6 +247,19 @@ per-engine split.
 - `fallback`: count, rate and a per-code breakdown.
 - `shadow`: sample count, failures, size-ratio p50/p95/max, SSIM p50/p95 and
   hash-equality rate.
+
+`GET /api/metrics/stickers/history?hours=168` returns the persisted hourly
+snapshots (oldest first, 7 days by default, `hours` capped at 720):
+
+- `capturedAt`, `engine`, `canaryPercent`, `sampleCount`.
+- `durationP50`, `durationP95`, `durationP99`, `outputP95`.
+- `rustCount`, `tsCount`, `fallbackCount`, `fallbackRate`, `failureCount`,
+  `failureRate`.
+
+The hourly cleanup stores one row when the window has samples and prunes rows
+older than 30 days, so a multi-day 5 → 50 → 100 rollout can be compared after a
+restart. Idle hours store nothing. The panel's **Canary history** table renders
+the last 7 days.
 
 The endpoint is served by the web panel (`PANEL_PORT`, default `3000`)
 under the existing `PANEL_WEBHOOK_TOKEN` gate, and the panel's **Stickers**
