@@ -5,6 +5,21 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **Sequential commands are serialized per chat.** A slow economy, moderation or group-settings command no longer stalls every other conversation; the lane keeps strict FIFO order inside each chat and still caps how many chats run such commands at once (4).
+
+### Fixed
+
+- `processed_messages` is keyed by `(message_id, bot_id)`. With `message_id` alone, the second bot to see a message replaced the first bot's dedup row, so one of them could replay commands after a reconnect.
+- Added the missing indexes for moderation history (`userId`/`groupId` + `timestamp`), active mutes per group and the `(bot_id, processed_at)` dedup lookup.
+
+### Added
+
+- Table retention in the hourly sweep: dedup entries older than 7 days and moderation history older than 90 days are pruned, so the database no longer grows with traffic forever.
+
 ## [10.7.0] - 2026-12-07
 
 ### Added
