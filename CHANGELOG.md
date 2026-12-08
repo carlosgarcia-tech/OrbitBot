@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Lean `core` Docker image (`:core`, `:core-<version>`) without LibreOffice, Poppler and PyMuPDF: about 1 GB smaller, enough for messaging, media, stickers, TTS and the panel. `docker build --target core` builds it locally; the default target is still the full image used by `docker-compose.yml`.
+- CI now publishes an SPDX SBOM, scans committed secrets with gitleaks, audits the Rust dependencies with `cargo audit` and builds both Docker targets on every pull request.
+
+### Changed
+
+- CI runs the test suite once with coverage instead of twice; the thresholds in `vitest.config.ts` fail the job when coverage drops.
+
 ## [10.7.0] - 2026-12-07
 
 ### Added
