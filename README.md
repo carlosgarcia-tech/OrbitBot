@@ -1,6 +1,6 @@
 # OrbitBot - latest version
 
-A production-grade WhatsApp automation system built with TypeScript — featuring 300+ commands across 15 categories, 20 service modules, a middleware pipeline that every message traverses, multi-instance SubBot orchestration, and a test suite of ~1300 unit and end-to-end tests that run in CI.
+A production-grade WhatsApp automation system built with TypeScript — featuring 300+ commands across 15 categories, 20 service modules, a middleware pipeline that every message traverses, multi-instance SubBot orchestration, and a test suite of ~1800 unit and end-to-end tests that run in CI.
 
 [![CI](https://github.com/carlosgarcia-tech/OrbitBot/actions/workflows/ci.yml/badge.svg)](https://github.com/carlosgarcia-tech/OrbitBot/actions/workflows/ci.yml)
 [![Code coverage](https://codecov.io/gh/carlosgarcia-tech/OrbitBot/branch/main/graph/badge.svg)](https://codecov.io/gh/carlosgarcia-tech/OrbitBot)
@@ -221,7 +221,7 @@ OrbitBot/
 │   └── utils/                  # prefix matching, caching, logger, helpers
 │
 ├── tests/                      # Vitest: unit + e2e (harness with FakeWASocket)
-├── .github/workflows/          # CI: build, lint, typecheck, test, e2e, docker
+├── .github/workflows/          # CI gates + verified container releases
 ├── docker-compose.yml
 └── package.json
 ```
@@ -462,12 +462,16 @@ Prefix: the configured `BOT_PREFIX` plus `.` and `!` are always accepted (longes
 The suite mixes unit tests (services, middlewares, commands) with true end-to-end tests of the message pipeline: a `FakeWASocket` is injected through the single connection seam (`WASocketFactory`), the real client boots with real middlewares and the real command registry, and assertions are made on the messages the bot "sends".
 
 ```bash
-npm test                  # everything (~1300 tests)
+npm test                  # everything (~1800 tests)
 npx vitest run tests/e2e/ # only the pipeline e2e
 npm run test:coverage     # coverage report
 ```
 
-CI (GitHub Actions) runs build, lint, typecheck, unit+coverage and a dedicated e2e job on every push/PR; the Docker image build is gated on all of them.
+CI (GitHub Actions) runs build, lint, typecheck, unit+coverage, e2e, Rust and
+Docker gates on every push/PR, and blocks pull requests that add a dependency
+with a high or critical advisory. The same verification runs again on a release
+tag before any image is published, so a tag can never ship code the gates would
+reject. Locally, the `pre-commit` hook lints the staged TypeScript.
 
 ---
 
