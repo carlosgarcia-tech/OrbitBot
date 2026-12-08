@@ -30,6 +30,9 @@ RUN --mount=type=cache,target=/root/.npm,sharing=locked npm ci
 # The prune afterwards drops the compiler and test tooling from the runtime layer.
 COPY tsconfig.json ./
 COPY src/ ./src/
+# npm run build regenerates the command manifest first, and that script lives in
+# scripts/; without it the image build fails before tsc ever runs.
+COPY scripts/ ./scripts/
 RUN npm run build && npm prune --omit=dev
 
 # Runtime payload, assembled from the build outputs and the repository assets.
