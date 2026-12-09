@@ -27,6 +27,8 @@ const STATS_LOG_INTERVAL_MS = 300000;
 export interface CommandMetricsEntry {
   command: string;
   count: number;
+  /** Sum of every run, in milliseconds (kept so the panel can show totals). */
+  totalTime: number;
   avgTime: number;
   errors: number;
 }
@@ -79,7 +81,8 @@ export class PipelineMetrics {
     return Array.from(this.commandMetrics.entries()).map(([command, data]) => ({
       command,
       count: data.count,
-      avgTime: Math.round(data.totalTime / data.count),
+      totalTime: data.totalTime,
+      avgTime: data.count > 0 ? Math.round(data.totalTime / data.count) : 0,
       errors: data.errors,
     }));
   }

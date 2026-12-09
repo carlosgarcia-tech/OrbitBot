@@ -2020,15 +2020,16 @@
         const tbody = document.getElementById('commandsBody');
         const commands = (data.commands || []).slice(0, 30);
         if (commands.length > 0) {
+          const millis = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
           tbody.innerHTML = commands
             .map(
               cmd => `
           <tr>
             <td><code style="color: var(--primary)">/${escapeHtml(cmd.name)}</code></td>
-            <td>${cmd.count}</td>
-            <td>${cmd.totalTime}ms</td>
-            <td>${cmd.avgTime}ms</td>
-            <td>${cmd.errors > 0 ? '<span class="badge badge-danger">' + cmd.errors + '</span>' : '0'}</td>
+            <td>${millis(cmd.count)}</td>
+            <td>${millis(cmd.totalTime)}ms</td>
+            <td>${millis(cmd.avgTime)}ms</td>
+            <td>${cmd.errors > 0 ? '<span class="badge badge-danger">' + millis(cmd.errors) + '</span>' : '0'}</td>
           </tr>
         `,
             )
@@ -2299,12 +2300,18 @@
         const groupsList = document.getElementById('groupsList');
         if (data.groups?.length > 0) {
           groupsList.innerHTML = data.groups
-            .map(
-              g => `
+            .map(g => {
+              const displayName =
+                g.name && !['group', 'grupo'].includes(String(g.name).toLowerCase())
+                  ? g.name
+                  : g.jid;
+              const meta =
+                displayName === g.jid ? '' : `<div class="group-meta">${escapeHtml(g.jid)}</div>`;
+              return `
           <div class="group-item">
             <div>
-              <div class="group-name">${escapeHtml(g.name)}</div>
-              <div class="group-meta">${escapeHtml(g.jid)}</div>
+              <div class="group-name">${escapeHtml(displayName)}</div>
+              ${meta}
             </div>
             <div class="group-settings">
               ${g.welcome ? '<span class="badge badge-info">Welcome</span>' : ''}
@@ -2315,8 +2322,8 @@
               ${!g.isActive ? '<span class="badge badge-danger">Inactive</span>' : ''}
             </div>
           </div>
-        `,
-            )
+        `;
+            })
             .join('');
         } else {
           groupsList.innerHTML = '<div class="empty-state">No registered groups</div>';

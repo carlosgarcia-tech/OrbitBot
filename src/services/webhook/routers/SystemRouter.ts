@@ -169,25 +169,17 @@ export function createSystemRouter(webhookToken: string): Router {
 
   router.get('/commands/metrics', (_req: Request, res: Response) => {
     const client = getClient();
-    const metrics = client?.getStats()?.commandMetrics || new Map();
-    const commands: Array<{
-      name: string;
-      count: number;
-      totalTime: number;
-      errors: number;
-      avgTime: number;
-    }> = [];
-    (metrics as Map<string, { count: number; totalTime: number; errors: number }>).forEach(
-      (data, name) => {
-        commands.push({
-          name,
-          count: data.count,
-          totalTime: data.totalTime,
-          errors: data.errors,
-          avgTime: data.count > 0 ? Math.round(data.totalTime / data.count) : 0,
-        });
-      },
-    );
+    // The pipeline exposes an array of entries (`command`, `count`, `totalTime`,
+    // `avgTime`, `errors`); treating it as a Map used to yield numeric names and
+    // undefined totals in the dashboard.
+    const metrics = client?.getStats()?.commandMetrics ?? [];
+    const commands = metrics.map(entry => ({
+      name: entry.command,
+      count: entry.count,
+      totalTime: entry.totalTime,
+      errors: entry.errors,
+      avgTime: entry.avgTime,
+    }));
     commands.sort((a, b) => b.count - a.count);
     const clientStats = client?.getStats();
     res.json({

@@ -16,11 +16,13 @@ import { startTestServer, type TestServer } from './serverHarness.js';
 
 const PANEL_TOKEN = 'panel-test-token';
 
-const { groupServiceMock } = vi.hoisted(() => ({
+const { groupServiceMock, resolveName } = vi.hoisted(() => ({
   groupServiceMock: {
     getAllGroups: vi.fn(),
     getGroup: vi.fn(),
+    updateGroup: vi.fn(),
   },
+  resolveName: vi.fn<(jid: string) => Promise<string | null>>(),
 }));
 
 vi.mock('../../../src/services/system/Servicemanager.js', () => ({
@@ -30,7 +32,7 @@ vi.mock('../../../src/services/system/Servicemanager.js', () => ({
 let server: TestServer;
 
 beforeAll(async () => {
-  server = await startTestServer('/api/groups', createGroupRouter(PANEL_TOKEN));
+  server = await startTestServer('/api/groups', createGroupRouter(PANEL_TOKEN, resolveName));
 });
 
 afterAll(async () => {
@@ -39,6 +41,8 @@ afterAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resolveName.mockReset();
+  resolveName.mockResolvedValue(null);
   Object.assign(serviceManager, { groupService: groupServiceMock });
 });
 
@@ -126,6 +130,47 @@ describe('GET /api/groups', () => {
 
     expect(response.status).toBe(500);
     await expect(response.json()).resolves.toEqual({ error: 'Error: db down' });
+  });
+
+  it('resolves a generic group name through WhatsApp and persists it', async () => {
+    groupServiceMock.getAllGroups.mockResolvedValue([
+      createMockGroup({ jid: 'family@g.us', name: 'Group' }),
+    ]);
+    resolveName.mockResolvedValue('Familia García');
+
+    const response = await fetch(`${server.baseUrl}/api/groups`, authorized);
+    const body = (await response.json()) as { groups: Array<{ name: string }> };
+
+    expect(body.groups[0].name).toBe('Familia García');
+    expect(resolveName).toHaveBeenCalledWith('family@g.us');
+    expect(groupServiceMock.updateGroup).toHaveBeenCalledWith('family@g.us', {
+      name: 'Familia García',
+    });
+  });
+
+  it('keeps the stored name when the lookup fails or returns a placeholder', async () => {
+    groupServiceMock.getAllGroups.mockResolvedValue([
+      createMockGroup({ jid: 'one@g.us', name: 'Group' }),
+      createMockGroup({ jid: 'two@g.us', name: '' }),
+    ]);
+    resolveName.mockResolvedValueOnce('Grupo').mockRejectedValueOnce(new Error('socket down'));
+
+    const response = await fetch(`${server.baseUrl}/api/groups`, authorized);
+    const body = (await response.json()) as { groups: Array<{ name: string }> };
+
+    expect(response.status).toBe(200);
+    expect(body.groups.map(g => g.name)).toEqual(['Group', '']);
+    expect(groupServiceMock.updateGroup).not.toHaveBeenCalled();
+  });
+
+  it('does not query WhatsApp for groups that already have a real name', async () => {
+    groupServiceMock.getAllGroups.mockResolvedValue([
+      createMockGroup({ jid: 'named@g.us', name: 'Los Panas' }),
+    ]);
+
+    await fetch(`${server.baseUrl}/api/groups`, authorized);
+
+    expect(resolveName).not.toHaveBeenCalled();
   });
 });
 

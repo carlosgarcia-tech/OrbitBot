@@ -26,6 +26,35 @@ import { createModerationRouter } from './routers/ModerationRouter.js';
 import { createGroupRouter } from './routers/GroupRouter.js';
 import { isOriginAllowed, parseAllowedOrigins } from './corsPolicy.js';
 import { parseTrustProxy, type TrustProxySetting } from './trustProxy.js';
+import { cacheManager } from '@/core/CacheManager.js';
+import type { WhatsAppClient } from '@/core/Client.js';
+
+function getClient(): WhatsAppClient | undefined {
+  return (global as { client?: WhatsAppClient }).client;
+}
+
+/**
+ * Resolves a group subject through the live socket.
+ *
+ * The panel runs inside the bot process, so the same cached metadata the
+ * commands use is available here. Without a socket (tests, early boot) the
+ * router keeps the name it already has.
+ *
+ * @param jid Group JID.
+ * @returns The WhatsApp subject, or null when it cannot be resolved.
+ */
+async function resolveGroupSubject(jid: string): Promise<string | null> {
+  const sock = getClient()?.getSocket();
+  if (!sock) return null;
+
+  try {
+    const metadata = await cacheManager.getGroupMetadataSafe(sock, jid);
+    return metadata?.subject ?? null;
+  } catch (error) {
+    logError('[PanelServer] group subject lookup', error);
+    return null;
+  }
+}
 
 export interface PanelConfig {
   port: number;
@@ -161,7 +190,7 @@ export class PanelServer {
     this.app.use('/api/slot', createSlotRouter(this.config.webhookToken));
     this.app.use('/api/slots', createSlotRouter(this.config.webhookToken));
     this.app.use('/api/moderation', createModerationRouter(this.config.webhookToken));
-    this.app.use('/api/groups', createGroupRouter(this.config.webhookToken));
+    this.app.use('/api/groups', createGroupRouter(this.config.webhookToken, resolveGroupSubject));
   }
 
   private setupErrorHandling(): void {
