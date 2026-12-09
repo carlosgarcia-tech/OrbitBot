@@ -453,6 +453,8 @@ See [.env.example](.env.example) for the complete annotated list.
 
 OrbitBot has 300+ commands in 15 categories. Every command declares `name`, `aliases`, `usage`, `examples`, `cooldown` and permissions in its own file. A static test enforces that names and aliases are globally unique in both directions, so what `.help` shows is what runs.
 
+`.menu` doubles as a personal card: it sends the sender's profile picture and lists their name, WhatsApp `@username` (when WhatsApp exposes it), a tappable phone mention, role, level, XP and wallet. `!profile` renders a phone-screen card with the avatar, identity, role pill, stat tiles and level progress.
+
 | Domain             | Examples                                                                 |
 | ------------------ | ------------------------------------------------------------------------ |
 | System             | `.ping`, `.status`, `.health`, `.sysstats`, `.clearcache`                |

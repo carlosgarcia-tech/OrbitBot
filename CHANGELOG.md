@@ -7,6 +7,18 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.16.0] - 2026-12-09
+
+### Added
+
+- `.menu` (`.help`) now shows the sender's full profile next to the profile picture: name, WhatsApp `@username` when exposed, a tappable phone mention, role, level, XP and wallet. The mention uses the participant JID, so WhatsApp highlights it and opens the profile.
+- Contact sync events (`contacts.upsert` / `contacts.update`) feed the `ContactsCache` username and LID→phone maps, for both the main bot and SubBots. A partial sync event never erases a name or username stored by a previous one.
+- Shared `getUserRole` helper used by `.menu` and `!profile`, replacing the private copy in `ProfileCommand`.
+
+### Changed
+
+- `!profile` is now a phone screen: a 720×1280 rendered device with a status bar, cover, avatar, name, WhatsApp username, phone, role pill, three stat tiles, a level progress bar and an account section. The caption adds the same identity data and keeps the detailed economy, RPG and rewards sections.
+
 ## [10.15.1] - 2026-12-09
 
 ### Fixed
