@@ -42,6 +42,14 @@ describe('TikTokApi', () => {
     expect(() => api.mediaUrl({}, '720')).toThrow(/enlace de video/);
   });
 
+  it('resolves the audio-only URL and rejects payloads without sound', () => {
+    const api = new TikTokApi();
+
+    expect(api.audioUrl({ music: '/music/s.mp3' })).toBe('https://www.tikwm.com/music/s.mp3');
+    expect(api.audioUrl({ music: 'https://cdn.test/s.mp3' })).toBe('https://cdn.test/s.mp3');
+    expect(() => api.audioUrl({})).toThrow(/enlace de audio/);
+  });
+
   it('streams the CDN body to disk and rejects non-2xx responses', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tiktok-api-'));
     const file = path.join(dir, 'media.mp4');
