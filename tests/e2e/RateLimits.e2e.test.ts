@@ -1,7 +1,7 @@
 /**
  * RateLimits.e2e.test.ts
  *
- * Pipeline rate limits (MainMessagePipeline.checkRateLimits) with the real bot
+ * Pipeline rate limits (CommandExecutor.checkRateLimits) with the real bot
  * and the real anti-spam services:
  *
  *   - AntiSpamService: 3 messages/second and 20 per minute (with a 5-minute

@@ -2,7 +2,7 @@
  * PinVerificationMiddleware.ts
  *
  * Owner PIN confirmation for destructive commands (eval/exec/grant/
- * setowner/restart). Runs as a GUARD inside MainMessagePipeline.runGuards —
+ * setowner/restart). Runs as a GUARD inside MessageGuards.run —
  * NOT as a chain middleware — because only guards see messages without a
  * resolved command, and a bare 6-digit code resolves to no command.
  *

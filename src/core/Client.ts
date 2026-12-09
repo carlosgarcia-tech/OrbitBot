@@ -43,24 +43,10 @@ import { listaManager } from '@/services/game/ListaManager.js';
 import { RealTimeMessageProcessor } from './RealTimeMessageProcessor.js';
 import { MainMessagePipeline } from './MainMessagePipeline.js';
 import { clientEventHandlers } from './ClientEventHandlers.js';
-import type { IMiddleware } from '@/types/index.js';
+import type { MiddlewareConfig } from './pipeline/types.js';
 
 declare global {
   var client: WhatsAppClient | undefined;
-}
-
-/**
- * Entry in the middleware chain.
- *
- * `priority` orders execution (lower runs first) and `canRunParallel` marks
- * middlewares that are pure observers: the pipeline batches consecutive
- * parallel ones and awaits them together, so they must never call `next()`
- * to stop the chain themselves.
- */
-interface MiddlewareConfig {
-  middleware: IMiddleware;
-  priority: number;
-  canRunParallel: boolean;
 }
 
 /**
@@ -163,7 +149,7 @@ export class WhatsAppClient {
       { middleware: new RegistrationMiddleware(), priority: 1, canRunParallel: false },
       { middleware: new MuteMiddleware(), priority: 3, canRunParallel: false },
       { middleware: new LoggerMiddleware(), priority: 3, canRunParallel: true },
-      // PIN confirmation runs as a guard in MainMessagePipeline before a
+      // PIN confirmation runs as a guard in the pipeline guard chain before a
       // command is resolved; registering it here as parallel was dead code,
       // because a parallel middleware does not receive the real `next`.
       // ValidationMiddleware rejects the command when the context does not
@@ -211,16 +197,16 @@ export class WhatsAppClient {
   }
 
   private setupPipeline(sock: WASocket): void {
-    this.pipeline = new MainMessagePipeline(
+    this.pipeline = new MainMessagePipeline({
       sock,
-      this.middlewares,
-      this.antiSpam,
-      this.messageProcessor,
-      this.stats,
-      this.commandMetrics,
-      this.mainBotId,
-      () => this.logStats(),
-    );
+      middlewares: this.middlewares,
+      antiSpam: this.antiSpam,
+      messageProcessor: this.messageProcessor,
+      stats: this.stats,
+      commandMetrics: this.commandMetrics,
+      mainBotId: this.mainBotId,
+      logStats: () => this.logStats(),
+    });
     this.pipeline.registerListeners();
 
     sock.ev.on('group-participants.update', update => {

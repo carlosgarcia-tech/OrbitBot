@@ -221,16 +221,16 @@ const createPipeline = (overrides: PipelineOverrides = {}) => {
   };
   const logStats = vi.fn();
 
-  const pipeline = new MainMessagePipeline(
-    sock as unknown as WASocket,
-    overrides.middlewares ?? [],
-    antiSpam as unknown as AntiSpamService,
-    messageProcessor as unknown as RealTimeMessageProcessor,
+  const pipeline = new MainMessagePipeline({
+    sock: sock as unknown as WASocket,
+    middlewares: overrides.middlewares ?? [],
+    antiSpam: antiSpam as unknown as AntiSpamService,
+    messageProcessor: messageProcessor as unknown as RealTimeMessageProcessor,
     stats,
     commandMetrics,
-    overrides.mainBotId ?? null,
+    mainBotId: overrides.mainBotId ?? null,
     logStats,
-  );
+  });
   pipeline.registerListeners();
 
   const fire = (event: string, payload: unknown): void => {
@@ -716,6 +716,32 @@ describe('MainMessagePipeline', () => {
       await flush();
 
       expect(sock.groupParticipantsUpdate).toHaveBeenCalledWith(GROUP_JID, [SENDER_JID], 'remove');
+    });
+
+    it('falls back to deleting when kick mode is on but the bot is not admin', async () => {
+      mockGetBlockedLinkInfo.mockReturnValue({ ...blockedResult, action: 'kick' });
+      const { fire, sock } = createPipeline();
+      const msg = makeGroupMessage('mira https://chat.whatsapp.com/abc');
+
+      fireUpsert(fire, msg);
+      await flush();
+
+      expect(sock.groupParticipantsUpdate).not.toHaveBeenCalled();
+      expect(sock.sendMessage).toHaveBeenCalledWith(GROUP_JID, { delete: msg.key });
+      expect(cacheManager.hasProcessedMessage(String(msg.key.id))).toBe(true);
+    });
+
+    it('exempts owners from antilink moderation', async () => {
+      mockGetBlockedLinkInfo.mockReturnValue(blockedResult);
+      mockIsOwner.mockReturnValue(true);
+      const { fire, sock } = createPipeline();
+      const msg = makeGroupMessage('mira https://chat.whatsapp.com/abc');
+
+      fireUpsert(fire, msg);
+      await flush();
+
+      expect(sock.sendMessage).not.toHaveBeenCalledWith(GROUP_JID, { delete: msg.key });
+      expect(cacheManager.hasProcessedMessage(String(msg.key.id))).toBe(true);
     });
 
     it('exempts group admins from antilink moderation', async () => {

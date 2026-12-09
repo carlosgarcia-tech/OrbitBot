@@ -200,7 +200,8 @@ OrbitBot/
 │   ├── core/                   # Client bootstrap and message machinery
 │   │   ├── Client.ts           #   WhatsAppClient: wiring + lifecycle
 │   │   ├── AuthManager.ts      #   session/QR/pairing, reconnect policy, ping
-│   │   ├── MainMessagePipeline.ts  # guards, rate limits, command resolution
+│   │   ├── MainMessagePipeline.ts  # listener wiring + dispatch to pipeline stages
+│   │   ├── pipeline/           #   inbound gate, classifier, guards, executor, metrics
 │   │   ├── MessageContext.ts   #   per-message typed context
 │   │   ├── CommandRegistry.ts  #   name/alias maps + lazy plugin resolution
 │   │   ├── PluginLoader.ts     #   auto-discovery of command files

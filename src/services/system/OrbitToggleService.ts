@@ -68,7 +68,7 @@ export class OrbitToggleService {
   /**
    * Unified toggle guard for the MAIN bot pipeline.
    *
-   * This is the ONLY gate for the main path — MainMessagePipeline.runGuards
+   * This is the ONLY gate for the main path — MessageGuards.run
    * runs it for every group message (command or not) before the middleware
    * chain, which no longer repeats the check.
    *

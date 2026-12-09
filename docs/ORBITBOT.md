@@ -19,7 +19,8 @@ npm run dev          → tsx watch src/index.ts   (sin supervisor, banner en ind
 5. `panelServer.start()` → **el panel se levanta ANTES de conectar a WhatsApp**, para que el dashboard nunca dependa de la conexión (QR/pairing pueden tardar).
 6. `client.initialize()` → conexión de Baileys del bot principal → dentro se lanza `subBotManager.initialize()` (relanza los subbots activos).
 
-**Procesamiento de mensajes (`src/core/MainMessagePipeline.ts`):**
+**Procesamiento de mensajes (`src/core/MainMessagePipeline.ts` + `src/core/pipeline/`):**
+- `InboundMessageGate`: filtros baratos (propios, duplicados, eco pre-arranque) y efectos laterales (contactos, media, reacciones, audio, anti-delete). `MessageClassifier` elige comando/no-comando y lane; `MessageGuards` ejecuta mute/orbit/antilink/quiz/mention/PIN; `CommandExecutor` aplica rate limits, disponibilidad y ejecución.
 - Dos colas con concurrencia controlada (`RealTimeMessageProcessor`): **secuencial** (FIFO estricto, para comandos que mutan estado: economía, moderación) y **paralela** (cap 5, para lecturas y descargas de media).
 - Cada comando tiene `cooldown` opcional y `timeout` (default 30s; los comandos de descarga de media usan 180s). El timeout es **soft**: el pipeline deja de esperar pero el comando sigue en background y entrega su resultado igual.
 - Cadenas de middlewares: AutoRegister → Mute → Logger → Validation → Permission → AntiSpam → Cooldown, más guards de grupo (antilink, antispam, orbit toggle…).
@@ -271,7 +272,7 @@ Un **subbot** es otro número de WhatsApp (una segunda sesión de Baileys) opera
 
 ### 4.4 Procesamiento de mensajes
 
-- El bot principal usa `MainMessagePipeline` (completo: antilink, antidelete, resúmenes, PIN, MediaGroupBuffer).
+- El bot principal usa `MainMessagePipeline` como orquestador (`InboundMessageGate`, `MessageGuards`, `CommandExecutor`; completo: antilink, antidelete, resúmenes, PIN, MediaGroupBuffer).
 - Los subbots usan `SubBotMessageHandler` con su propia cadena de middlewares (mismos pasos, un `AntiSpamService` por instancia).
 - Ejecutan **prácticamente todos los comandos del `commandRegistry` global** (mismo catálogo que el principal), con `MessageContext` marcado como `subbot<slot>`.
 - Filtros propios:

@@ -9,7 +9,7 @@
  *
  * Chain ordering and the parallel/sequential distinction are configured in
  * Client.initialize (priority + canRunParallel) and executed by
- * MainMessagePipeline.executeWithMiddlewares.
+ * pipeline/MiddlewareChain.
  *
  * @author **Carlos G**
  * @github carlosgarcia-tech

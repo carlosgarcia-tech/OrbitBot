@@ -206,7 +206,7 @@ describe('Command name and alias uniqueness', () => {
         const label = `${relativeFile(file)} [${cmd.name}]`;
         expect(cmd.name, `${label}: name vacío`).not.toBe('');
         // Multi-word names allowed: the pipeline resolves `!r cuadri` via
-        // fullCommand (2 words max, see MainMessagePipeline.resolveAndExecute)
+        // fullCommand (2 words max, see CommandExecutor.resolveAndExecute)
         expect(cmd.name, `${label}: el name debe ser minúsculas`).toBe(cmd.name.toLowerCase());
         expect(cmd.name, `${label}: el name solo puede tener [a-z0-9_- ]`).toMatch(
           /^[a-z0-9_-]+(?: [a-z0-9_-]+)?$/,

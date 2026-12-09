@@ -7,6 +7,14 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.14.5] - 2026-12-08
+
+### Changed
+
+- `MainMessagePipeline` is now an orchestrator. Inbound filtering and side effects live in `pipeline/InboundMessageGate`, the guard chain in `pipeline/MessageGuards`, command resolution and execution in `pipeline/CommandExecutor`, the middleware chain in `pipeline/MiddlewareChain`, and stats in `pipeline/PipelineMetrics`; no file carries more than one responsibility.
+- `pipeline/MessageClassifier` owns the command/non-command decision and lane choice, and `pipeline/CommandResolver` owns the registry/lazy-loader lookup that classification and execution previously duplicated.
+- Behaviour is unchanged: the existing pipeline tests are the characterization suite. Added direct tests for `CommandResolver` and `PipelineMetrics`, plus antilink characterisation for the kick-fallback and owner exemption.
+
 ## [10.14.4] - 2026-12-08
 
 ### Added
