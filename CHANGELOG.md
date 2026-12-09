@@ -7,6 +7,21 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.15.1] - 2026-12-09
+
+### Fixed
+
+- Panel command table: `GET /api/commands/metrics` now reads the pipeline's `CommandMetricsEntry[]` as an array. Rows show the real command name and timings instead of numeric keys (`/0`), `undefinedms` and `null`; each entry exposes `totalTime` and `avgTime` is `0` (not `NaN`) for commands that never ran.
+- Panel groups: names created as the generic `"Group"` are resolved once from WhatsApp group metadata, persisted in `GroupService`, and reused on later reads. When the lookup fails or returns a placeholder, the panel keeps the stored name and falls back to the JID instead of showing `"Group"`.
+
+### Changed
+
+- `./deploy.sh develop update` reuses a persistent BuildKit cache in `data/.docker-cache`, so a deploy stops re-downloading packages already fetched. The Dockerfile now keeps apt lists, pip wheels and the cargo registry/git checkouts across builds and runs `npm ci` with `--prefer-offline`. The first build populates the cache; opt out with `ORBIT_BUILD_CACHE=0` or relocate it with `ORBIT_BUILD_CACHE_DIR`.
+
+### Added
+
+- Regression tests for the deploy build cache, the Dockerfile cache mounts and the panel command/group payloads.
+
 ## [10.15.0] - 2026-12-09
 
 ### Added
