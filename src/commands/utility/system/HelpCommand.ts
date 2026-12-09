@@ -17,6 +17,9 @@ import { primeService } from '@/services/system/PrimeService.js';
 import { logError, logger } from '@/utils/logger.js';
 import { findAssetFile } from '@/utils/assetHelper.js';
 import { ImageHelper } from '@/utils/ImageHelper.js';
+import { contactsCache } from '@/utils/ContactsCache.js';
+import { formatNumber, getUserRole } from '@/utils/helpers.js';
+import type { User } from '@/services/database/UserService.js';
 import axios from 'axios';
 
 const charset: Record<string, string> = {
@@ -118,14 +121,28 @@ export class HelpCommand extends Command {
         ? await primeService.getGroupName(ctx.sock, ctx.chat.jid)
         : 'ORBIT';
 
-    let userData, progress;
+    let userData: Pick<User, 'name' | 'level' | 'money' | 'isBanned' | 'isOwner'>;
+    let progress: { currentXP: number; requiredXP: number };
     try {
       userData = await serviceManager.userService.getUser(ctx.sender.jid);
       progress = await serviceManager.levelService.getLevelProgress(ctx.sender.jid);
     } catch {
-      userData = { level: 0, xp: 0, name: ctx.sender.pushName || 'Usuario' };
+      userData = {
+        level: 0,
+        money: 0,
+        name: ctx.sender.pushName || 'Usuario',
+        isBanned: false,
+        isOwner: false,
+      };
       progress = { currentXP: 0, requiredXP: 100 };
     }
+
+    // WhatsApp usernames arrive through contact sync; the phone is shown as a
+    // mention so tapping it opens the sender's profile.
+    const username = contactsCache.getUsername(ctx.sender.jid);
+    const phoneNumber =
+      contactsCache.getPhone(ctx.sender.jid) ?? ctx.sender.jid.split('@')[0].split(':')[0];
+    const role = getUserRole(userData);
 
     const commandsByCategory = new Map<CommandCategory, typeof allCommands>();
     allCommands.forEach(cmd => {
@@ -141,8 +158,12 @@ export class HelpCommand extends Command {
 
     let menu = `⧼⋆꙳• *REGISTRO ${botName}* ⋆꙳•⧽\n\n`;
     menu += `> 🪐 ɴᴏᴍʙʀᴇ   » ${userData.name}\n`;
+    if (username) menu += `> 🆔 ᴜꜱᴇʀɴᴀᴍᴇ » @${username}\n`;
+    menu += `> 📱 ᴛᴇʟÉꜰᴏɴᴏ » @${phoneNumber}\n`;
+    menu += `> 🏅 ʀᴏʟ      » ${role}\n`;
     menu += `> 🪐 ɴɪᴠᴇʟ     » ${userData.level}\n`;
     menu += `> ⚡ ᴇxᴘ        » ${progress.currentXP} / ${progress.requiredXP}\n`;
+    menu += `> 💰 ᴅɪɴᴇʀᴏ   » $${formatNumber(userData.money)}\n`;
     menu += `> 🌐 ᴍᴏᴅᴏ      » ${isPrime ? 'Prime' : 'Público'}\n`;
     menu += `> ⏳ ᴀᴄᴛɪᴠᴏ   » ${uptime}\n`;
     menu += `> 👥 ᴜꜱᴜᴀʀɪᴏꜱ » 1\n\n`;
@@ -260,15 +281,23 @@ export class HelpCommand extends Command {
       if (imageBuffer) {
         await ctx.sock.sendMessage(
           ctx.chat.jid,
-          { image: imageBuffer, caption: text },
+          { image: imageBuffer, caption: text, mentions: [ctx.sender.jid] },
           { quoted: ctx.message },
         );
       } else {
-        await ctx.sock.sendMessage(ctx.chat.jid, { text }, { quoted: ctx.message });
+        await ctx.sock.sendMessage(
+          ctx.chat.jid,
+          { text, mentions: [ctx.sender.jid] },
+          { quoted: ctx.message },
+        );
       }
     } catch (error) {
       logError('Error enviando menú:', error);
-      await ctx.sock.sendMessage(ctx.chat.jid, { text }, { quoted: ctx.message });
+      await ctx.sock.sendMessage(
+        ctx.chat.jid,
+        { text, mentions: [ctx.sender.jid] },
+        { quoted: ctx.message },
+      );
     }
   }
 

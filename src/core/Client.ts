@@ -43,6 +43,7 @@ import { listaManager } from '@/services/game/ListaManager.js';
 import { RealTimeMessageProcessor } from './RealTimeMessageProcessor.js';
 import { MainMessagePipeline } from './MainMessagePipeline.js';
 import { clientEventHandlers } from './ClientEventHandlers.js';
+import { contactsCache, type ContactLike } from '@/utils/ContactsCache.js';
 import type { MiddlewareConfig } from './pipeline/types.js';
 
 declare global {
@@ -220,6 +221,14 @@ export class WhatsAppClient {
     sock.ev.on('call', calls => {
       void clientEventHandlers.handleIncomingCalls(sock, calls);
     });
+
+    // Contact sync carries the WhatsApp username and the LID -> phone mapping
+    // that `.menu` and `!profile` display.
+    const ingestContacts = (contacts: ContactLike[]) => {
+      for (const contact of contacts) contactsCache.ingestContact(contact);
+    };
+    sock.ev.on('contacts.upsert', ingestContacts);
+    sock.ev.on('contacts.update', ingestContacts);
   }
 
   private startMaintenance(): void {

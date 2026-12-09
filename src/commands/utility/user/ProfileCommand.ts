@@ -12,16 +12,22 @@ import { CommandCategory } from '@/types/index.js';
 import { logError } from '@/utils/logger.js';
 import type { MessageContext } from '@/types/index.js';
 import { serviceManager } from '@/services/system/Servicemanager.js';
-import { formatNumber, formatTime } from '@/utils/helpers.js';
+import { formatNumber, formatTime, getUserRole } from '@/utils/helpers.js';
 import type { User } from '@/services/database/UserService.js';
 import { findAssetFile } from '@/utils/assetHelper.js';
 import { ImageHelper } from '@/utils/ImageHelper.js';
+import { contactsCache } from '@/utils/ContactsCache.js';
 import { ProfileCardService } from '@services/canvas/ProfileCardService.js';
 
 interface LevelProgress {
   currentXP: number;
   requiredXP: number;
   percentage: number;
+}
+/** Optional WhatsApp identity shown on the card and the caption. */
+interface ProfileIdentity {
+  handle?: string;
+  phone?: string;
 }
 interface ClientStats {
   messagesReceived: number;
@@ -60,8 +66,9 @@ export class ProfileCommand extends Command {
         serviceManager.levelService.getLevelProgress(targetJid),
       ]);
       const displayData = this.prepareDisplayData(userData);
-      const message = this.buildProfileCard(userData, displayData, progress, isSelf);
-      await this.sendProfileWithImage(ctx, targetJid, message, displayData, progress);
+      const identity = this.resolveIdentity(targetJid);
+      const message = this.buildProfileCaption(userData, displayData, progress, isSelf, identity);
+      await this.sendProfileWithImage(ctx, targetJid, message, displayData, progress, identity);
     } catch (error) {
       logError('[ProfileCommand] Error', error);
       await ctx.reply('❌ Error retrieving profile');
@@ -153,6 +160,7 @@ export class ProfileCommand extends Command {
     message: string,
     displayData: User,
     progress: LevelProgress,
+    identity: ProfileIdentity,
   ): Promise<void> {
     try {
       const avatarUrl = await Promise.race([
@@ -171,11 +179,15 @@ export class ProfileCommand extends Command {
       const cardBuffer = await ProfileCardService.generate({
         avatarUrl: resolvedAvatarUrl,
         username: displayData.name,
+        handle: identity.handle,
+        phone: identity.phone,
         discriminator: targetJid.split('@')[0].slice(-4),
         money: displayData.money,
         xp: progress.currentXP,
+        requiredXp: progress.requiredXP,
         level: displayData.level,
         levelProgress: progress.percentage,
+        role: getUserRole(displayData),
       });
 
       await ctx.sock.sendMessage(ctx.chat.jid, {
@@ -219,11 +231,20 @@ export class ProfileCommand extends Command {
     return userData;
   }
 
-  private buildProfileCard(
+  /** WhatsApp username/phone for the target; both are optional. */
+  private resolveIdentity(jid: string): ProfileIdentity {
+    return {
+      handle: contactsCache.getUsername(jid),
+      phone: contactsCache.getPhone(jid),
+    };
+  }
+
+  private buildProfileCaption(
     userData: User,
     displayData: User,
     progress: LevelProgress,
     isSelf: boolean,
+    identity: ProfileIdentity,
   ): string {
     const progressBar = userData.isOwner
       ? '▰'.repeat(10)
@@ -247,18 +268,20 @@ export class ProfileCommand extends Command {
     const percentageDisplay = userData.isOwner ? '100%' : `${progress.percentage}%`;
 
     const userBadges = this.getUserBadges(userData);
+    const handleLine = identity.handle ? `\n   🆔 @${identity.handle}` : '';
+    const phoneLine = identity.phone ? `\n   📱 +${identity.phone}` : '';
 
-    let card = `┌───────────┐
-│      ✦ PROFILE ✦              │
-└───────────┘
+    let card = `╭──────────────────────╮
+│    🪐 ORBIT PROFILE    │
+╰──────────────────────╯
 
-◈ ${userData.name}${userBadges}`;
+👤 ${userData.name}${userBadges}${handleLine}${phoneLine}`;
 
     if (userData.isBanned) {
       card += `\n   status: banned\n`;
     } else {
       card += `
-   role: ${this.getUserRole(displayData)}
+   role: ${getUserRole(displayData)}
    member: ${registeredTime}`;
     }
 
@@ -315,15 +338,6 @@ export class ProfileCommand extends Command {
     const filled = Math.floor(percentage * length);
     const empty = Math.max(0, length - filled);
     return '▰'.repeat(filled) + '▱'.repeat(empty);
-  }
-  private getUserRole(user: User): string {
-    if (user.isOwner) return 'owner';
-    if (user.isBanned) return 'banned';
-    if (user.level >= 100) return 'legend';
-    if (user.level >= 50) return 'veteran';
-    if (user.level >= 25) return 'expert';
-    if (user.level >= 10) return 'intermediate';
-    return 'novice';
   }
   private getTimeSince(timestamp: number): string {
     const now = Date.now();

@@ -31,6 +31,7 @@ import { useEncryptedMultiFileAuthState } from './EncryptedAuthState.js';
 import { logger, logError } from '@/utils/logger.js';
 import { runtimeStateRepository } from '@/repositories/RuntimeStateRepository.js';
 import { cacheManager } from '@/core/CacheManager.js';
+import { contactsCache, type ContactLike } from '@/utils/ContactsCache.js';
 import {
   FIRST_RECONNECT_DELAY,
   MAX_RECONNECT_DELAY,
@@ -293,6 +294,12 @@ export class SubBotInstance extends EventEmitter {
           if (u.id) cacheManager.invalidateGroupMetadata(u.id);
         }
       });
+
+      const ingestContacts = (contacts: ContactLike[]) => {
+        for (const contact of contacts) contactsCache.ingestContact(contact);
+      };
+      this.sock.ev.on('contacts.upsert', ingestContacts);
+      this.sock.ev.on('contacts.update', ingestContacts);
 
       subBotDatabase.update(this.config.id, { status: 'connecting' });
       this.emit('status', 'connecting');
