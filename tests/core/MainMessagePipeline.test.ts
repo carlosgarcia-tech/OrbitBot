@@ -221,16 +221,16 @@ const createPipeline = (overrides: PipelineOverrides = {}) => {
   };
   const logStats = vi.fn();
 
-  const pipeline = new MainMessagePipeline(
-    sock as unknown as WASocket,
-    overrides.middlewares ?? [],
-    antiSpam as unknown as AntiSpamService,
-    messageProcessor as unknown as RealTimeMessageProcessor,
+  const pipeline = new MainMessagePipeline({
+    sock: sock as unknown as WASocket,
+    middlewares: overrides.middlewares ?? [],
+    antiSpam: antiSpam as unknown as AntiSpamService,
+    messageProcessor: messageProcessor as unknown as RealTimeMessageProcessor,
     stats,
     commandMetrics,
-    overrides.mainBotId ?? null,
+    mainBotId: overrides.mainBotId ?? null,
     logStats,
-  );
+  });
   pipeline.registerListeners();
 
   const fire = (event: string, payload: unknown): void => {

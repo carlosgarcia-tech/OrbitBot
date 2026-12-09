@@ -44,46 +44,51 @@ import { InboundMessageGate } from './pipeline/InboundMessageGate.js';
 import { PipelineMetrics } from './pipeline/PipelineMetrics.js';
 import type { CommandMetric, MiddlewareConfig, PipelineStats } from './pipeline/types.js';
 
+/** Construction options for the pipeline orchestrator. */
+export interface MainMessagePipelineOptions {
+  sock: WASocket;
+  middlewares: MiddlewareConfig[];
+  antiSpam: AntiSpamService;
+  messageProcessor: RealTimeMessageProcessor;
+  stats: PipelineStats;
+  commandMetrics: Map<string, CommandMetric>;
+  mainBotId: string | null;
+  logStats: () => void;
+}
+
 export class MainMessagePipeline {
+  private readonly sock: WASocket;
+  private readonly messageProcessor: RealTimeMessageProcessor;
+  private readonly stats: PipelineStats;
   private readonly classifier: MessageClassifier;
   private readonly guards: MessageGuards;
   private readonly executor: CommandExecutor;
   private readonly gate: InboundMessageGate;
   private readonly metrics: PipelineMetrics;
+  private mainBotId: string | null;
 
   /**
-   * @param sock Live socket; replaced only by building a new pipeline.
-   * @param middlewares Ordered middleware chain.
-   * @param antiSpam Anti-spam service for the command path.
-   * @param messageProcessor Lane scheduler and deduplicator.
-   * @param stats Counters shared by reference with WhatsAppClient.
-   * @param commandMetrics Per-command aggregates shared with the client.
-   * @param mainBotId Bot JID, updated when the connection opens.
-   * @param logStats Callback that writes the client's aggregated stats line.
+   * @param options Socket, middleware chain, services, shared counters,
+   *   optional bot JID and the client's stats-log callback.
    */
-  constructor(
-    private readonly sock: WASocket,
-    middlewares: MiddlewareConfig[],
-    antiSpam: AntiSpamService,
-    private readonly messageProcessor: RealTimeMessageProcessor,
-    private readonly stats: PipelineStats,
-    commandMetrics: Map<string, CommandMetric>,
-    private mainBotId: string | null,
-    logStats: () => void,
-  ) {
-    this.metrics = new PipelineMetrics(stats, commandMetrics, logStats);
+  constructor(options: MainMessagePipelineOptions) {
+    this.sock = options.sock;
+    this.messageProcessor = options.messageProcessor;
+    this.stats = options.stats;
+    this.mainBotId = options.mainBotId;
+    this.metrics = new PipelineMetrics(options.stats, options.commandMetrics, options.logStats);
     this.gate = new InboundMessageGate({
-      sock,
-      stats,
+      sock: options.sock,
+      stats: options.stats,
       getMainBotId: () => this.mainBotId,
     });
-    this.guards = new MessageGuards(sock, messageProcessor);
+    this.guards = new MessageGuards(options.sock, options.messageProcessor);
     this.classifier = new MessageClassifier();
     this.executor = new CommandExecutor({
-      sock,
-      middlewares,
-      antiSpam,
-      stats,
+      sock: options.sock,
+      middlewares: options.middlewares,
+      antiSpam: options.antiSpam,
+      stats: options.stats,
       guards: this.guards,
       metrics: this.metrics,
     });

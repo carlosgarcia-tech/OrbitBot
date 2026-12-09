@@ -197,16 +197,16 @@ export class WhatsAppClient {
   }
 
   private setupPipeline(sock: WASocket): void {
-    this.pipeline = new MainMessagePipeline(
+    this.pipeline = new MainMessagePipeline({
       sock,
-      this.middlewares,
-      this.antiSpam,
-      this.messageProcessor,
-      this.stats,
-      this.commandMetrics,
-      this.mainBotId,
-      () => this.logStats(),
-    );
+      middlewares: this.middlewares,
+      antiSpam: this.antiSpam,
+      messageProcessor: this.messageProcessor,
+      stats: this.stats,
+      commandMetrics: this.commandMetrics,
+      mainBotId: this.mainBotId,
+      logStats: () => this.logStats(),
+    });
     this.pipeline.registerListeners();
 
     sock.ev.on('group-participants.update', update => {
