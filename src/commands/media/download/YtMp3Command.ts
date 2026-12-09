@@ -13,6 +13,7 @@ import { CommandCategory, type MessageContext } from '@/types/index.js';
 import { logError } from '@/utils/logger.js';
 import { YouTubeDownloader } from '@/services/download/YouTubeDownloader.js';
 import { isRight } from '@/utils/either.js';
+import { safeMediaFileName } from '@/utils/mediaFilename.js';
 import { MediaPreviewBase, type PreviewInfo } from './MediaPreviewBase.js';
 
 class YtAudioPreview extends MediaPreviewBase {
@@ -107,17 +108,13 @@ export class YtMp3Command extends Command {
 
       const filePath = result.right.filePath;
 
-      const sanitizeFilename = (title: string): string => {
-        return title.replace(/[^\w\s]/gi, '');
-      };
-
       try {
         // Stream from the file path: Baileys reads it in chunks, avoiding
         // loading the whole audio file into RAM.
         await ctx.sock.sendMessage(ctx.chat.jid, {
           audio: { url: filePath },
           mimetype: 'audio/mpeg',
-          fileName: `${sanitizeFilename(video.title)}.mp3`,
+          fileName: safeMediaFileName(video.title, 'mp3'),
         });
 
         await ctx.react('✅');

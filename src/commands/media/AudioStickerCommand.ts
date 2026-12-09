@@ -24,26 +24,20 @@
 import { Command } from '../Command.js';
 import { CommandCategory, CommandContext, type MessageContext } from '@/types/index.js';
 import { logError, logger } from '@/utils/logger.js';
-import { downloadMediaMessage, type proto, type WAMessage } from 'baileys';
+import type { proto } from 'baileys';
 import { getContextInfo } from '@/utils/getContextInfo.js';
 import { StickerService, type AudioStickerOptions } from '@/services/media/StickerService.js';
-import { mediaMessageCache } from '@/services/media/MediaMessageCache.js';
+import {
+  downloadMediaSource,
+  quotedContent,
+  type MediaSource,
+} from '@/services/media/QuotedMedia.js';
 import {
   sendAudioSticker,
   sendAudioStickerFallback,
   supportsAudioSticker,
 } from '@/services/media/AudioStickerSender.js';
 import { STICKER_BRANDING } from '@/utils/stickerBranding.js';
-
-/** How to obtain one of the two media pieces: real message, cache id or quoted stub. */
-interface MediaSource {
-  /** The original message, when it is the one being handled. */
-  message?: WAMessage;
-  /** Message id used to find the cached original. */
-  id?: string;
-  /** Quoted content, used to build a download request when cache misses. */
-  content?: proto.IMessage;
-}
 
 /** What the command will download: a visual and, optionally, separate audio. */
 interface MediaPlan {
@@ -136,8 +130,8 @@ export class AudioStickerCommand extends Command {
     await ctx.react('⏳');
 
     try {
-      const visual = await this.download(ctx, plan.visual);
-      const audio = plan.audio ? await this.download(ctx, plan.audio) : undefined;
+      const visual = await downloadMediaSource(ctx, plan.visual);
+      const audio = plan.audio ? await downloadMediaSource(ctx, plan.audio) : undefined;
 
       const parts = await this.stickerService.createAudioSticker({
         visual,
@@ -187,7 +181,7 @@ export class AudioStickerCommand extends Command {
    */
   private buildPlan(ctx: MessageContext): PlanResult {
     const direct = ctx.message.message;
-    const quoted = this.quotedContent(ctx);
+    const quoted = quotedContent(ctx);
     const context = getContextInfo(quoted);
     const nested = context?.quotedMessage;
 
@@ -231,31 +225,5 @@ export class AudioStickerCommand extends Command {
       };
     }
     return { type: 'unsupported' };
-  }
-
-  /** Full quoted message when cached; the stripped stub as last resort. */
-  private quotedContent(ctx: MessageContext): proto.IMessage | undefined {
-    const msgId = ctx.quotedMessageId;
-    const cached = msgId ? mediaMessageCache.get(ctx.chat.jid, msgId) : undefined;
-    return cached?.message ?? ctx.quoted;
-  }
-
-  /** Downloads one planned piece, preferring the cached original (url intact). */
-  private async download(ctx: MessageContext, source: MediaSource): Promise<Buffer> {
-    const cached = source.id ? mediaMessageCache.get(ctx.chat.jid, source.id) : undefined;
-    const message: WAMessage = source.message ??
-      cached ?? {
-        key: {
-          id: source.id || '',
-          remoteJid: ctx.chat.jid,
-          fromMe: false,
-        },
-        message: source.content,
-        messageTimestamp: Date.now(),
-        pushName: '',
-        status: 0,
-      };
-
-    return (await downloadMediaMessage(message, 'buffer', {})) as Buffer;
   }
 }
