@@ -15,6 +15,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   formatNumber,
   formatTime,
+  getUserRole,
   capitalize,
   truncate,
   sleep,
@@ -41,6 +42,22 @@ describe('Helpers', () => {
       expect(formatNumber(1000)).toBe('1,000');
       expect(formatNumber(1000000)).toBe('1,000,000');
       expect(formatNumber(100)).toBe('100');
+    });
+  });
+
+  describe('getUserRole', () => {
+    it('prioritises owner and banned over the level ladder', () => {
+      expect(getUserRole({ isOwner: true, isBanned: true, level: 1 })).toBe('owner');
+      expect(getUserRole({ isOwner: false, isBanned: true, level: 80 })).toBe('banned');
+    });
+
+    it('maps levels to their role name', () => {
+      const role = (level: number) => getUserRole({ isOwner: false, isBanned: false, level });
+      expect(role(1)).toBe('novice');
+      expect(role(10)).toBe('intermediate');
+      expect(role(25)).toBe('expert');
+      expect(role(50)).toBe('veteran');
+      expect(role(100)).toBe('legend');
     });
   });
 

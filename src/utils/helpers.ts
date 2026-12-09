@@ -16,6 +16,24 @@ export function formatNumber(num: number): string {
   return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
+/** Minimal user shape needed to name a role (economy, profile and menu share it). */
+export interface RoleSubject {
+  isOwner: boolean;
+  isBanned: boolean;
+  level: number;
+}
+
+/** Human-readable role for a user, ordered from most to least privileged. */
+export function getUserRole(user: RoleSubject): string {
+  if (user.isOwner) return 'owner';
+  if (user.isBanned) return 'banned';
+  if (user.level >= 100) return 'legend';
+  if (user.level >= 50) return 'veteran';
+  if (user.level >= 25) return 'expert';
+  if (user.level >= 10) return 'intermediate';
+  return 'novice';
+}
+
 /**
  * Formats a duration using its two largest non-zero units, e.g. "2d 5h".
  * Falls back to seconds for short durations.
