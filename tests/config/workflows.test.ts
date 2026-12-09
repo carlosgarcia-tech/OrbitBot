@@ -126,3 +126,26 @@ describe('release.yml verification gate', () => {
     expect(release).toContain('cancel-in-progress: false');
   });
 });
+
+describe('test type-checking', () => {
+  const ci = readWorkflow('ci.yml');
+  const packageJson = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf-8')) as {
+    scripts: Record<string, string>;
+  };
+  const tsconfigTests = JSON.parse(
+    readFileSync(join(process.cwd(), 'tsconfig.test.json'), 'utf-8'),
+  ) as { include: string[] };
+
+  it('runs the test type-check in the CI typecheck job', () => {
+    expect(ci).toContain('npm run typecheck:tests');
+  });
+
+  it('includes the test type-check in the local check command', () => {
+    expect(packageJson.scripts['typecheck:tests']).toBe('tsc -p tsconfig.test.json');
+    expect(packageJson.scripts.check).toContain('npm run typecheck:tests');
+  });
+
+  it('points the test tsconfig at the tests directory', () => {
+    expect(tsconfigTests.include).toContain('tests/**/*');
+  });
+});

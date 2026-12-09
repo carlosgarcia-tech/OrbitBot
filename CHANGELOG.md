@@ -7,6 +7,16 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.14.4] - 2026-12-08
+
+### Added
+
+- `npm run typecheck:tests` type-checks `tests/` with a dedicated `tsconfig.test.json`; `npm run check` and the CI `typecheck` job now run it, so a test with invalid types fails the pipeline instead of only failing at runtime.
+
+### Fixed
+
+- Test files no longer rely on runtime-only behaviour that the compiler rejected: 249 type errors across 26 files were corrected (`Either` accessors, Vitest mock signatures, `response.json()` bodies, Baileys disconnect payloads, optional fixtures). No production behaviour changed.
+
 ## [10.14.3] - 2026-12-08
 
 ### Fixed

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi, afterEach, type Mock } from 'vitest';
 import { AntiSpamMiddleware } from '../../src/middlewares/AntiSpamMiddleware.js';
 import type { MessageContext } from '../../src/types/index.js';
 
@@ -12,7 +12,7 @@ vi.mock('../../src/services/system/Servicemanager.js', () => ({
 
 describe('AntiSpamMiddleware', () => {
   let middleware: AntiSpamMiddleware;
-  let mockNext: ReturnType<typeof vi.fn>;
+  let mockNext: Mock<() => Promise<void>>;
   let mockGetGroup: ReturnType<typeof vi.fn>;
 
   const defaultGroupSettings = {
@@ -85,7 +85,7 @@ describe('AntiSpamMiddleware', () => {
   };
 
   beforeEach(async () => {
-    mockNext = vi.fn().mockResolvedValue(undefined);
+    mockNext = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
 
     const { serviceManager } = await import('../../src/services/system/Servicemanager.js');
     mockGetGroup = serviceManager.groupService.getGroup as ReturnType<typeof vi.fn>;

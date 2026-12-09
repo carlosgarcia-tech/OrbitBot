@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { isLeft, isRight } from '../../../src/utils/either.js';
+import { extractRight, isLeft, isRight } from '../../../src/utils/either.js';
 import { TikTokApi } from '../../../src/services/download/TikTokApi.js';
 import { TikTokDownloader } from '../../../src/services/download/TikTokDownloader.js';
 import { TikTokGuardService } from '../../../src/services/download/TikTokGuard.js';
@@ -86,7 +86,7 @@ describe('TikTok photo slideshows', () => {
     const info = await downloader.getVideoInfo(PHOTO_URL);
 
     expect(isRight(info)).toBe(true);
-    expect(info.right).toMatchObject({
+    expect(extractRight(info)).toMatchObject({
       type: 'photo',
       imageCount: 2,
       title: 'Photo post',
@@ -100,7 +100,7 @@ describe('TikTok photo slideshows', () => {
     const downloader = new TestTikTokImageDownloader(tmpDir, guard, api);
     const info = await downloader.getVideoInfo(PHOTO_URL);
     expect(isRight(info)).toBe(true);
-    expect(info.right).toMatchObject({ type: 'video', imageCount: undefined });
+    expect(extractRight(info)).toMatchObject({ type: 'video', imageCount: undefined });
   });
 
   it('downloads every unique slide in order', async () => {
@@ -110,9 +110,12 @@ describe('TikTok photo slideshows', () => {
     const result = await downloader.downloadImages(PHOTO_URL);
 
     expect(isRight(result)).toBe(true);
-    expect(result.right).toHaveLength(2);
-    expect(result.right.map(file => path.extname(file.filePath))).toEqual(['.jpg', '.webp']);
-    expect(result.right.every(file => file.source === 'tikwm')).toBe(true);
+    expect(extractRight(result)).toHaveLength(2);
+    expect(extractRight(result).map(file => path.extname(file.filePath))).toEqual([
+      '.jpg',
+      '.webp',
+    ]);
+    expect(extractRight(result).every(file => file.source === 'tikwm')).toBe(true);
     expect((api as unknown as { downloads: string[] }).downloads).toEqual([
       'https://www.tikwm.com/img/one.jpg',
       'https://cdn.test/two.webp',
@@ -130,7 +133,7 @@ describe('TikTok photo slideshows', () => {
     const result = await downloader.downloadImages(PHOTO_URL);
 
     expect(isRight(result)).toBe(true);
-    expect(result.right).toHaveLength(MAX_IMAGE_POST_ITEMS);
+    expect(extractRight(result)).toHaveLength(MAX_IMAGE_POST_ITEMS);
   });
 
   it('rejects posts without images', async () => {

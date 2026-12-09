@@ -302,7 +302,8 @@ Useful scripts:
 | `npm run dev`                 | tsx watch, hot-reload                    |
 | `npm run build`               | compile TypeScript to `dist/`            |
 | `npm run start:dist`          | run the compiled build (`ORBIT_RUNTIME=dist`) |
-| `npm run check`               | typecheck + lint + format check          |
+| `npm run check`               | typecheck (src + tests) + lint + format  |
+| `npm run typecheck:tests`     | type-check `tests/` only                 |
 | `npm test`                    | full Vitest suite (~1800 tests)           |
 | `npm run test:coverage`       | coverage report                          |
 
@@ -462,9 +463,10 @@ Prefix: the configured `BOT_PREFIX` plus `.` and `!` are always accepted (longes
 The suite mixes unit tests (services, middlewares, commands) with true end-to-end tests of the message pipeline: a `FakeWASocket` is injected through the single connection seam (`WASocketFactory`), the real client boots with real middlewares and the real command registry, and assertions are made on the messages the bot "sends".
 
 ```bash
-npm test                  # everything (~1800 tests)
-npx vitest run tests/e2e/ # only the pipeline e2e
-npm run test:coverage     # coverage report
+npm test                    # everything (~1800 tests)
+npx vitest run tests/e2e/   # only the pipeline e2e
+npm run test:coverage       # coverage report
+npm run typecheck:tests     # type-check the test suite
 ```
 
 CI (GitHub Actions) runs build, lint, typecheck, unit+coverage, e2e, Rust and

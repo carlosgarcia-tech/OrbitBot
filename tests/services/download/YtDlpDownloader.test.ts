@@ -6,6 +6,7 @@
  * sets: video caps at 720p, audio extracts to mp3.
  */
 
+import { extractRight } from '../../../src/utils/either.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { spawn } from 'child_process';
 import { writeFileSync, rmSync } from 'fs';
@@ -49,8 +50,8 @@ describe('YtDlpDownloader', () => {
     expect(args[0]).toBe('-f');
     expect(args[1]).toContain('best[height<=720]');
     expect(args).toContain('--no-playlist');
-    expect(result.right.filePath.endsWith('.mp4')).toBe(true);
-    rmSync(result.right.filePath, { force: true });
+    expect(extractRight(result).filePath.endsWith('.mp4')).toBe(true);
+    rmSync(extractRight(result).filePath, { force: true });
   });
 
   it('downloads audio extracted to mp3', async () => {
@@ -61,8 +62,8 @@ describe('YtDlpDownloader', () => {
     expect(args).toContain('-x');
     expect(args).toContain('--audio-format');
     expect(args[args.indexOf('--audio-format') + 1]).toBe('mp3');
-    expect(result.right.filePath.endsWith('.mp3')).toBe(true);
-    rmSync(result.right.filePath, { force: true });
+    expect(extractRight(result).filePath.endsWith('.mp3')).toBe(true);
+    rmSync(extractRight(result).filePath, { force: true });
   });
 
   it('rejects invalid urls before spawning', async () => {

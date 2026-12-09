@@ -143,7 +143,7 @@ describe('AudioStickerSender', () => {
       .calls[0][1] as proto.IMessage;
     const bytes = proto.Message.encode(content).finish();
 
-    const futureProof = findField(bytes, 134);
+    const futureProof = findField(Buffer.from(bytes), 134);
     expect(futureProof).toBeDefined();
 
     const innerMessage = findField(futureProof as Buffer, 1);

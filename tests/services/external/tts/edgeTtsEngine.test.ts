@@ -9,25 +9,27 @@
  * @author **Carlos G**
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Readable } from 'stream';
 import {
   EdgeTtsEngine,
   type EdgeTtsClientLike,
 } from '../../../../src/services/external/tts/edgeTtsEngine.js';
 
-interface FakeClient extends EdgeTtsClientLike {
-  toStream: ReturnType<typeof vi.fn>;
-  close: ReturnType<typeof vi.fn>;
-}
+type FakeClient = EdgeTtsClientLike & {
+  toStream: Mock<(chunk: string) => { audioStream: Readable }>;
+  close: Mock<() => void>;
+};
 
 /** Client whose `toStream` returns the given streams in order. */
 function fakeClient(streams: Readable[]): FakeClient {
   let index = 0;
   return {
     setMetadata: vi.fn(async () => undefined),
-    toStream: vi.fn(() => ({ audioStream: streams[index++] ?? Readable.from([]) })),
-    close: vi.fn(),
+    toStream: vi.fn<(chunk: string) => { audioStream: Readable }>(() => ({
+      audioStream: streams[index++] ?? Readable.from([]),
+    })),
+    close: vi.fn<() => void>(),
   };
 }
 
@@ -58,7 +60,7 @@ describe('EdgeTtsEngine', () => {
     const sentence = 'Orbit convierte texto en voz. ';
     const text = sentence.repeat(10).trim();
     let index = 0;
-    const toStream = vi.fn(() => ({
+    const toStream = vi.fn<(chunk: string) => { audioStream: Readable }>(() => ({
       audioStream: Readable.from([Buffer.from(`part${index++}`)]),
     }));
     const client: EdgeTtsClientLike = {
@@ -73,8 +75,8 @@ describe('EdgeTtsEngine', () => {
 
     expect(createClient.mock.calls.length).toBeGreaterThan(1);
     for (const [chunk] of toStream.mock.calls) {
-      expect((chunk as string).length).toBeLessThanOrEqual(60);
-      expect((chunk as string).endsWith('.')).toBe(true);
+      expect(chunk.length).toBeLessThanOrEqual(60);
+      expect(chunk.endsWith('.')).toBe(true);
     }
     expect(audio.toString()).toBe(
       Array.from({ length: index }, (_, part) => `part${part}`).join(''),

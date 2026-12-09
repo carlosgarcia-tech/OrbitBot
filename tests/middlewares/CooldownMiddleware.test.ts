@@ -8,7 +8,7 @@
  * @author **Carlos G** ⭐
  */
 
-import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi, afterEach, type Mock } from 'vitest';
 import { CooldownMiddleware } from '../../src/middlewares/CooldownMiddleware.js';
 import { CommandRegistry } from '../../src/core/CommandRegistry.js';
 import { CommandCategory, type MessageContext, type ICommand } from '../../src/types/index.js';
@@ -43,7 +43,7 @@ describe('CooldownMiddleware', () => {
   let registry: CommandRegistry;
   let middleware: CooldownMiddleware;
   let ctx: MessageContext;
-  let mockNext: ReturnType<typeof vi.fn>;
+  let mockNext: Mock<() => Promise<void>>;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -51,7 +51,7 @@ describe('CooldownMiddleware', () => {
     registry.register(createCommand());
     middleware = new CooldownMiddleware(registry);
     ctx = createCtx();
-    mockNext = vi.fn().mockResolvedValue(undefined);
+    mockNext = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
   });
 
   afterEach(() => {

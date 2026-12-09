@@ -14,7 +14,9 @@ import {
   RUST_TTS_FORMAT,
   RustTtsEngine,
   TtsSidecarError,
+  type TtsSidecarSpawn,
 } from '../../../../src/services/external/tts/rustTtsEngine.js';
+import type { ChildProcess } from 'child_process';
 
 interface FakeChild extends EventEmitter {
   stdout: PassThrough;
@@ -36,7 +38,7 @@ function fakeChild(): FakeChild {
 describe('RustTtsEngine', () => {
   it('writes the text to stdin and returns the mp3 from stdout', async () => {
     let written = '';
-    const spawn = vi.fn(() => {
+    const spawn = vi.fn<TtsSidecarSpawn>(() => {
       const child = fakeChild();
       child.stdin.on('data', chunk => {
         written += chunk.toString();
@@ -45,7 +47,7 @@ describe('RustTtsEngine', () => {
         child.stdout.end(Buffer.from('mp3-bytes'));
         child.emit('close', 0);
       }, 0);
-      return child;
+      return child as unknown as ChildProcess;
     });
     const engine = new RustTtsEngine({ binaryPath: '/bin/orbit-tts', spawn });
 
@@ -61,13 +63,13 @@ describe('RustTtsEngine', () => {
   });
 
   it('rejects with the sidecar stderr when it exits with an error', async () => {
-    const spawn = vi.fn(() => {
+    const spawn = vi.fn<TtsSidecarSpawn>(() => {
       const child = fakeChild();
       setTimeout(() => {
         child.stderr.end('voice not found');
         child.emit('close', 1);
       }, 0);
-      return child;
+      return child as unknown as ChildProcess;
     });
     const engine = new RustTtsEngine({ binaryPath: '/bin/orbit-tts', spawn });
 
@@ -75,10 +77,10 @@ describe('RustTtsEngine', () => {
   });
 
   it('rejects when the sidecar exits without audio', async () => {
-    const spawn = vi.fn(() => {
+    const spawn = vi.fn<TtsSidecarSpawn>(() => {
       const child = fakeChild();
       setTimeout(() => child.emit('close', 0), 0);
-      return child;
+      return child as unknown as ChildProcess;
     });
     const engine = new RustTtsEngine({ binaryPath: '/bin/orbit-tts', spawn });
 
@@ -89,7 +91,7 @@ describe('RustTtsEngine', () => {
     const child = fakeChild();
     const engine = new RustTtsEngine({
       binaryPath: '/bin/orbit-tts',
-      spawn: () => child,
+      spawn: () => child as unknown as ChildProcess,
       timeoutMs: 10,
     });
 

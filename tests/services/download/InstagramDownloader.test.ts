@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { isLeft, isRight } from '../../../src/utils/either.js';
+import { extractLeft, extractRight, isLeft, isRight } from '../../../src/utils/either.js';
 import { InstagramDownloader } from '../../../src/services/download/InstagramDownloader.js';
 import { InstagramImageResolver } from '../../../src/services/download/InstagramImageResolver.js';
 import {
@@ -82,7 +82,7 @@ describe('InstagramDownloader media info', () => {
     const result = await downloader.getMediaInfo('https://www.instagram.com/reel/ABC/');
 
     expect(isRight(result)).toBe(true);
-    expect(result.right).toMatchObject({
+    expect(extractRight(result)).toMatchObject({
       type: 'video',
       title: 'Reel',
       author: 'someone',
@@ -107,7 +107,7 @@ describe('InstagramDownloader media info', () => {
     const result = await downloader.getMediaInfo(POST_URL);
 
     expect(isRight(result)).toBe(true);
-    expect(result.right).toMatchObject({
+    expect(extractRight(result)).toMatchObject({
       type: 'image',
       title: 'Instagram post',
       thumbnailUrl: 'https://scontent.cdninstagram.com/PARENT.jpg',
@@ -127,7 +127,7 @@ describe('InstagramDownloader media info', () => {
     const result = await downloader.getMediaInfo(POST_URL);
 
     expect(isLeft(result)).toBe(true);
-    expect(result.left?.message).toBe('Error al obtener info de Instagram');
+    expect(extractLeft(result).message).toBe('Error al obtener info de Instagram');
     expect(seen).toEqual([]);
   });
 
@@ -162,12 +162,12 @@ describe('InstagramDownloader.downloadImages', () => {
     ]);
 
     expect(isRight(result)).toBe(true);
-    expect(result.right).toHaveLength(2);
-    expect(result.right.map(file => path.extname(file.filePath))).toEqual(['.jpg', '.png']);
-    expect(fs.readFileSync(result.right[0]!.filePath, 'utf8')).toBe(
+    expect(extractRight(result)).toHaveLength(2);
+    expect(extractRight(result).map(file => path.extname(file.filePath))).toEqual(['.jpg', '.png']);
+    expect(fs.readFileSync(extractRight(result)[0]!.filePath, 'utf8')).toBe(
       'bytes:https://scontent.cdninstagram.com/one.jpg?a=1',
     );
-    expect(result.right.every(file => file.source === 'instagram embed')).toBe(true);
+    expect(extractRight(result).every(file => file.source === 'instagram embed')).toBe(true);
   });
 
   it('caps the number of downloaded slides', async () => {
@@ -181,7 +181,7 @@ describe('InstagramDownloader.downloadImages', () => {
     const result = await downloader.downloadImages(urls);
 
     expect(isRight(result)).toBe(true);
-    expect(result.right).toHaveLength(MAX_IMAGE_POST_ITEMS);
+    expect(extractRight(result)).toHaveLength(MAX_IMAGE_POST_ITEMS);
     expect(fetchImage).toHaveBeenCalledTimes(MAX_IMAGE_POST_ITEMS);
   });
 
@@ -214,7 +214,7 @@ describe('InstagramDownloader.downloadImages', () => {
     const result = await downloader.downloadImages(['https://scontent.cdninstagram.com/huge.jpg']);
 
     expect(isLeft(result)).toBe(true);
-    expect(result.left?.message).toMatch(/demasiado grande/i);
+    expect(extractLeft(result).message).toMatch(/demasiado grande/i);
     expect(fs.readdirSync(tmpDir)).toEqual([]);
   });
 });
