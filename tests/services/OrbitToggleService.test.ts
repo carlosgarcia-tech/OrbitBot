@@ -19,7 +19,7 @@ import { OrbitToggleService } from '../../src/services/system/OrbitToggleService
 
 function createMockDb() {
   return {
-    get: vi.fn(async () => null),
+    get: vi.fn<() => Promise<unknown>>(async () => null),
     set: vi.fn(async () => {}),
     flush: vi.fn(async () => {}),
     keys: vi.fn(async () => [] as string[]),

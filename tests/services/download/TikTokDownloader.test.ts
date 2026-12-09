@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { isLeft, isRight } from '../../../src/utils/either.js';
+import { extractLeft, extractRight, isLeft, isRight } from '../../../src/utils/either.js';
 import { TikTokApi } from '../../../src/services/download/TikTokApi.js';
 import { TikTokDownloader } from '../../../src/services/download/TikTokDownloader.js';
 import { TikTokGuardService } from '../../../src/services/download/TikTokGuard.js';
@@ -103,7 +103,7 @@ describe('TikTokDownloader guard integration', () => {
     const result = await downloader.downloadVideo(CANONICAL, '720');
     expect(isRight(result)).toBe(true);
     expect(downloader.commands).toHaveLength(0);
-    expect(result.right?.filePath.startsWith(path.join(tmpDir, 'cache'))).toBe(true);
+    expect(extractRight(result).filePath.startsWith(path.join(tmpDir, 'cache'))).toBe(true);
   });
 
   it('moves a successful download into the cache and records success', async () => {
@@ -111,13 +111,13 @@ describe('TikTokDownloader guard integration', () => {
     await downloader.getVideoInfo(CANONICAL);
     const result = await downloader.downloadVideo(CANONICAL, '720');
     expect(isRight(result)).toBe(true);
-    expect(result.right?.filePath.startsWith(path.join(tmpDir, 'cache'))).toBe(true);
-    expect(fs.existsSync(result.right?.filePath as string)).toBe(true);
+    expect(extractRight(result).filePath.startsWith(path.join(tmpDir, 'cache'))).toBe(true);
+    expect(fs.existsSync(extractRight(result).filePath as string)).toBe(true);
     // A second download for the same video is served from the cache (no yt-dlp).
     const commandCount = downloader.commands.length;
     const again = await downloader.downloadVideo(CANONICAL, '720');
     expect(downloader.commands.length).toBe(commandCount);
-    expect(again.right?.filePath).toBe(result.right?.filePath);
+    expect(extractRight(again).filePath).toBe(extractRight(result).filePath);
   });
 
   it('rotates the impersonation target between retries on block errors', async () => {
@@ -153,7 +153,7 @@ describe('TikTokDownloader guard integration', () => {
     await downloader.getVideoInfo(CANONICAL);
     const result = await downloader.downloadVideo(CANONICAL, '720');
     expect(isLeft(result)).toBe(true);
-    expect(result.left?.message).toContain('HTTP Error 403');
+    expect(extractLeft(result).message).toContain('HTTP Error 403');
     expect(guard.isBlocked()).toBe(true);
     expect(fs.existsSync(path.join(tmpDir, 'tiktok_cookies.txt'))).toBe(false);
     expect(fs.existsSync(path.join(tmpDir, 'tiktok_cookies.txt.bak'))).toBe(true);
@@ -163,7 +163,7 @@ describe('TikTokDownloader guard integration', () => {
     guard.handleFailure(BLOCK_STDERR);
     const result = await downloader.downloadVideo(CANONICAL, '720');
     expect(isLeft(result)).toBe(true);
-    expect(result.left?.message).toMatch(/limitó temporalmente|~15 min/);
+    expect(extractLeft(result).message).toMatch(/limitó temporalmente|~15 min/);
     const downloadCalls = downloader.commands.filter(
       a => !a.includes('--list-impersonate-targets'),
     );
@@ -174,7 +174,7 @@ describe('TikTokDownloader guard integration', () => {
     downloader.responses = ['block'];
     const result = await downloader.getVideoInfo(CANONICAL);
     expect(isLeft(result)).toBe(true);
-    expect(result.left?.message).toContain('HTTP Error 403');
+    expect(extractLeft(result).message).toContain('HTTP Error 403');
   });
 
   it('cleanup deletes temp files but keeps cached files', async () => {
@@ -250,7 +250,7 @@ describe('TikTokDownloader guard integration', () => {
 
     const info = await apiDownloader.getVideoInfo(CANONICAL);
     expect(isRight(info)).toBe(true);
-    expect(info.right).toMatchObject({
+    expect(extractRight(info)).toMatchObject({
       title: 'Api video',
       author: 'tester',
       duration: '1:05',
@@ -259,9 +259,11 @@ describe('TikTokDownloader guard integration', () => {
 
     const result = await apiDownloader.downloadVideo(CANONICAL, '720');
     expect(isRight(result)).toBe(true);
-    expect(result.right?.source).toBe('tikwm');
-    expect(result.right?.filePath.startsWith(path.join(tmpDir, 'cache'))).toBe(true);
-    expect(fs.readFileSync(result.right?.filePath as string, 'utf8')).toBe('api-video-bytes');
+    expect(extractRight(result).source).toBe('tikwm');
+    expect(extractRight(result).filePath.startsWith(path.join(tmpDir, 'cache'))).toBe(true);
+    expect(fs.readFileSync(extractRight(result).filePath as string, 'utf8')).toBe(
+      'api-video-bytes',
+    );
     expect(apiDownloader.commands).toHaveLength(0);
   });
 

@@ -8,7 +8,7 @@
  * @author **Carlos G** ⭐
  */
 
-import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi, afterEach, type Mock } from 'vitest';
 import { PermissionMiddleware } from '../../src/middlewares/PermissionMiddleware.js';
 import { middlewareCache } from '../../src/middlewares/MiddlewareCache.js';
 import { CommandCategory, PermissionLevel, BotPermission } from '../../src/types/index.js';
@@ -93,14 +93,14 @@ const createCtx = (options: CtxOptions = {}): MessageContext => {
 
 describe('PermissionMiddleware', () => {
   let middleware: PermissionMiddleware;
-  let mockNext: ReturnType<typeof vi.fn>;
+  let mockNext: Mock<() => Promise<void>>;
 
   beforeEach(() => {
     vi.clearAllMocks();
     middleware = new PermissionMiddleware({
       get: vi.fn(),
     } as never);
-    mockNext = vi.fn().mockResolvedValue(undefined);
+    mockNext = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
 
     // Sensible defaults: no admin-only mode, sender is a plain user.
     mockGetOnlyAdmin.mockResolvedValue(false);

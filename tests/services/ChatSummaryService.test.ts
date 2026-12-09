@@ -249,10 +249,10 @@ describe('ChatSummaryService', () => {
       expect(keywords[0]).toEqual(['python', 3]);
       // 'es', 'que', 'tal', 'las' are stopwords; 'abc' survives (len 3);
       // '1234' (pure number) and 'ab' (len < 3) are dropped.
-      expect(keywords.map(([word]) => word)).toContain('abc');
-      expect(keywords.map(([word]) => word)).not.toContain('que');
-      expect(keywords.map(([word]) => word)).not.toContain('1234');
-      expect(keywords.map(([word]) => word)).not.toContain('ab');
+      expect(keywords.map(keyword => keyword[0])).toContain('abc');
+      expect(keywords.map(keyword => keyword[0])).not.toContain('que');
+      expect(keywords.map(keyword => keyword[0])).not.toContain('1234');
+      expect(keywords.map(keyword => keyword[0])).not.toContain('ab');
     });
 
     it('respects the requested limit', () => {

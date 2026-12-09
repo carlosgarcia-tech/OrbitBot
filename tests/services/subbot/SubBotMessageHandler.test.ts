@@ -133,11 +133,17 @@ const makeSubConfig = (): SubBotConfig =>
     label: 'slot-2',
   }) as SubBotConfig;
 
-const makeSocket = () => ({
-  user: { id: BOT_JID },
-  sendMessage: vi.fn().mockResolvedValue(undefined),
-  groupParticipantsUpdate: vi.fn().mockResolvedValue(undefined),
-});
+type MockSubBotSocket = WASocket & {
+  sendMessage: ReturnType<typeof vi.fn>;
+  groupParticipantsUpdate: ReturnType<typeof vi.fn>;
+};
+
+const makeSocket = (): MockSubBotSocket =>
+  ({
+    user: { id: BOT_JID },
+    sendMessage: vi.fn().mockResolvedValue(undefined),
+    groupParticipantsUpdate: vi.fn().mockResolvedValue(undefined),
+  }) as unknown as MockSubBotSocket;
 
 const makeMessage = (text: string, overrides: Record<string, unknown> = {}): WAMessage =>
   ({

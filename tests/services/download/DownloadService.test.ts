@@ -115,7 +115,7 @@ describe('DownloadService.runCommand', () => {
     child.emitStderr('x'.repeat(20_000) + 'FINAL ERROR');
     child.finish(1);
 
-    const error = await run.catch((reason: Error) => reason);
+    const error = (await run.catch((reason: unknown) => reason)) as Error;
     expect(error.message).toContain('FINAL ERROR');
     expect(error.message.length).toBeLessThanOrEqual(8 * 1024);
   });

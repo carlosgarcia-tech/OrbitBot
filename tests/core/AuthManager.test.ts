@@ -10,7 +10,7 @@
  * @author **Carlos G** ⭐
  */
 
-import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi, type Mock } from 'vitest';
 import type { WASocket, ConnectionState } from 'baileys';
 import { mkdtempSync, rmSync, writeFileSync, existsSync, readdirSync } from 'fs';
 import { tmpdir } from 'os';
@@ -65,7 +65,7 @@ const {
     mockDisplayQR: vi.fn(),
     mockDisplayPairingCode: vi.fn(),
     mockValidatePhoneNumber: vi.fn((phone: string) => phone),
-    mockClearSessionFiles: vi.fn(() => 0),
+    mockClearSessionFiles: vi.fn((_sessionPath?: string, _logTag?: string) => 0),
     mockConfig: {
       sessionPath: '/tmp/orbit-auth-test-session',
       auth: {
@@ -91,9 +91,9 @@ vi.mock('baileys', async importOriginal => {
 vi.mock('../../src/config/index.js', () => ({ config: mockConfig }));
 
 vi.mock('../../src/utils/qr.js', () => ({
-  displayQR: (...args: unknown[]) => mockDisplayQR(...args),
-  displayPairingCode: (...args: unknown[]) => mockDisplayPairingCode(...args),
-  validatePhoneNumber: (...args: unknown[]) => mockValidatePhoneNumber(...args),
+  displayQR: (qr: string) => mockDisplayQR(qr),
+  displayPairingCode: (code: string) => mockDisplayPairingCode(code),
+  validatePhoneNumber: (phone: string) => mockValidatePhoneNumber(phone),
 }));
 
 // Real policy math is under test; only session cleanup is mocked for
@@ -103,7 +103,8 @@ vi.mock('../../src/core/WADisconnectPolicy.js', async importOriginal => {
   const actual = await importOriginal<typeof import('../../src/core/WADisconnectPolicy.js')>();
   return {
     ...actual,
-    clearSessionFiles: (...args: unknown[]) => mockClearSessionFiles(...args),
+    clearSessionFiles: (sessionPath: string, logTag?: string) =>
+      mockClearSessionFiles(sessionPath, logTag),
   };
 });
 
@@ -135,7 +136,7 @@ vi.mock('../../src/utils/logger.js', () => ({
 
 // --- Imports under test (after mocks) ---------------------------------------
 
-import { AuthManager } from '../../src/core/AuthManager.js';
+import { AuthManager, type SocketRecreateCallback } from '../../src/core/AuthManager.js';
 import {
   classifyDisconnect,
   extractDisconnectInfo,
@@ -156,6 +157,19 @@ afterAll(() => {
 
 function emitConnection(sock: MockSock, update: Partial<ConnectionState>): void {
   sock.__emit('connection.update', update);
+}
+
+/**
+ * Emits a close carrying only the status code. Baileys types the nested
+ * `Output` with headers and payload, which the reconnection policy never reads.
+ */
+function emitClose(sock: MockSock, statusCode: number | DisconnectReason): void {
+  emitConnection(sock, {
+    connection: 'close',
+    lastDisconnect: {
+      error: { output: { statusCode } },
+    } as unknown as ConnectionState['lastDisconnect'],
+  });
 }
 
 async function flush(): Promise<void> {
@@ -267,7 +281,7 @@ describe('WADisconnectPolicy (shared reconnection policy)', () => {
 describe('AuthManager', () => {
   let auth: AuthManager;
   let tempSessionDir: string;
-  let recreateMock: ReturnType<typeof vi.fn>;
+  let recreateMock: Mock<SocketRecreateCallback>;
 
   const makeAuth = (): AuthManager => {
     auth = new AuthManager();
@@ -284,7 +298,9 @@ describe('AuthManager', () => {
       state: { creds: { registered: false, me: undefined } },
       saveCreds: vi.fn(async () => {}),
     });
-    recreateMock = vi.fn(async (_oldSock: WASocket) => makeMockSock(true));
+    recreateMock = vi.fn<SocketRecreateCallback>(
+      async () => makeMockSock(true) as unknown as WASocket,
+    );
   });
 
   afterEach(async () => {
@@ -341,10 +357,7 @@ describe('AuthManager', () => {
     await flush();
     expect(manager.isConnected()).toBe(true);
 
-    emitConnection(sock, {
-      connection: 'close',
-      lastDisconnect: { error: { output: { statusCode: 503 } } },
-    });
+    emitClose(sock, 503);
     await flush();
     expect(manager.isConnected()).toBe(false);
 
@@ -365,11 +378,7 @@ describe('AuthManager', () => {
     emitConnection(sock, { connection: 'open' });
     await flush();
 
-    const close = () =>
-      emitConnection(sock, {
-        connection: 'close',
-        lastDisconnect: { error: { output: { statusCode: 503 } } },
-      });
+    const close = () => emitClose(sock, 503);
 
     close();
     await flush();
@@ -399,10 +408,7 @@ describe('AuthManager', () => {
     emitConnection(sock, { connection: 'open' });
     await flush();
 
-    emitConnection(sock, {
-      connection: 'close',
-      lastDisconnect: { error: { output: { statusCode: 515 } } },
-    });
+    emitClose(sock, 515);
     await flush();
 
     // At 1s and 3s there was still no attempt (the 515 wait is 3s and then
@@ -425,11 +431,7 @@ describe('AuthManager', () => {
     emitConnection(sock, { connection: 'open' });
     await flush();
 
-    const close401 = () =>
-      emitConnection(sock, {
-        connection: 'close',
-        lastDisconnect: { error: { output: { statusCode: 401 } } },
-      });
+    const close401 = () => emitClose(sock, 401);
 
     close401();
     await flush();
@@ -456,11 +458,7 @@ describe('AuthManager', () => {
     emitConnection(sock, { connection: 'open' });
     await flush();
 
-    const closeBad = () =>
-      emitConnection(sock, {
-        connection: 'close',
-        lastDisconnect: { error: { output: { statusCode: DisconnectReason.badSession } } },
-      });
+    const closeBad = () => emitClose(sock, DisconnectReason.badSession);
 
     closeBad();
     await flush();
@@ -496,7 +494,7 @@ describe('AuthManager', () => {
 
   it('when socket recreation fails, it retries on the next cycle', async () => {
     const manager = makeAuth();
-    const failingRecreate = vi.fn(async () => {
+    const failingRecreate = vi.fn<SocketRecreateCallback>(async () => {
       throw new Error('boom');
     });
     manager.setOnSocketRecreate(failingRecreate);
@@ -504,10 +502,7 @@ describe('AuthManager', () => {
 
     emitConnection(sock, { connection: 'open' });
     await flush();
-    emitConnection(sock, {
-      connection: 'close',
-      lastDisconnect: { error: { output: { statusCode: 428 } } },
-    });
+    emitClose(sock, 428);
     await flush();
 
     await vi.advanceTimersByTimeAsync(1000);

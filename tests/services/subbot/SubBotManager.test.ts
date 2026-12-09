@@ -26,82 +26,76 @@ import type { SubBotConfig, SubBotSlot, SubBotSlotStatus } from '../../../src/ty
 
 // --- Hoisted mock state (referenced inside vi.mock factories) ---------------
 
-const {
-  mockDb,
-  mockMainSock,
-  instances,
-  lastInstance,
-  mockGetGroup,
-  MockInstanceCtor,
-} = vi.hoisted(() => {
-  class MockInstance {
-    config: SubBotConfig;
-    sock: WASocket | undefined;
-    pairingCode: string | undefined;
-    stopped = false;
-    handlers = new Map<string, ((...args: unknown[]) => void)[]>();
+const { mockDb, mockMainSock, instances, lastInstance, mockGetGroup, MockInstanceCtor } =
+  vi.hoisted(() => {
+    class MockInstance {
+      config: SubBotConfig;
+      sock: WASocket | undefined;
+      pairingCode: string | undefined;
+      stopped = false;
+      handlers = new Map<string, ((...args: unknown[]) => void)[]>();
 
-    constructor(config: SubBotConfig) {
-      this.config = config;
-      this.sock = {
-        user: { id: `${config.phoneNumber}:1@s.whatsapp.net` },
-        groupFetchAllParticipating: async () => ({}),
-      } as unknown as WASocket;
-      instances.set(config.id, this);
+      constructor(config: SubBotConfig) {
+        this.config = config;
+        this.sock = {
+          user: { id: `${config.phoneNumber}:1@s.whatsapp.net` },
+          groupFetchAllParticipating: async () => ({}),
+        } as unknown as WASocket;
+        instances.set(config.id, this);
+      }
+
+      on(event: string, cb: (...args: unknown[]) => void): this {
+        const list = this.handlers.get(event) ?? [];
+        list.push(cb);
+        this.handlers.set(event, list);
+        return this;
+      }
+
+      emitEvent(event: string, ...args: unknown[]): void {
+        for (const cb of this.handlers.get(event) ?? []) cb(...args);
+      }
+
+      async start(): Promise<void> {}
+
+      async stop(): Promise<void> {
+        this.stopped = true;
+      }
     }
 
-    on(event: string, cb: (...args: unknown[]) => void): this {
-      const list = this.handlers.get(event) ?? [];
-      list.push(cb);
-      this.handlers.set(event, list);
-      return this;
-    }
+    const instances = new Map<string, MockInstance>();
+    const lastInstance = (): MockInstance | undefined => [...instances.values()].at(-1);
 
-    emitEvent(event: string, ...args: unknown[]): void {
-      for (const cb of this.handlers.get(event) ?? []) cb(...args);
-    }
+    const mockDb = {
+      getActiveSlots: vi.fn((): SubBotSlot[] => []),
+      getAllSlots: vi.fn((): SubBotSlot[] => []),
+      getMaxSlots: vi.fn(() => 15),
+      get: vi.fn(),
+      getSlot: vi.fn(),
+      getFreeSlot: vi.fn(),
+      getOwnerSlots: vi.fn((): SubBotSlot[] => []),
+      getOwnerSlotById: vi.fn(),
+      isPublicRequestsEnabled: vi.fn(() => true),
+      reserveSlot: vi.fn(() => true),
+      activateSlot: vi.fn(),
+      updateSlotStatus: vi.fn(),
+      releaseSlot: vi.fn(),
+      save: vi.fn(),
+      update: vi.fn(),
+    };
 
-    async start(): Promise<void> {}
+    const mockMainSock = {
+      sendMessage: vi.fn(async () => {}),
+    };
 
-    async stop(): Promise<void> {
-      this.stopped = true;
-    }
-  }
-
-  const instances = new Map<string, MockInstance>();
-  const lastInstance = (): MockInstance | undefined => [...instances.values()].at(-1);
-
-  const mockDb = {
-    getActiveSlots: vi.fn((): SubBotSlot[] => []),
-    getAllSlots: vi.fn((): SubBotSlot[] => []),
-    getMaxSlots: vi.fn(() => 15),
-    get: vi.fn(),
-    getSlot: vi.fn(),
-    getFreeSlot: vi.fn(),
-    getOwnerSlots: vi.fn((): SubBotSlot[] => []),
-    getOwnerSlotById: vi.fn(),
-    isPublicRequestsEnabled: vi.fn(() => true),
-    reserveSlot: vi.fn(() => true),
-    activateSlot: vi.fn(),
-    updateSlotStatus: vi.fn(),
-    releaseSlot: vi.fn(),
-    save: vi.fn(),
-    update: vi.fn(),
-  };
-
-  const mockMainSock = {
-    sendMessage: vi.fn(async () => {}),
-  };
-
-  return {
-    mockDb,
-    mockMainSock,
-    instances,
-    lastInstance,
-    mockGetGroup: vi.fn(async () => ({})),
-    MockInstanceCtor: MockInstance,
-  };
-});
+    return {
+      mockDb,
+      mockMainSock,
+      instances,
+      lastInstance,
+      mockGetGroup: vi.fn(async () => ({})),
+      MockInstanceCtor: MockInstance,
+    };
+  });
 
 // --- Module mocks -----------------------------------------------------------
 
@@ -166,7 +160,7 @@ vi.mock('../../../src/middlewares/MuteMiddleware.js', () => ({ MuteMiddleware: c
 vi.mock('../../../src/middlewares/LoggerMiddleware.js', () => ({ LoggerMiddleware: class {} }));
 
 vi.mock('../../../src/services/system/Servicemanager.js', () => ({
-  serviceManager: { groupService: { getGroup: (...args: unknown[]) => mockGetGroup(...args) } },
+  serviceManager: { groupService: { getGroup: () => mockGetGroup() } },
 }));
 
 vi.mock('../../../src/core/CommandRegistry.js', () => ({ commandRegistry: {} }));
@@ -365,9 +359,9 @@ describe('SubBotManager', () => {
     manager.setMainSocket(mockMainSock as unknown as WASocket);
 
     const inst = lastInstance();
-    (inst?.sock as { groupFetchAllParticipating: unknown } | undefined)[
-      'groupFetchAllParticipating'
-    ] = vi.fn(async () => ({ 'g1@g.us': {}, 'g2@g.us': {} }));
+    (inst!.sock as { groupFetchAllParticipating: unknown })['groupFetchAllParticipating'] = vi.fn(
+      async () => ({ 'g1@g.us': {}, 'g2@g.us': {} }),
+    );
 
     inst?.emitEvent('ready');
     await vi.advanceTimersByTimeAsync(0);
@@ -439,7 +433,7 @@ describe('SubBotManager', () => {
     } as SubBotSlot;
     mockDb.getActiveSlots.mockReturnValue([staleSlot]);
     mockDb.get.mockReturnValue(makeConfig(2));
-    mockDb.getOwnerSlots.mockReturnValue([{ id: 'bot2' }]);
+    mockDb.getOwnerSlots.mockReturnValue([{ slot: 2, id: 'bot2', status: 'disconnected' }]);
     mockDb.getOwnerSlotById.mockReturnValue({ slot: 2, id: 'bot2' } as SubBotSlot);
     await manager.initialize();
 
@@ -462,9 +456,7 @@ describe('SubBotManager', () => {
     const staleSlot: SubBotSlot = { slot: 4, status: 'free', id: 'bot4', ownerJid: OWNER_JID };
     mockDb.getActiveSlots.mockReturnValue([staleSlot]);
     mockDb.getSlot.mockReturnValue(staleSlot);
-    mockDb.get.mockImplementation((id: string) =>
-      id === 'bot4' ? makeConfig(4) : undefined,
-    );
+    mockDb.get.mockImplementation((id: string) => (id === 'bot4' ? makeConfig(4) : undefined));
     mockDb.getFreeSlot.mockReturnValue({ ...staleSlot, status: 'free' as SubBotSlotStatus });
     mockDb.activateSlot.mockReturnValue(makeConfig(4));
 
@@ -516,7 +508,7 @@ describe('SubBotManager', () => {
     mkdirSync(sessionDir, { recursive: true });
     writeFileSync(join(sessionDir, 'creds.json'), '{}');
 
-    mockDb.getOwnerSlots.mockReturnValue([{ id: 'bot1' }]);
+    mockDb.getOwnerSlots.mockReturnValue([{ slot: 1, id: 'bot1', status: 'connected' }]);
     mockDb.getOwnerSlotById.mockReturnValue({
       slot: 1,
       id: 'bot1',
@@ -538,7 +530,7 @@ describe('SubBotManager', () => {
     mockDb.get.mockReturnValue(makeConfig(1));
     await manager.initialize();
 
-    mockDb.getOwnerSlots.mockReturnValue([{ id: 'bot1' }]);
+    mockDb.getOwnerSlots.mockReturnValue([{ slot: 1, id: 'bot1', status: 'connected' }]);
     mockDb.getOwnerSlotById.mockReturnValue({ slot: 1, id: 'bot1' } as SubBotSlot);
 
     const before = instances.get('bot1');
@@ -553,9 +545,7 @@ describe('SubBotManager', () => {
   it('recoverOrphanedSessions recovers orphaned sessions into free slots', async () => {
     mkdirSync(join(sessionsDir, 'orphan1'), { recursive: true });
     writeFileSync(join(sessionsDir, 'orphan1', 'creds.json'), '{}');
-    mockDb.getAllSlots.mockReturnValue([
-      { slot: 5, id: 'orphan1', status: 'free' } as SubBotSlot,
-    ]);
+    mockDb.getAllSlots.mockReturnValue([{ slot: 5, id: 'orphan1', status: 'free' } as SubBotSlot]);
 
     await manager.initialize();
 
@@ -565,9 +555,7 @@ describe('SubBotManager', () => {
   it('recoverOrphanedSessions ignores sessions without a matching slot', async () => {
     mkdirSync(join(sessionsDir, 'desconocida'), { recursive: true });
     writeFileSync(join(sessionsDir, 'desconocida', 'creds.json'), '{}');
-    mockDb.getAllSlots.mockReturnValue([
-      { slot: 6, id: 'otro', status: 'free' } as SubBotSlot,
-    ]);
+    mockDb.getAllSlots.mockReturnValue([{ slot: 6, id: 'otro', status: 'free' } as SubBotSlot]);
 
     await manager.initialize();
 
@@ -578,7 +566,7 @@ describe('SubBotManager', () => {
     const owned = { slot: 7, id: 'b7', status: 'connected', ownerJid: 'o@x' } as SubBotSlot;
     mockDb.getSlot.mockReturnValue(owned);
     mockDb.getAllSlots.mockReturnValue([owned, { slot: 8 } as SubBotSlot]);
-    mockDb.getOwnerSlots.mockReturnValue([{ id: 'b7' }]);
+    mockDb.getOwnerSlots.mockReturnValue([{ slot: 7, id: 'b7', status: 'connected' }]);
     mockDb.getOwnerSlotById.mockReturnValue(owned);
     mockDb.getActiveSlots.mockReturnValue([owned, { slot: 8 } as SubBotSlot]);
 

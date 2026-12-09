@@ -28,6 +28,21 @@ import { stickerMetricsHandler } from '../../../src/services/media/stickerMetric
 import { resetStickerEngineStatus } from '../../../src/services/media/stickerEngine.js';
 import { stickerMetrics } from '../../../src/services/media/stickerMetrics.js';
 
+interface StickerMetricsBody {
+  sampleCount: number;
+  engine: {
+    requested: string;
+    active: string;
+    fallback: boolean;
+    canary: boolean;
+    canaryPercent: number;
+  };
+  failure: { count: number; rate: number };
+  durationMs: { p50: number; p95: number; p99: number; max: number };
+  byKind: Record<string, { count: number; p50: number }>;
+  outputBytes: { max: number };
+}
+
 describe('GET /api/metrics/stickers', () => {
   let server: Server;
   let baseUrl: string;
@@ -51,7 +66,7 @@ describe('GET /api/metrics/stickers', () => {
 
   it('returns an empty but well-formed snapshot before any sticker', async () => {
     const response = await fetch(`${baseUrl}/api/metrics/stickers`);
-    const body = await response.json();
+    const body = (await response.json()) as StickerMetricsBody;
 
     expect(response.status).toBe(200);
     expect(body).toMatchObject({
@@ -76,7 +91,7 @@ describe('GET /api/metrics/stickers', () => {
     });
 
     const response = await fetch(`${baseUrl}/api/metrics/stickers`);
-    const body = await response.json();
+    const body = (await response.json()) as StickerMetricsBody;
 
     expect(body.sampleCount).toBe(1);
     expect(body.durationMs.p50).toBe(42);

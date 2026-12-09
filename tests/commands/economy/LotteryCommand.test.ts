@@ -16,6 +16,7 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { join } from 'path';
+import type { MessageContext } from '@/types/index.js';
 
 // --- Hoisted mock state -----------------------------------------------------
 
@@ -23,10 +24,12 @@ const { mockUserService, users, backing } = vi.hoisted(() => {
   const users = new Map<string, { jid: string; name: string; money: number }>();
   const mockUserService = {
     getUser: vi.fn(async (jid: string) => {
-      if (!users.has(jid)) {
-        users.set(jid, { jid, name: `User-${jid.split('@')[0]}`, money: 0 });
+      let user = users.get(jid);
+      if (!user) {
+        user = { jid, name: `User-${jid.split('@')[0]}`, money: 0 };
+        users.set(jid, user);
       }
-      return users.get(jid);
+      return user;
     }),
     addMoney: vi.fn(async (jid: string, amount: number) => {
       const u = users.get(jid);
@@ -143,7 +146,7 @@ async function resetAsOwner(action: 'reiniciar' | 'reset' = 'reiniciar'): Promis
 // --- Tests -----------------------------------------------------------------
 
 describe('LotteryCommand', () => {
-  let command: LotteryCommand;
+  let command: InstanceType<typeof LotteryCommand>;
 
   beforeEach(async () => {
     users.clear();

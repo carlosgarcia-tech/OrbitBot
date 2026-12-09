@@ -111,7 +111,9 @@ describe('system router authentication', () => {
     const response = await fetch(`${baseUrl}/api/stats`, {
       headers: { 'x-api-token': PANEL_TOKEN },
     });
-    const body = await response.json();
+    const body = (await response.json()) as {
+      bots: Array<{ id: string; name?: string; connected?: boolean }>;
+    };
 
     expect(response.status).toBe(200);
     expect(body.bots).toEqual(
@@ -128,13 +130,16 @@ describe('system router authentication', () => {
       hits: 4,
       misses: 1,
       hitRate: '80.00%',
+      evictions: 0,
       sizes: { permissions: 0, metadata: 0, participants: 0, users: 2, messages: 3 },
     });
 
     const response = await fetch(`${baseUrl}/api/stats`, {
       headers: { 'x-api-token': PANEL_TOKEN },
     });
-    const body = await response.json();
+    const body = (await response.json()) as {
+      cache: { size: number; hits: number; misses: number };
+    };
 
     expect(response.status).toBe(200);
     expect(body.cache).toEqual({ size: 5, hits: 4, misses: 1 });
@@ -155,7 +160,9 @@ describe('system router authentication', () => {
     const response = await fetch(`${baseUrl}/api/health/detailed`, {
       headers: { 'x-api-token': PANEL_TOKEN },
     });
-    const body = await response.json();
+    const body = (await response.json()) as {
+      backup: { lastBackupPath: string | null; lastBackupAt: number | null };
+    };
 
     expect(response.status).toBe(200);
     expect(body.backup).toEqual({ lastBackupPath: null, lastBackupAt: null });

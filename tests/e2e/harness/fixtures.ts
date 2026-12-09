@@ -25,7 +25,6 @@ function baseMessage(jid: string): WAMessage {
       fromMe: false,
       id: `E2E-${messageCounter}-${Math.random().toString(36).slice(2, 8)}`,
       participant: jid.endsWith('@g.us') ? SENDER_JID : undefined,
-      participantPronoun: undefined,
     },
     messageTimestamp: timestampSeconds(),
     pushName: 'Tester',
@@ -169,11 +168,7 @@ export function dmFromMeMessage(text: string, sender: string = SENDER_JID): WAMe
 }
 
 /** Reaction to a previous message: enters via handleReaccion, not commands. */
-export function dmReactionMessage(
-  sender: string,
-  targetId: string,
-  emoji = '👍',
-): WAMessage {
+export function dmReactionMessage(sender: string, targetId: string, emoji = '👍'): WAMessage {
   const msg = baseMessage(sender);
   return {
     ...msg,

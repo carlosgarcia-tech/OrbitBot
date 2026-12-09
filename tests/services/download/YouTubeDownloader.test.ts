@@ -11,6 +11,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { extractRight } from '../../../src/utils/either.js';
 import { spawn, spawnSync } from 'child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
 import os from 'os';
@@ -71,7 +72,7 @@ describe('YouTubeDownloader.downloadAudio', () => {
     const result = await downloader.downloadAudio('dQw4w9WgXcQ');
 
     expect(result._tag).toBe('Right');
-    expect(result.right.filePath.endsWith('.mp3')).toBe(true);
+    expect(extractRight(result).filePath.endsWith('.mp3')).toBe(true);
   });
 
   it('serves a repeated video from the cache and keeps it after the temp copy is deleted', async () => {

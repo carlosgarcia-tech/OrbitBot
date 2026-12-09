@@ -14,13 +14,16 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 // --- Hoisted mock state -----------------------------------------------------
 
 const { mockUserService, mockItemRegistry, users } = vi.hoisted(() => {
-  const users = new Map<string, { jid: string; money: number; inventory: unknown[] }>();
+  type MockItem = { itemId: string; name: string };
+  const users = new Map<string, { jid: string; money: number; inventory: MockItem[] }>();
   const mockUserService = {
     getUser: vi.fn(async (jid: string) => {
-      if (!users.has(jid)) {
-        users.set(jid, { jid, money: 0, inventory: [] });
+      let user = users.get(jid);
+      if (!user) {
+        user = { jid, money: 0, inventory: [] };
+        users.set(jid, user);
       }
-      return users.get(jid);
+      return user;
     }),
     addMoney: vi.fn(async (jid: string, amount: number) => {
       const u = users.get(jid);
@@ -33,14 +36,12 @@ const { mockUserService, mockItemRegistry, users } = vi.hoisted(() => {
     removeItem: vi.fn(async (jid: string, itemId: string) => {
       const u = users.get(jid);
       if (!u) return;
-      const idx = u.inventory.findIndex((i: { itemId: string }) => i.itemId === itemId);
+      const idx = u.inventory.findIndex(i => i.itemId === itemId);
       if (idx >= 0) u.inventory.splice(idx, 1);
     }),
-    addItemToInventory: vi.fn(
-      async (jid: string, item: unknown) => {
-        users.get(jid)?.inventory.push(item);
-      },
-    ),
+    addItemToInventory: vi.fn(async (jid: string, item: MockItem) => {
+      users.get(jid)?.inventory.push(item);
+    }),
   };
   const mockItemRegistry = {
     getItem: vi.fn((itemId: string) => {
@@ -142,7 +143,7 @@ describe('BlackMarketService', () => {
     expect(result.success).toBe(true);
     expect(buyer.money).toBe(350);
     expect(seller.money).toBe(150);
-    expect(buyer.inventory.some((i: { itemId: string }) => i.itemId === 'iron')).toBe(true);
+    expect(buyer.inventory.some(i => i.itemId === 'iron')).toBe(true);
     expect(service.getListings()).toHaveLength(0);
   });
 

@@ -147,6 +147,15 @@ function makeConfig(sessionPath: string, registered = false): SubBotConfig {
   };
 }
 
+function emitClose(sock: MockSock, statusCode: number | DisconnectReason): void {
+  emitConnection(sock, {
+    connection: 'close',
+    lastDisconnect: {
+      error: { output: { statusCode } },
+    } as unknown as ConnectionState['lastDisconnect'],
+  });
+}
+
 function emitConnection(sock: MockSock, update: Partial<ConnectionState>): void {
   sock.__emit('connection.update', update);
 }
@@ -302,10 +311,7 @@ describe('SubBotInstance', () => {
     emitConnection(createdSockets[0], { connection: 'open' });
     await flush();
 
-    emitConnection(createdSockets[0], {
-      connection: 'close',
-      lastDisconnect: { error: { output: { statusCode: 515 } } },
-    });
+    emitClose(createdSockets[0], 515);
     await flush();
 
     await vi.advanceTimersByTimeAsync(14_999);
@@ -325,10 +331,7 @@ describe('SubBotInstance', () => {
     emitConnection(oldSock, { connection: 'open' });
     await flush();
 
-    emitConnection(oldSock, {
-      connection: 'close',
-      lastDisconnect: { error: { output: { statusCode: DisconnectReason.connectionReplaced } } },
-    });
+    emitClose(oldSock, DisconnectReason.connectionReplaced);
     await flush();
 
     expect(oldSock.ws.close).toHaveBeenCalled();
@@ -352,11 +355,7 @@ describe('SubBotInstance', () => {
     emitConnection(createdSockets[0], { connection: 'open' });
     await flush();
 
-    const close401 = (sock: MockSock) =>
-      emitConnection(sock, {
-        connection: 'close',
-        lastDisconnect: { error: { output: { statusCode: DisconnectReason.loggedOut } } },
-      });
+    const close401 = (sock: MockSock) => emitClose(sock, DisconnectReason.loggedOut);
 
     close401(createdSockets[0]);
     await flush();
@@ -382,11 +381,7 @@ describe('SubBotInstance', () => {
     emitConnection(createdSockets[0], { connection: 'open' });
     await flush();
     writeFileSync(join(tempSessionDir, 'creds.json'), '{}');
-
-    emitConnection(createdSockets[0], {
-      connection: 'close',
-      lastDisconnect: { error: { output: { statusCode: DisconnectReason.badSession } } },
-    });
+    emitClose(createdSockets[0], DisconnectReason.badSession);
     await flush();
     await vi.advanceTimersByTimeAsync(15_000);
 

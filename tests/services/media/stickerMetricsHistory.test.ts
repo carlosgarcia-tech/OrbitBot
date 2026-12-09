@@ -37,6 +37,11 @@ import {
 } from '../../../src/services/media/stickerMetricsHistory.js';
 import { stickerMetrics } from '../../../src/services/media/stickerMetrics.js';
 
+interface StickerHistoryBody {
+  hours: number;
+  snapshots: Array<{ engine: string; canaryPercent: number; sampleCount: number }>;
+}
+
 describe('parseHistoryHours', () => {
   it('accepts whole numbers inside the range', () => {
     expect(parseHistoryHours('1')).toBe(1);
@@ -152,7 +157,7 @@ describe('GET /api/metrics/stickers/history', () => {
     });
 
     const response = await fetch(`${baseUrl}/api/metrics/stickers/history?hours=2`);
-    const body = await response.json();
+    const body = (await response.json()) as StickerHistoryBody;
 
     expect(response.status).toBe(200);
     expect(body.hours).toBe(2);
@@ -162,7 +167,7 @@ describe('GET /api/metrics/stickers/history', () => {
 
   it('uses the default window for an invalid hours value', async () => {
     const response = await fetch(`${baseUrl}/api/metrics/stickers/history?hours=nope`);
-    const body = await response.json();
+    const body = (await response.json()) as StickerHistoryBody;
 
     expect(body.hours).toBe(DEFAULT_HISTORY_HOURS);
     expect(body.snapshots).toEqual([]);

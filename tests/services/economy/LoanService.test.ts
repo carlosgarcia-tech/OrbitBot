@@ -20,7 +20,7 @@ const { mockUserService, mockGameStateService } = vi.hoisted(() => ({
     removeMoney: vi.fn(async () => {}),
   },
   mockGameStateService: {
-    getLoans: vi.fn(() => []),
+    getLoans: vi.fn<() => Array<Record<string, unknown>>>(() => []),
     setLoans: vi.fn(),
   },
 }));
@@ -56,7 +56,7 @@ function userWith(jid: string, money: number): void {
 // --- Tests -----------------------------------------------------------------
 
 describe('LoanService', () => {
-  let service: LoanService;
+  let service: typeof loanService;
 
   beforeEach(() => {
     vi.useFakeTimers();

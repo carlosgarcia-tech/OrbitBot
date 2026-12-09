@@ -8,6 +8,7 @@
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ImageHelper } from '@/utils/ImageHelper.js';
+import type { MessageContext } from '@/types/index.js';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -26,16 +27,16 @@ describe('ImageHelper.safeProfilePicUrl', () => {
   it('returns null when WhatsApp throws (no picture / item-not-found)', async () => {
     const sock = { profilePictureUrl: vi.fn().mockRejectedValue(new Error('item-not-found')) };
 
-    await expect(ImageHelper.safeProfilePicUrl(sock as never, 'user@s.whatsapp.net')).resolves.toBeNull();
+    await expect(
+      ImageHelper.safeProfilePicUrl(sock as never, 'user@s.whatsapp.net'),
+    ).resolves.toBeNull();
   });
 
   it('gives up after the timeout instead of hanging forever', async () => {
     vi.useFakeTimers();
     const sock = {
       // Server never answers — exactly what happens without a privacy token.
-      profilePictureUrl: vi.fn().mockImplementation(
-        () => new Promise<string>(() => {}),
-      ),
+      profilePictureUrl: vi.fn().mockImplementation(() => new Promise<string>(() => {})),
     };
 
     const pending = ImageHelper.safeProfilePicUrl(sock as never, 'user@s.whatsapp.net');

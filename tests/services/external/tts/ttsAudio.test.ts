@@ -29,7 +29,8 @@ function fakeFfmpeg(options: { output?: Buffer; code?: number; error?: Error } =
     stderr: { on: vi.fn() },
     stdin: { end: vi.fn(), on: vi.fn() },
     on: (event: string, cb: (value: number | Error) => void) => {
-      if (event === 'error' && options.error) setTimeout(() => cb(options.error), 0);
+      const failure = options.error;
+      if (event === 'error' && failure) setTimeout(() => cb(failure), 0);
       if (event === 'close') setTimeout(() => cb(code), 0);
     },
   };
