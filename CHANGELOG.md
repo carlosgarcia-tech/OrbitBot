@@ -7,6 +7,14 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.15.0] - 2026-12-09
+
+### Added
+
+- `!ttmp3` (`!ttaudio`, `!tiktokmp3`) downloads only the sound of a TikTok post and sends it as MP3. It uses tikwm's `data.music` (normalized to MP3 with ffmpeg) and falls back to `yt-dlp -x` behind the existing TikTok guard; the previously unused `TikTokDownloader.downloadAudio()` now works and respects the serial queue, persistent breaker and impersonation rotation.
+- `!audio` (`!toaudio`, `!getaudio`, `!extraeraudio`) extracts the MP3 track of a WhatsApp video. It works replying to the video or sending it with `!audio` as caption, and reads the cached original when WhatsApp strips the CDN URL from the quote.
+- Shared `QuotedMedia` helper (cache-first quoted-media resolution) and `safeMediaFileName` title sanitizer; `!saudio` and `!ytmp3` now reuse them instead of keeping their own copies.
+
 ## [10.14.5] - 2026-12-08
 
 ### Changed

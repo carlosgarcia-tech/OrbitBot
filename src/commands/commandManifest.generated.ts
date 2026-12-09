@@ -1646,6 +1646,12 @@ export const COMMAND_MANIFEST: readonly CommandManifestEntry[] = [
     category: 'media',
   },
   {
+    name: 'audio',
+    aliases: ['toaudio', 'getaudio', 'extraeraudio'],
+    file: 'media/AudioExtractCommand.ts',
+    category: 'media',
+  },
+  {
     name: 'saudio',
     aliases: ['sa', 'stickeraudio'],
     file: 'media/AudioStickerCommand.ts',
@@ -1793,6 +1799,12 @@ export const COMMAND_MANIFEST: readonly CommandManifestEntry[] = [
     name: 'threads',
     aliases: ['thread'],
     file: 'media/download/ThreadsCommand.ts',
+    category: 'media',
+  },
+  {
+    name: 'ttmp3',
+    aliases: ['ttaudio', 'tiktokmp3'],
+    file: 'media/download/TikTokAudioCommand.ts',
     category: 'media',
   },
   {

@@ -81,6 +81,22 @@ export class TikTokApi {
     return absolute;
   }
 
+  /**
+   * Audio-only URL for the post's sound.
+   *
+   * tikwm returns it in `data.music` (sometimes relative to its own host), so
+   * audio downloads avoid yt-dlp's TikTok 403 entirely.
+   *
+   * @param data tikwm payload for one post.
+   * @returns Absolute URL to the sound file.
+   * @throws Error when tikwm did not include a sound URL.
+   */
+  audioUrl(data: TikTokApiData): string {
+    const absolute = this.absolute(data.music);
+    if (!absolute) throw new Error('tikwm no devolvió un enlace de audio');
+    return absolute;
+  }
+
   /** Streams the CDN URL to disk (TikTok videos can be large for a buffer). */
   async downloadToFile(mediaUrl: string, filePath: string): Promise<void> {
     const response = await this.fetchImpl(mediaUrl, { signal: AbortSignal.timeout(180000) });

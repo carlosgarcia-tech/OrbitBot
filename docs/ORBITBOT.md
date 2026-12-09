@@ -116,11 +116,15 @@ visual (video, imagen o sticker existente) + audio (del video, del sticker o cit
 | `ytmp3` | `yta`, `ytaudio`, `play`, `playmp3` | YouTube audio (+ búsqueda `ytsearch1:`) | `src/commands/media/download/YtMp3Command.ts` |
 | `ytmp4` | `ytv`, `ytvideo`, `video` | YouTube video | `src/commands/media/download/YtMp4Command.ts` |
 | `tiktok` | `tt`, `tk` | TikTok | `src/commands/media/download/TiktokCommand.ts` |
+| `ttmp3` | `ttaudio`, `tiktokmp3` | TikTok audio (tikwm `data.music`, `yt-dlp -x` de respaldo) | `src/commands/media/download/TikTokAudioCommand.ts` |
+| `audio` | `toaudio`, `getaudio`, `extraeraudio` | MP3 de un video de WhatsApp (ffmpeg) | `src/commands/media/AudioExtractCommand.ts` |
 | `instagram` | `ig`, `insta`, `reel` | Instagram | `src/commands/media/download/InstagramCommand.ts` |
 | `facebook` | `fb`, `fbvideo` | Facebook | `src/commands/media/download/FacebookCommand.ts` |
 | `twitter` | `tw`, `xvideo`, `xv` | Twitter/X | `src/commands/media/download/TwitterCommand.ts` |
 
 Estos tienen `timeout = 180000` y `parallelizable = true` (se descargan en paralelo, sin bloquear el resto del bot, y nunca se "matan" por tardar: siguen en background).
+
+`ttmp3` descarga solo el sonido de TikTok: usa `data.music` de tikwm y normaliza a MP3 con ffmpeg; si tikwm no devuelve audio, cae a `yt-dlp -x` detrás del mismo guard (cola, breaker y rotación de impersonation) que los videos. `audio` extrae la pista MP3 de un video de WhatsApp: se responde al video con `!audio` o se manda el video con `!audio` de texto; el original se toma de la caché de media citada cuando está disponible y ffmpeg descarta la pista de video. A diferencia de los descargadores en serie de esta tabla, `audio` usa `timeout = 120000` y corre en la lane `heavy` sin paralelismo (como `!saudio`), porque compite por CPU con ffmpeg.
 
 `instagram` y `tiktok` también aceptan posts de solo imágenes y carruseles. Cuando yt-dlp no encuentra formatos de vídeo, Instagram resuelve las diapositivas por las páginas embed públicas (el post y cada hijo que nombra el error de yt-dlp) y TikTok las lee de `data.images` de tikwm. Cada post se limita a 10 imágenes para no inundar el chat.
 
