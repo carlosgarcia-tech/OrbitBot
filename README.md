@@ -170,7 +170,7 @@ An optional Express 5 panel (`PanelServer`) exposes health metrics and webhook r
 | PDF → DOCX         | `pdf2docx`                       | Editable text/table reconstruction            |
 | PDF → PPTX         | `python-pptx`                    | Slide generation from rendered pages          |
 | Image → PDF        | pdf-lib + ffmpeg                 | Lightweight, no subprocess for common formats |
-| Media / stickers   | ffmpeg + libwebp + resvg/canvas  | No sharp; WASM animated WebP; Termux/arm64   |
+| Media / stickers   | ffmpeg + libwebp + resvg/canvas  | No sharp; WASM animated WebP; Termux/arm64    |
 | Logging            | Pino                             | Structured, low-overhead logging              |
 | Validation         | Zod                              | Runtime schema validation of env + config     |
 | Testing            | Vitest                           | ~1300 unit + end-to-end tests                 |
@@ -295,16 +295,17 @@ npm run dev    # hot-reload
 
 Useful scripts:
 
-| Script                        | What it does                             |
-| ----------------------------- | ---------------------------------------- |
-| `npm start`                   | Supervisor + bot (interactive auth menu) |
-| `npm run qr` / `npm run code` | start with QR or pairing code            |
-| `npm run dev`                 | tsx watch, hot-reload                    |
-| `npm run build`               | compile TypeScript to `dist/`            |
+| Script                        | What it does                                  |
+| ----------------------------- | --------------------------------------------- |
+| `npm start`                   | Supervisor + bot (interactive auth menu)      |
+| `npm run qr` / `npm run code` | start with QR or pairing code                 |
+| `npm run dev`                 | tsx watch, hot-reload                         |
+| `npm run build`               | compile TypeScript to `dist/`                 |
 | `npm run start:dist`          | run the compiled build (`ORBIT_RUNTIME=dist`) |
-| `npm run check`               | typecheck + lint + format check          |
-| `npm test`                    | full Vitest suite (~1800 tests)           |
-| `npm run test:coverage`       | coverage report                          |
+| `npm run check`               | typecheck (source + tests) + lint + format    |
+| `npm test`                    | full Vitest suite (~1800 tests)               |
+| `npm run typecheck:tests`     | type-check `tests/` only                      |
+| `npm run test:coverage`       | coverage report                               |
 
 Auth on first run: scan the QR, or use `USE_PAIRING_CODE=true` with `PHONE_NUMBER` to get a linking code. The session persists in `SESSION_PATH` (default `./orbitsession`).
 
@@ -322,32 +323,32 @@ The old names (`.orbiton`, `.orbitoff`, `.orbitstatus`, `.boton`, `.botoff`, `.e
 
 ### Required
 
-| Variable                | Description                                           | Example          |
-| ----------------------- | ----------------------------------------------------- | ---------------- |
-| `OWNERS`                | Your WhatsApp number(s); required to activate the bot | `5215512345678`  |
-| `OWNER_JID`             | Destination of `!report`; also an owner. Set it explicitly or reports go to a hardcoded LID | `5215512345678@s.whatsapp.net` |
-| `PHONE_NUMBER`          | Bot number (needed for pairing-code auth)             | `+5215512345678` |
+| Variable       | Description                                                                                 | Example                        |
+| -------------- | ------------------------------------------------------------------------------------------- | ------------------------------ |
+| `OWNERS`       | Your WhatsApp number(s); required to activate the bot                                       | `5215512345678`                |
+| `OWNER_JID`    | Destination of `!report`; also an owner. Set it explicitly or reports go to a hardcoded LID | `5215512345678@s.whatsapp.net` |
+| `PHONE_NUMBER` | Bot number (needed for pairing-code auth)                                                   | `+5215512345678`               |
 
 ### AI
 
-| Variable         | Description                | Default |
-| ---------------- | -------------------------- | ------- |
-| `GROQ_API_KEY`   | Groq API key (`gsk_...`)   | —       |
+| Variable       | Description              | Default |
+| -------------- | ------------------------ | ------- |
+| `GROQ_API_KEY` | Groq API key (`gsk_...`) | —       |
 
 ### Storage & infra
 
-| Variable                   | Description                                    | Default                  |
-| -------------------------- | ---------------------------------------------- | ------------------------ |
-| `DB_TYPE`                  | `sqlite` or `mongodb`                          | `sqlite`                 |
-| `DB_URI`                   | MongoDB connection string (if mongodb)         | —                        |
-| `DB_BACKUP_ENABLED`        | Automatic SQLite snapshots                     | `true`                   |
-| `DB_BACKUP_INTERVAL_HOURS` | Hours between snapshots (1–168)                | `6`                      |
-| `DB_BACKUP_RETENTION`      | Snapshots kept (1–90); 7 × 6 h = 42 h          | `7`                      |
-| `DB_BACKUP_PATH`           | Snapshot directory                             | `./data/backups`         |
-| `SESSION_PATH`             | WhatsApp session directory                     | `./orbitsession`         |
-| `SESSION_ENCRYPTION_KEY`   | Encrypts SubBot sessions (AES-256-GCM)         | — (all-zero key)         |
-| `CACHE_ENABLED`            | In-memory cache layer                          | `true`                   |
-| `REDIS_URL`                | Redis (optional, Docker setups)                | `redis://localhost:6379` |
+| Variable                   | Description                            | Default                  |
+| -------------------------- | -------------------------------------- | ------------------------ |
+| `DB_TYPE`                  | `sqlite` or `mongodb`                  | `sqlite`                 |
+| `DB_URI`                   | MongoDB connection string (if mongodb) | —                        |
+| `DB_BACKUP_ENABLED`        | Automatic SQLite snapshots             | `true`                   |
+| `DB_BACKUP_INTERVAL_HOURS` | Hours between snapshots (1–168)        | `6`                      |
+| `DB_BACKUP_RETENTION`      | Snapshots kept (1–90); 7 × 6 h = 42 h  | `7`                      |
+| `DB_BACKUP_PATH`           | Snapshot directory                     | `./data/backups`         |
+| `SESSION_PATH`             | WhatsApp session directory             | `./orbitsession`         |
+| `SESSION_ENCRYPTION_KEY`   | Encrypts SubBot sessions (AES-256-GCM) | — (all-zero key)         |
+| `CACHE_ENABLED`            | In-memory cache layer                  | `true`                   |
+| `REDIS_URL`                | Redis (optional, Docker setups)        | `redis://localhost:6379` |
 
 See [`.env.example`](.env.example) and `src/config/env.ts` for the full list of
 tunables (rate limits, TTS, sticker sidecar, restart policy).
@@ -358,23 +359,23 @@ tunables (rate limits, TTS, sticker sidecar, restart policy).
 
 ### Behavior
 
-| Variable                  | Description                            | Default      |
-| ------------------------- | -------------------------------------- | ------------ |
-| `BOT_NAME`                | Bot display name                       | `OrbitBot`   |
-| `BOT_PREFIX`              | Command prefix (`.` and `!` also work) | `.`          |
-| `USE_PAIRING_CODE`        | Pairing code instead of QR             | `true`       |
-| `PANEL_DISABLED`          | Disable the web panel                  | `false`      |
-| `PANEL_PORT`              | Panel HTTP port                        | `3000`       |
-| `PANEL_WEBHOOK_TOKEN`     | Panel API token (required for `/api`)  | —            |
-| `PANEL_ALLOWED_ORIGINS`   | Comma-separated CORS origins (`*` = any) | same-origin |
-| `ANTI_SPAM`               | Anti-spam/anti-flood enforcement       | `true`       |
-| `MAX_COMMANDS_PER_MINUTE` | Per-user command rate                  | `10`         |
+| Variable                  | Description                               | Default      |
+| ------------------------- | ----------------------------------------- | ------------ |
+| `BOT_NAME`                | Bot display name                          | `OrbitBot`   |
+| `BOT_PREFIX`              | Command prefix (`.` and `!` also work)    | `.`          |
+| `USE_PAIRING_CODE`        | Pairing code instead of QR                | `true`       |
+| `PANEL_DISABLED`          | Disable the web panel                     | `false`      |
+| `PANEL_PORT`              | Panel HTTP port                           | `3000`       |
+| `PANEL_WEBHOOK_TOKEN`     | Panel API token (required for `/api`)     | —            |
+| `PANEL_ALLOWED_ORIGINS`   | Comma-separated CORS origins (`*` = any)  | same-origin  |
+| `ANTI_SPAM`               | Anti-spam/anti-flood enforcement          | `true`       |
+| `MAX_COMMANDS_PER_MINUTE` | Per-user command rate                     | `10`         |
 | `STICKER_ENGINE`          | Sticker encoder: `ts`, `rust` or `shadow` | `ts`         |
-| `STICKER_SIDECAR_PATH`    | Optional path to the Rust binary       | auto-detect  |
-| `STICKER_SHADOW_RATE`     | Shadow sampling rate (0–1)             | `0.01`       |
-| `STICKER_SHADOW_SSIM`     | Add ffmpeg SSIM to shadow samples      | `false`      |
-| `LOG_LEVEL`               | `error` / `warn` / `info` / `debug`    | `info`       |
-| `NODE_ENV`                | `development` / `production`           | `production` |
+| `STICKER_SIDECAR_PATH`    | Optional path to the Rust binary          | auto-detect  |
+| `STICKER_SHADOW_RATE`     | Shadow sampling rate (0–1)                | `0.01`       |
+| `STICKER_SHADOW_SSIM`     | Add ffmpeg SSIM to shadow samples         | `false`      |
+| `LOG_LEVEL`               | `error` / `warn` / `info` / `debug`       | `info`       |
+| `NODE_ENV`                | `development` / `production`              | `production` |
 
 The sticker baseline and the Rust sidecar contract live in
 [`docs/STICKER_BASELINE.md`](docs/STICKER_BASELINE.md) and
@@ -462,9 +463,10 @@ Prefix: the configured `BOT_PREFIX` plus `.` and `!` are always accepted (longes
 The suite mixes unit tests (services, middlewares, commands) with true end-to-end tests of the message pipeline: a `FakeWASocket` is injected through the single connection seam (`WASocketFactory`), the real client boots with real middlewares and the real command registry, and assertions are made on the messages the bot "sends".
 
 ```bash
-npm test                  # everything (~1800 tests)
-npx vitest run tests/e2e/ # only the pipeline e2e
-npm run test:coverage     # coverage report
+npm test                    # everything (~1800 tests)
+npx vitest run tests/e2e/   # only the pipeline e2e
+npm run test:coverage       # coverage report
+npm run typecheck:tests     # type-check the test suite
 ```
 
 CI (GitHub Actions) runs build, lint, typecheck, unit+coverage, e2e, Rust and

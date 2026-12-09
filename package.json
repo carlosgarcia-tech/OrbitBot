@@ -26,7 +26,7 @@
     "format": "prettier --write \"src/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\"",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm run lint && npm run format:check",
+    "check": "npm run typecheck && npm run typecheck:tests && npm run lint && npm run format:check",
     "prepare": "husky",
     "postinstall": "node -e \"try{const p=require('./node_modules/whatsapp-rust-bridge/package.json');if(!p.main){p.main='./dist/index.js';if(!p.exports['.'].require)p.exports['.'].require='./dist/index.js';require('fs').writeFileSync('./node_modules/whatsapp-rust-bridge/package.json',JSON.stringify(p,null,4)+'\\n')}}catch(e){console.log('[postinstall] whatsapp-rust-bridge patch skipped:',e.message)}\"",
     "test": "vitest run",
@@ -36,7 +36,8 @@
     "sticker:parity": "tsx scripts/sticker-parity.ts",
     "panel:load-test": "tsx scripts/panel-load-test.ts",
     "db:restore": "tsx scripts/restore-db.ts",
-    "sticker:sidecar": "cargo build --release --locked --manifest-path native/Cargo.toml"
+    "sticker:sidecar": "cargo build --release --locked --manifest-path native/Cargo.toml",
+    "typecheck:tests": "tsc -p tsconfig.test.json"
   },
   "keywords": [
     "whatsapp",

@@ -173,6 +173,9 @@ jobs:
       - name: Run type check
         run: npm run typecheck
 
+      - name: Type-check the tests
+        run: npm run typecheck:tests
+
   test:
     runs-on: ubuntu-latest
     steps:
