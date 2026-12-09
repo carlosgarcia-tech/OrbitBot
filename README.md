@@ -284,6 +284,10 @@ Images are built and published automatically by CI on every push to `main` (tagg
 
 A lean `core` image (same tags prefixed with `core`, e.g. `ghcr.io/carlosgarcia-tech/orbitbot:core`) drops LibreOffice, Poppler and PyMuPDF, which are only needed for document conversion. It is roughly 1 GB smaller and covers messaging, media, stickers, TTS and the panel; `docx→pdf` and `ppt→pdf` return an error there. To build it locally use `docker build --target core -t orbit:core .`; omitting `--target` still builds the full image that `docker-compose.yml` expects.
 
+#### Local deploys keep a build cache
+
+`./deploy.sh develop update` builds the image on the host. That build now writes a persistent BuildKit cache to `data/.docker-cache`, so the npm, apt, pip and cargo artifacts fetched once are reused on later deploys instead of downloaded again — useful on slow connections. The cache survives `docker builder prune`; the first build populates it and takes longer. Disable it with `ORBIT_BUILD_CACHE=0`, or move it with `ORBIT_BUILD_CACHE_DIR=/path`. `production` still pulls the CI image and ignores the cache.
+
 ### Local development
 
 ```bash

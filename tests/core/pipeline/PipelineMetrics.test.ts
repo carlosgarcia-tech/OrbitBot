@@ -78,8 +78,8 @@ describe('PipelineMetrics', () => {
 
       expect(metrics.getCommandMetrics()).toEqual(
         expect.arrayContaining([
-          { command: 'ping', count: 1, avgTime: 100, errors: 0 },
-          { command: 'pong', count: 1, avgTime: 50, errors: 1 },
+          { command: 'ping', count: 1, totalTime: 100, avgTime: 100, errors: 0 },
+          { command: 'pong', count: 1, totalTime: 50, avgTime: 50, errors: 1 },
         ]),
       );
     });
@@ -91,7 +91,7 @@ describe('PipelineMetrics', () => {
       metrics.trackCommand('ping', 11, false);
 
       expect(metrics.getCommandMetrics()).toEqual([
-        { command: 'ping', count: 2, avgTime: 11, errors: 0 },
+        { command: 'ping', count: 2, totalTime: 21, avgTime: 11, errors: 0 },
       ]);
     });
 

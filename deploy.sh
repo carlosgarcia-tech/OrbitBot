@@ -17,6 +17,12 @@ set -e
 # Variables de entorno soportadas: REDIS_IMAGE, REDIS_PULL_RETRIES,
 # REDIS_PULL_TIMEOUT, PANEL_BIND, PANEL_PORT, ORBIT_VARIANT y DOCKER_TARGET.
 #
+# Caché de build: ./deploy.sh develop update reutiliza una caché local de
+# BuildKit en data/.docker-cache, que sobrevive a `docker builder prune` y a
+# reinicios del daemon. La primera build la escribe (tarda más y ocupa disco);
+# las siguientes reutilizan capas y paquetes ya descargados. Desactívala con
+# ORBIT_BUILD_CACHE=0 o muévela con ORBIT_BUILD_CACHE_DIR=/ruta.
+#
 # ORBIT_VARIANT=core despliega la imagen ligera (sin LibreOffice, Poppler ni
 # PyMuPDF) construida desde el target `core` o descargada del tag `core-<versión>`
 # publicado por CI. Por defecto se usa `full`, que mantiene los comandos de
@@ -42,6 +48,10 @@ esac
 DEFAULT_DOCKER_TARGET="runner"
 [[ "$ORBIT_VARIANT" == "core" ]] && DEFAULT_DOCKER_TARGET="core"
 DOCKER_TARGET="${DOCKER_TARGET:-$DEFAULT_DOCKER_TARGET}"
+# Local BuildKit cache: survives builder pruning and keeps npm/apt/pip/cargo
+# downloads across deploys. Set ORBIT_BUILD_CACHE=0 to opt out.
+ORBIT_BUILD_CACHE="${ORBIT_BUILD_CACHE:-1}"
+ORBIT_BUILD_CACHE_DIR="${ORBIT_BUILD_CACHE_DIR:-$PWD/data/.docker-cache}"
 NEON_GREEN='\033[38;5;82m'
 MATRIX='\033[38;5;46m'
 ELECTRIC='\033[38;5;51m'
@@ -386,11 +396,29 @@ acquire_image() {
     fi
     ok "Imagen ${NEON_ORANGE}${BOLD}${IMAGE}${NC} descargada del registro"
   else
-    if ! DOCKER_BUILDKIT=1 docker build --target "$DOCKER_TARGET" -t "$IMAGE" .; then
-      fail "Could not build image ${IMAGE}"
-    fi
+    build_image || fail "Could not build image ${IMAGE}"
     ok "Imagen ${NEON_ORANGE}${BOLD}${IMAGE}${NC} construida localmente"
   fi
+}
+
+# Builds the local image through BuildKit with a persistent local cache.
+# The cache directory holds layer metadata, not the image: `--load` still
+# imports the finished image into the Docker daemon for Compose.
+build_image() {
+  if [[ "$ORBIT_BUILD_CACHE" == "1" ]] && docker buildx version >/dev/null 2>&1; then
+    mkdir -p "$ORBIT_BUILD_CACHE_DIR"
+    info "caché build: ${GHOST}${ORBIT_BUILD_CACHE_DIR}${NC}"
+    DOCKER_BUILDKIT=1 docker buildx build \
+      --target "$DOCKER_TARGET" \
+      --tag "$IMAGE" \
+      --load \
+      --cache-from "type=local,src=${ORBIT_BUILD_CACHE_DIR}" \
+      --cache-to "type=local,dest=${ORBIT_BUILD_CACHE_DIR},mode=max" \
+      .
+    return $?
+  fi
+
+  DOCKER_BUILDKIT=1 docker build --target "$DOCKER_TARGET" -t "$IMAGE" .
 }
 
 REDIS_PULL_ERR=""

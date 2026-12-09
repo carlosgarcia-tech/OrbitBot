@@ -20,9 +20,7 @@ const script = readFileSync(SCRIPT_PATH, 'utf-8');
 
 describe('deploy.sh', () => {
   it('parses without syntax errors', () => {
-    expect(() =>
-      execFileSync('bash', ['-n', SCRIPT_PATH], { stdio: 'pipe' }),
-    ).not.toThrow();
+    expect(() => execFileSync('bash', ['-n', SCRIPT_PATH], { stdio: 'pipe' })).not.toThrow();
   });
 
   it('prefetches alpine and redis in parallel before the steps', () => {
@@ -46,10 +44,22 @@ describe('deploy.sh', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('builds the selected target with BuildKit', () => {
+  it('builds the selected target with BuildKit and a persistent local cache', () => {
+    expect(script).toContain('ORBIT_BUILD_CACHE="${ORBIT_BUILD_CACHE:-1}"');
+    expect(script).toContain(
+      'ORBIT_BUILD_CACHE_DIR="${ORBIT_BUILD_CACHE_DIR:-$PWD/data/.docker-cache}"',
+    );
+    expect(script).toContain('build_image || fail');
+    expect(script).toContain('--cache-from "type=local,src=${ORBIT_BUILD_CACHE_DIR}"');
+    expect(script).toContain('--cache-to "type=local,dest=${ORBIT_BUILD_CACHE_DIR},mode=max"');
     expect(script).toContain(
       'DOCKER_BUILDKIT=1 docker build --target "$DOCKER_TARGET" -t "$IMAGE" .',
     );
+  });
+
+  it('can opt out of the local cache and documents the variables', () => {
+    expect(script).toContain('ORBIT_BUILD_CACHE=0');
+    expect(script).toContain('ORBIT_BUILD_CACHE_DIR=/ruta');
   });
 
   it('defaults to the full variant and the runner target', () => {
@@ -76,20 +86,14 @@ describe('deploy.sh', () => {
   });
 
   it('checks container state with docker inspect instead of grep', () => {
-    expect(script).toContain(
-      "docker inspect -f '{{.State.Running}}' orbit 2>/dev/null",
-    );
-    expect(script).toContain(
-      "docker inspect -f '{{.State.Running}}' orbit-redis 2>/dev/null",
-    );
+    expect(script).toContain("docker inspect -f '{{.State.Running}}' orbit 2>/dev/null");
+    expect(script).toContain("docker inspect -f '{{.State.Running}}' orbit-redis 2>/dev/null");
     expect(script).not.toMatch(/docker ps --filter "name=\^orbit/);
   });
 
   it('waits for sessions or the database instead of a fixed sleep', () => {
     expect(script).not.toMatch(/^\s*sleep 6\s*$/m);
-    expect(script).toContain(
-      '/app/orbitsession -mindepth 1 -maxdepth 1 -print -quit',
-    );
+    expect(script).toContain('/app/orbitsession -mindepth 1 -maxdepth 1 -print -quit');
     expect(script).toContain('find /app/storage -name "*.db" -print -quit');
   });
 

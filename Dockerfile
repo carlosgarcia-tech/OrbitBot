@@ -3,7 +3,11 @@ FROM rust:bookworm AS rust-build
 WORKDIR /native
 
 COPY native/ ./
-RUN cargo build --release --locked
+# Crate downloads and git checkouts are the only network traffic in this stage;
+# both caches live outside the layer so a source change never re-downloads them.
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
+    cargo build --release --locked
 
 FROM node:24-bookworm-slim AS build
 
@@ -24,7 +28,8 @@ ENV SHARP_IGNORE_GLOBAL_LIBVIPS=1
 # mount keeps npm's tarball cache outside the image, so a re-run is served from
 # disk instead of re-downloading 600+ packages (~527s on a slow link, ~12s
 # warm). The mount is not committed to the image, only /app/node_modules is.
-RUN --mount=type=cache,target=/root/.npm,sharing=locked npm ci
+RUN --mount=type=cache,target=/root/.npm,sharing=locked \
+    npm ci --prefer-offline --no-audit --no-fund
 
 # Compile once in the build stage so the runner ships JavaScript, not tsx.
 # The prune afterwards drops the compiler and test tooling from the runtime layer.
@@ -66,6 +71,7 @@ LABEL org.opencontainers.image.licenses="MIT"
 WORKDIR /app
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     ca-certificates \
@@ -89,7 +95,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 
 # yt-dlp via pip with curl-cffi extra: TikTok requires browser TLS
 # impersonation and the standalone release binary ships without it
-RUN pip3 install --no-cache-dir --timeout 120 --retries 10 --break-system-packages \
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    pip3 install --timeout 120 --retries 10 --break-system-packages \
     "yt-dlp[default,curl-cffi]"
 
 # TikTok rejects non-browser TLS fingerprints (403). TikTokGuard already passes
@@ -148,6 +155,7 @@ USER orbit
 FROM system AS runner
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     libreoffice-writer \
@@ -155,7 +163,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     poppler-utils \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pip3 install --no-cache-dir --timeout 120 --retries 10 \
+RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
+    pip3 install --timeout 120 --retries 10 \
     pymupdf --break-system-packages
 
 COPY --from=app /app /app

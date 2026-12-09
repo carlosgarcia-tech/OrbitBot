@@ -16,6 +16,7 @@ orbit-backups/
 data/temp/
 data/wal/
 data/backups/
+data/.docker-cache/
 
 native/target/
 
