@@ -430,6 +430,17 @@ impersonation-target rotation (rationale and diagnosis:
 Cache, cookie jar and breaker state live under `data/` (the persistent
 `/app/data` volume in Docker), so they survive restarts.
 
+### Audio-only downloads
+
+- `!ttmp3` (`!ttaudio`, `!tiktokmp3`) downloads only the TikTok sound: tikwm's
+  `data.music` is normalized to MP3, and `yt-dlp -x` behind the same guard is
+  the fallback when tikwm has no audio URL. It shares the serial queue, breaker
+  and impersonation rotation with `!tiktok`.
+- `!audio` (`!toaudio`, `!getaudio`, `!extraeraudio`) extracts the MP3 track
+  from a WhatsApp video: reply to it with `!audio`, or send the video with
+  `!audio` as its caption. The quoted-video cache supplies the original when
+  WhatsApp strips the CDN URL from the quote; ffmpeg drops the video stream.
+
 See [.env.example](.env.example) for the complete annotated list.
 
 ---

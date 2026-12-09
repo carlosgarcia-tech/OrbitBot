@@ -24,6 +24,8 @@ import { QuizCommand } from '@/commands/utility/quiz/QuizCommand.js';
 import { YtMp3Command } from '@/commands/media/download/YtMp3Command.js';
 import { YtMp4Command } from '@/commands/media/download/YtMp4Command.js';
 import { TiktokCommand } from '@/commands/media/download/TiktokCommand.js';
+import { TikTokAudioCommand } from '@/commands/media/download/TikTokAudioCommand.js';
+import { AudioExtractCommand } from '@/commands/media/AudioExtractCommand.js';
 import { InstagramCommand } from '@/commands/media/download/InstagramCommand.js';
 import { FacebookCommand } from '@/commands/media/download/FacebookCommand.js';
 import { TwitterCommand } from '@/commands/media/download/TwitterCommand.js';
@@ -31,10 +33,12 @@ import { StickerCommand } from '@/commands/media/StickerCommand.js';
 import { AudioStickerCommand } from '@/commands/media/AudioStickerCommand.js';
 
 const MONEY_COMMANDS = [BlackjackCommand, CoinflipCommand, DiceCommand, RouletteCommand];
-const DOWNLOADS = [
+const HEAVY_MEDIA = [
   YtMp3Command,
   YtMp4Command,
   TiktokCommand,
+  TikTokAudioCommand,
+  AudioExtractCommand,
   InstagramCommand,
   FacebookCommand,
   TwitterCommand,
@@ -73,8 +77,8 @@ describe('command concurrency lanes', () => {
     ).toBe('heavy');
   });
 
-  it('marks downloads as heavy so they cannot fill the parallel lane', () => {
-    for (const CommandClass of DOWNLOADS) {
+  it('marks downloads and audio extraction as heavy so they cannot fill the parallel lane', () => {
+    for (const CommandClass of HEAVY_MEDIA) {
       const command = new CommandClass();
       expect(command.heavy, command.name).toBe(true);
     }
