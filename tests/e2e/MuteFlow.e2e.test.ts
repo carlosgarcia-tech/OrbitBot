@@ -14,11 +14,7 @@
 
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { bootBot, type BootState } from './harness/boot.js';
-import {
-  groupMentionMessage,
-  groupTextMessage,
-  senderJid,
-} from './harness/fixtures.js';
+import { groupMentionMessage, groupTextMessage, senderJid } from './harness/fixtures.js';
 import { botAdmin, clearParticipants, member, setParticipants } from './harness/groups.js';
 import type { FakeParticipant } from './harness/FakeWASocket.js';
 
@@ -58,10 +54,12 @@ describe('e2e: muting and unmuting users in a group', () => {
    * BotPermissionChecker treats the bot as admin whenever the group has any
    * admin, even if the bot itself is missing from the participant list.
    */
-  async function freshCase(options: {
-    botIsAdmin?: boolean;
-    moderatorIsOwner?: boolean;
-  } = {}): Promise<{ group: string; moderator: string; target: string }> {
+  async function freshCase(
+    options: {
+      botIsAdmin?: boolean;
+      moderatorIsOwner?: boolean;
+    } = {},
+  ): Promise<{ group: string; moderator: string; target: string }> {
     const { botIsAdmin = true, moderatorIsOwner = false } = options;
 
     caseCounter++;
@@ -159,18 +157,24 @@ describe('e2e: muting and unmuting users in a group', () => {
   );
 
   it(
-    'the bot counts as admin when the group has any admin, even if not listed',
+    'another admin does not make the bot an admin (regression)',
     async () => {
-      // BotPermissionChecker doesn't find the bot among the participants and
-      // falls back to "if any participant is admin, so is the bot".
-      // Regular admin moderator, bot absent from the participants.
+      // The bot is absent from the participant list, but a real admin is
+      // present. The bot must not inherit that admin status: otherwise the
+      // command proceeds and WhatsApp rejects the action.
       const { group, moderator, target } = await freshCase({ botIsAdmin: false });
       await setParticipants(socket, group, [{ id: moderator, admin: 'admin' }, member(target)]);
 
       socket.receive(groupMentionMessage('!mute 10m', group, moderator, target, 'Moderador'));
-      await wait(500);
+      await wait();
 
-      expect(socket.texts().some(t => t.includes('en silencio'))).toBe(true);
+      expect(socket.texts()).toContain('❌ El bot necesita ser admin para ejecutar este comando');
+
+      // The target is still free to speak.
+      socket.reset();
+      socket.receive(groupTextMessage('!ping', group, target));
+      await wait();
+      expect(socket.texts().some(t => t.startsWith('🏓 Pong!'))).toBe(true);
     },
     TIMEOUT,
   );
@@ -195,9 +199,7 @@ describe('e2e: muting and unmuting users in a group', () => {
     async () => {
       const { group, moderator } = await freshCase();
 
-      socket.receive(
-        groupMentionMessage('!mute 10m', group, moderator, moderator, 'Moderador'),
-      );
+      socket.receive(groupMentionMessage('!mute 10m', group, moderator, moderator, 'Moderador'));
       await wait();
 
       expect(socket.texts()).toContain('❌ You cannot mute yourself');

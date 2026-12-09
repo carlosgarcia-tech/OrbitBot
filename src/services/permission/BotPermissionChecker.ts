@@ -47,11 +47,8 @@ export class BotPermissionChecker {
       });
 
       if (!botParticipant) {
-        for (const p of metadata.participants) {
-          if (p.admin === 'admin' || p.admin === 'superadmin') {
-            return { isAdmin: true, isSuperAdmin: p.admin === 'superadmin' };
-          }
-        }
+        // Never assume the bot is admin because someone else is: that would
+        // green-light admin-only actions the bot cannot actually perform.
         return { isAdmin: false, isSuperAdmin: false };
       }
 
@@ -70,6 +67,7 @@ export class BotPermissionChecker {
     for (const p of participants) {
       const pNorm = normalizeJid(p.id);
       if (p.id === bot.botId || pNorm === bot.botJidNormalized) return p;
+      if (bot.botLid && pNorm === bot.botLid) return p;
       if (p.id.includes(bot.botPhone + '@')) return p;
       if (extractPhone(p.id) === bot.botPhone) return p;
     }

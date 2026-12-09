@@ -65,7 +65,10 @@ export function createModerationRouter(webhookToken: string): Router {
         res.status(501).json({ error: 'Database not available' });
         return;
       }
-      const limit = Math.min(parseInt(String(req.query.limit || '50'), 10), 100);
+      // Clamp to 1..100: a negative value would reach SQLite as "no limit" and
+      // expose every row, and a malformed value would become NaN.
+      const requested = Number.parseInt(String(req.query.limit ?? '50'), 10);
+      const limit = Number.isFinite(requested) ? Math.min(Math.max(requested, 1), 100) : 50;
       const result = await db.getPaginated('moderation_logs', {
         page: 1,
         limit,

@@ -7,6 +7,18 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.14.3] - 2026-12-08
+
+### Fixed
+
+- `BotPermissionChecker` no longer reports the bot as admin just because another participant is admin: when the bot is not in the participant list the answer is now `false/ false`. It also matches the bot by `sock.user.lid`, which was received but never used, so a LID-listed bot is recognised.
+- `GET /api/moderation/actions` clamps `limit` to 1–100 and falls back to 50 for malformed values. A negative value previously reached SQLite as "no limit" and could expose every moderation row.
+
+### Added
+
+- Unit tests for `UserPermissionChecker`, `BotPermissionChecker` and `LidResolver`: owner/phone/LID matching, admin and superadmin resolution, metadata fallbacks and fail-closed paths.
+- HTTP tests for `GroupRouter`, `ModerationRouter` and `WebhookRouter`: token gate (including the fail-closed tokenless webhook), payload mapping, 404/500/501 branches, the 100-row cap and the clamped pagination window.
+
 ## [10.14.2] - 2026-12-08
 
 ### Changed
