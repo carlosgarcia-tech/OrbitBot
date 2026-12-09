@@ -3,7 +3,7 @@
  *
  * Building valid WAMessages (real Baileys shape) for the e2e harness.
  * Timestamps are in seconds —as WhatsApp sends them— and postdate the bot's
- * startup so they don't fall into MainMessagePipeline.isPreStartupEcho's
+ * startup so they don't fall into InboundMessageGate.isPreStartupEcho's
  * offline-echo filter.
  */
 

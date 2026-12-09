@@ -8,7 +8,7 @@
  * one wins so multi-char prefixes are not swallowed by shorter ones.
  *
  * Previously duplicated (and drifting) in MessageContext.parseCommand and
- * MainMessagePipeline.handleMessage.
+ * MessageClassifier.classify.
  *
  * @author **Carlos G**
  */

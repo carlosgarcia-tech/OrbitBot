@@ -1,7 +1,7 @@
 /**
  * Antilink.e2e.test.ts
  *
- * Per-group antilink guard (MainMessagePipeline.handleAntilink) with the real
+ * Per-group antilink guard (AntilinkGuard.handle) with the real
  * bot and real AntilinkService. The guard runs BEFORE commands are resolved,
  * so it also covers prefixless messages:
  *

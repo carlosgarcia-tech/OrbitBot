@@ -3,7 +3,7 @@
  *
  * Process-wide per-user rate limiting, independent of per-group settings.
  *
- * Applied by MainMessagePipeline.checkRateLimits for every message before the
+ * Applied by CommandExecutor.checkRateLimits for every message before the
  * middleware chain. Two thresholds are enforced in order — the per-minute limit
  * (which can trigger a temporary ban) and the stricter per-second limit (which
  * only warns).
