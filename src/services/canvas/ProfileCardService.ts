@@ -16,6 +16,7 @@
 import type { SKRSContext2D } from '@napi-rs/canvas';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { findAssetFile } from '../../utils/assetHelper.js';
+import { loadImageCached, type LoadedImage } from './imageLoader.js';
 import { buildLicenseData, type LicenseData } from './LicenseData.js';
 import './canvasFonts.js';
 
@@ -26,17 +27,7 @@ const VALUE_COLOR = '#e6eef6';
 const MUTED_COLOR = '#bfd3e2';
 /** JPEG keeps the license card small; PNG encoding alone cost ~330 ms. */
 const OUTPUT_QUALITY = 90;
-/** Avatars are reused between renders; downloading them again is the slow part. */
-const AVATAR_CACHE_TTL_MS = 10 * 60_000;
-const AVATAR_CACHE_MAX = 64;
 
-type LoadedImage = Awaited<ReturnType<typeof loadImage>>;
-interface CachedAvatar {
-  image: LoadedImage | null;
-  expiresAt: number;
-}
-
-const avatarCache = new Map<string, CachedAvatar>();
 let templatePromise: Promise<LoadedImage> | undefined;
 
 export interface ProfileCardOptions {
@@ -149,47 +140,6 @@ function fitText(ctx: SKRSContext2D, text: string, maxWidth: number): string {
   return `${trimmed}…`;
 }
 
-/** WhatsApp CDN URLs can be slow or blocked; never let the card hang on one. */
-const REMOTE_IMAGE_TIMEOUT_MS = 6_000;
-
-/** Keeps the avatar cache bounded when many users are rendered. */
-function cacheAvatar(url: string, image: LoadedImage | null): void {
-  const now = Date.now();
-  avatarCache.set(url, { image, expiresAt: now + AVATAR_CACHE_TTL_MS });
-  if (avatarCache.size <= AVATAR_CACHE_MAX) return;
-
-  for (const [key, entry] of avatarCache) {
-    if (entry.expiresAt <= now) avatarCache.delete(key);
-  }
-  while (avatarCache.size > AVATAR_CACHE_MAX) {
-    const oldest = avatarCache.keys().next().value;
-    if (oldest === undefined) break;
-    avatarCache.delete(oldest);
-  }
-}
-
-async function safeLoadImage(src: string): Promise<LoadedImage | null> {
-  try {
-    if (!src) return null;
-    if (src.startsWith('data:')) {
-      const buffer = Buffer.from(src.split(',')[1], 'base64');
-      return await loadImage(buffer);
-    }
-
-    const cached = avatarCache.get(src);
-    if (cached && cached.expiresAt > Date.now()) return cached.image;
-
-    // Download through fetch so a dead CDN link fails fast instead of
-    // blocking the command until the socket times out.
-    const response = await fetch(src, { signal: AbortSignal.timeout(REMOTE_IMAGE_TIMEOUT_MS) });
-    const image = response.ok ? await loadImage(Buffer.from(await response.arrayBuffer())) : null;
-    cacheAvatar(src, image);
-    return image;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Decodes the bundled template once and reuses it. `loadImage` takes ~20 ms
  * per call and the template never changes at runtime.
@@ -279,9 +229,9 @@ async function drawPhoto(
 
   // The URL is fetched when drawing: a picture can disappear between the
   // profile query and the download, so retry with the packaged avatar.
-  let avatar = await safeLoadImage(avatarUrl);
+  let avatar = await loadImageCached(avatarUrl);
   if (!avatar && fallbackAvatarUrl) {
-    avatar = await safeLoadImage(fallbackAvatarUrl);
+    avatar = await loadImageCached(fallbackAvatarUrl);
   }
   if (avatar) {
     const scale = Math.max(w / avatar.width, h / avatar.height);

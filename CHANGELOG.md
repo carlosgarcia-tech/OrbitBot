@@ -25,6 +25,7 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - `!profile` renders the license as JPEG instead of PNG. On the same machine, encoding drops from ~350 ms to ~25 ms and the upload from ~1.2 MB to ~190 KB, which removes the multi-second wait for the image to send. The template is decoded once per process, downloaded avatars are cached for ten minutes, and the picture lookup now runs in parallel with the database reads.
+- `!balcard` also renders as JPEG (~70 ms encoding saved, ~115 KB → ~70 KB) and fetches the avatar in parallel with the database reads. Both cards now share one bounded, cached image loader instead of duplicating the download logic.
 
 ## [10.17.2] - 2026-12-10
 
