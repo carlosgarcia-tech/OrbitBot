@@ -77,11 +77,14 @@ export class ProfileCommand extends Command {
         return;
       }
       const userJid = contactsCache.resolveUserJid(targetJid);
+      const identity = await this.resolveIdentity(ctx, targetJid, userJid);
+      // The picture is a network lookup; start it before the DB reads so the
+      // two waits overlap instead of adding up.
+      const avatarPromise = this.getProfilePictureUrl(ctx, targetJid);
       const [userData, progress] = await Promise.all([
         serviceManager.userService.getUser(userJid),
         serviceManager.levelService.getLevelProgress(userJid),
       ]);
-      const identity = await this.resolveIdentity(ctx, targetJid, userJid);
       const resolvedName = await this.resolveDisplayName(
         ctx,
         targetJid,
@@ -93,12 +96,12 @@ export class ProfileCommand extends Command {
       const message = this.buildProfileCaption(userData, displayData, progress, isSelf, identity);
       await this.sendProfileWithImage(
         ctx,
-        targetJid,
         userJid,
         message,
         displayData,
         progress,
         identity,
+        avatarPromise,
       );
     } catch (error) {
       logError('[ProfileCommand] Error', error);
@@ -181,18 +184,15 @@ export class ProfileCommand extends Command {
    */
   private async sendProfileWithImage(
     ctx: MessageContext,
-    targetJid: string,
     userJid: string,
     message: string,
     displayData: User,
     progress: LevelProgress,
     identity: ProfileIdentity,
+    avatarPromise: Promise<string | null>,
   ): Promise<void> {
     try {
-      // ImageHelper bounds the lookup (LID + phone candidates) and caches it, so
-      // the card waits at most a few seconds instead of racing a shorter timer
-      // that discarded slow but valid pictures.
-      const avatarUrl = await this.getProfilePictureUrl(ctx, targetJid);
+      const avatarUrl = await avatarPromise;
 
       const defaultAvatar = this.getDefaultProfile();
       const defaultAvatarUrl = defaultAvatar

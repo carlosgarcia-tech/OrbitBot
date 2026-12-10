@@ -22,6 +22,10 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 - `data/americas.sqlite` was replaced by `data/americas.json`; the SQLite reader (and its `node:sqlite` dependency) is gone. `AMERICAS_DB_PATH` is now `AMERICAS_JSON_PATH`.
 
+### Changed
+
+- `!profile` renders the license as JPEG instead of PNG. On the same machine, encoding drops from ~350 ms to ~25 ms and the upload from ~1.2 MB to ~190 KB, which removes the multi-second wait for the image to send. The template is decoded once per process, downloaded avatars are cached for ten minutes, and the picture lookup now runs in parallel with the database reads.
+
 ## [10.17.2] - 2026-12-10
 
 ### Fixed

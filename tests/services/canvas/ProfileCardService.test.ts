@@ -2,7 +2,7 @@
  * ProfileCardService.test.ts
  *
  * `!profile` is sent as a 1248×830 Hawaii driver's license rendered over the
- * bundled template. These tests pin the size and PNG encoding, prove the
+ * bundled template. These tests pin the size and JPEG encoding, prove the
  * renderer works with and without an avatar, and guarantee the same user always
  * gets the same card.
  *
@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { ProfileCardService } from '@/services/canvas/ProfileCardService.js';
 
-const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff]);
 const ISSUED_AT = new Date(2026, 11, 9).getTime();
 
 function avatarDataUrl(): string {
@@ -29,7 +29,7 @@ function avatarDataUrl(): string {
 }
 
 describe('ProfileCardService', () => {
-  it('renders a license-sized PNG with the avatar and profile data', async () => {
+  it('renders a license-sized JPEG with the avatar and profile data', async () => {
     const buffer = await ProfileCardService.generate({
       avatarUrl: avatarDataUrl(),
       userId: '5215512345678@s.whatsapp.net',
@@ -46,7 +46,7 @@ describe('ProfileCardService', () => {
       issuedAt: ISSUED_AT,
     });
 
-    expect(buffer.subarray(0, 8)).toEqual(PNG_SIGNATURE);
+    expect(buffer.subarray(0, 3)).toEqual(JPEG_SIGNATURE);
     const image = await loadImage(buffer);
     expect(image.width).toBe(1248);
     expect(image.height).toBe(830);
@@ -65,7 +65,7 @@ describe('ProfileCardService', () => {
       issuedAt: ISSUED_AT,
     });
 
-    expect(buffer.subarray(0, 8)).toEqual(PNG_SIGNATURE);
+    expect(buffer.subarray(0, 3)).toEqual(JPEG_SIGNATURE);
     const image = await loadImage(buffer);
     expect(image.width).toBe(1248);
     expect(image.height).toBe(830);
@@ -98,7 +98,7 @@ describe('ProfileCardService', () => {
       avatarUrl: avatarDataUrl(),
     });
 
-    expect(withDeadUrl.subarray(0, 8)).toEqual(PNG_SIGNATURE);
+    expect(withDeadUrl.subarray(0, 3)).toEqual(JPEG_SIGNATURE);
     expect(withDeadUrl.equals(withWorkingUrl)).toBe(true);
   });
 
