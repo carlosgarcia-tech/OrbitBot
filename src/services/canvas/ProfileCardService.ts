@@ -84,8 +84,8 @@ const RESTR_SEGMENT: Segment = { x0: 841, x1: 900 };
 const ENDORSE_SEGMENT: Segment = { x0: 1005, x1: 1069 };
 const SIGNATURE_LINE: Line = { x: 654, y: 624, w: 307 };
 const NAME_LINE: Line = { x: 147, y: 680, w: 279 };
-const ADDRESS_LINE: Line = { x: 206, y: 734, w: 220 };
-const CITY_LINE: Line = { x: 246, y: 787, w: 180 };
+const ADDRESS_LINE: Line = { x: 206, y: 734, w: 214 };
+const CITY_LINE: Line = { x: 246, y: 787, w: 174 };
 const LVL_SEGMENT: Segment = { x0: 551, x1: 588 };
 const XP_SEGMENTS: Segment[] = [
   { x0: 651, x1: 699 },
@@ -94,7 +94,7 @@ const XP_SEGMENTS: Segment[] = [
 const PROGRESS_BAR = { x: 512, y: 740, w: 259, h: 6, radius: 3 };
 const MONEY_LINE: Line = { x: 604, y: 776, w: 89 };
 const ROLE_LINE: Line = { x: 802, y: 774, w: 194 };
-const HANDLE_BOX = { x: 1084, baseline: 771, maxWidth: 120 };
+const HANDLE_BOX = { x: 1082, baseline: 771, maxWidth: 128 };
 /** Base colour of the handle box, used to mask the template placeholder. */
 const HANDLE_BACKGROUND = '#121b26';
 
@@ -143,16 +143,22 @@ async function safeLoadImage(src: string) {
   }
 }
 
-/** Compact money for the narrow wallet line; the template already prints `$`. */
+/** Compact number used by the narrow wallet/XP lines. */
+const compactNumber = new Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+
+/** Money for the narrow wallet line; the template already prints `$`. */
 function formatMoney(value: number): string {
-  return Math.round(value).toLocaleString('en-US');
+  return value >= 1_000_000
+    ? compactNumber.format(value)
+    : Math.round(value).toLocaleString('en-US');
 }
 
 /** Compact XP so both segments fit on the profile panel. */
 function formatCompact(value: number): string {
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
-  return `${value}`;
+  return compactNumber.format(value);
 }
 
 function drawLeft(
@@ -190,7 +196,7 @@ function drawDate(ctx: SKRSContext2D, value: string, segments: Segment[], baseli
   const parts = value.split('/');
   parts.forEach((part, index) => {
     const segment = segments[index];
-    if (segment) drawCentered(ctx, part, segment, baseline, 'bold 19px sans-serif');
+    if (segment) drawCentered(ctx, part, segment, baseline, 'bold 22px sans-serif');
   });
 }
 
@@ -232,13 +238,13 @@ function drawLicenseFields(ctx: SKRSContext2D, license: LicenseData): void {
   drawDate(ctx, license.exp, EXP_SEGMENTS, 321);
 
   for (const field of PHYSICAL_FIELDS) {
-    drawCentered(ctx, license[field.key], field.segment, 418, 'bold 19px sans-serif');
+    drawCentered(ctx, license[field.key], field.segment, 418, 'bold 21px sans-serif');
   }
 
   drawDate(ctx, license.issue, ISSUE_SEGMENTS, 520);
-  drawCentered(ctx, license.class, CLASS_SEGMENT, 520, 'bold 19px sans-serif');
-  drawCentered(ctx, license.restr, RESTR_SEGMENT, 520, 'bold 19px sans-serif');
-  drawCentered(ctx, license.endorse, ENDORSE_SEGMENT, 520, 'bold 19px sans-serif');
+  drawCentered(ctx, license.class, CLASS_SEGMENT, 520, 'bold 20px sans-serif');
+  drawCentered(ctx, license.restr, RESTR_SEGMENT, 520, 'bold 20px sans-serif');
+  drawCentered(ctx, license.endorse, ENDORSE_SEGMENT, 520, 'bold 20px sans-serif');
 }
 
 function drawIdentity(
@@ -252,16 +258,16 @@ function drawIdentity(
     username.toUpperCase(),
     NAME_LINE.x + 4,
     NAME_LINE.y - 7,
-    'bold 20px sans-serif',
-    270,
+    'bold 26px sans-serif',
+    272,
   );
   drawLeft(
     ctx,
     license.address,
     ADDRESS_LINE.x + 4,
     ADDRESS_LINE.y - 7,
-    '15px sans-serif',
-    212,
+    '17px sans-serif',
+    ADDRESS_LINE.w,
     MUTED_COLOR,
   );
   drawLeft(
@@ -269,8 +275,8 @@ function drawIdentity(
     license.cityState,
     CITY_LINE.x + 4,
     CITY_LINE.y - 7,
-    '15px sans-serif',
-    172,
+    '18px sans-serif',
+    CITY_LINE.w,
     MUTED_COLOR,
   );
   drawLeft(
@@ -278,7 +284,7 @@ function drawIdentity(
     username,
     SIGNATURE_LINE.x + 6,
     SIGNATURE_LINE.y - 7,
-    'italic 24px sans-serif',
+    'italic 27px sans-serif',
     296,
     '#cfe0ee',
   );
@@ -292,24 +298,24 @@ function drawIdentity(
 
   drawLeft(
     ctx,
-    `@${handle ?? username}`,
+    `@${(handle ?? username).replace(/^@/, '').replace(/\s+/g, '')}`,
     HANDLE_BOX.x,
     HANDLE_BOX.baseline,
-    'bold 15px sans-serif',
+    'bold 18px sans-serif',
     HANDLE_BOX.maxWidth,
     MUTED_COLOR,
   );
 }
 
 function drawProfilePanel(ctx: SKRSContext2D, opts: ProfileCardOptions, accent: string): void {
-  drawCentered(ctx, String(opts.level), LVL_SEGMENT, 725, 'bold 17px sans-serif');
-  drawCentered(ctx, formatCompact(opts.xp), XP_SEGMENTS[0], 725, 'bold 15px sans-serif');
+  drawCentered(ctx, String(opts.level), LVL_SEGMENT, 725, 'bold 19px sans-serif');
+  drawCentered(ctx, formatCompact(opts.xp), XP_SEGMENTS[0], 725, 'bold 18px sans-serif');
   drawCentered(
     ctx,
     formatCompact(opts.requiredXp ?? 0),
     XP_SEGMENTS[1],
     725,
-    'bold 15px sans-serif',
+    'bold 18px sans-serif',
   );
 
   const progress = Math.min(Math.max(opts.levelProgress ?? 0, 0), 100) / 100;
@@ -331,7 +337,7 @@ function drawProfilePanel(ctx: SKRSContext2D, opts: ProfileCardOptions, accent: 
     formatMoney(opts.money),
     MONEY_LINE.x + 2,
     MONEY_LINE.y - 7,
-    'bold 14px sans-serif',
+    'bold 16px sans-serif',
     MONEY_LINE.w - 2,
     '#f4d58d',
   );
@@ -340,7 +346,7 @@ function drawProfilePanel(ctx: SKRSContext2D, opts: ProfileCardOptions, accent: 
     (opts.role ?? 'novice').toUpperCase(),
     ROLE_LINE.x + 4,
     ROLE_LINE.y - 7,
-    '14px sans-serif',
+    '17px sans-serif',
     ROLE_LINE.w - 6,
     MUTED_COLOR,
   );
