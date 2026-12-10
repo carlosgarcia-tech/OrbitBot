@@ -191,11 +191,9 @@ describe('ProfileCommand', () => {
 
     await new ProfileCommand().execute(ctx);
 
-    expect(generate).toHaveBeenCalledWith(
-      expect.objectContaining({ username: 'Ana' }),
-    );
+    expect(generate).toHaveBeenCalledWith(expect.objectContaining({ username: 'Ana' }));
     const [, content] = vi.mocked(ctx.sock.sendMessage).mock.calls[0];
-    expect((content as { caption: string }).caption).toContain('👤 Ana');
+    expect((content as { caption: string }).caption).toContain('*Ana*');
   });
 
   it('reads a LID participant through its phone-number record', async () => {

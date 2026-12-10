@@ -39,6 +39,18 @@ interface ClientStats {
     processing: number;
   };
 }
+
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * Caption layout notes (WhatsApp phone + web):
+ * - No box-drawing borders: the font is proportional, so right borders never align.
+ * - Only WhatsApp markup (*bold*, _italic_) and plain Unicode symbols that render
+ *   as text on every client (· ─ ▰ ▱ ✓ ✗). No emojis, so widths stay stable.
+ */
+
 /** Command handler for `!profile`: Show user profile. */
 export class ProfileCommand extends Command {
   name = 'profile';
@@ -50,6 +62,8 @@ export class ProfileCommand extends Command {
   examples = ['!profile', '!profile @user', '!me'];
   private static logoBuffer: Buffer | null = null;
   private static logoLoaded = false;
+  private static readonly DIVIDER = '──────────────';
+
   async execute(ctx: MessageContext): Promise<void> {
     const mentionedJid = ctx.mentionedJid;
     const targetJid = mentionedJid || ctx.sender.jid;
@@ -90,12 +104,14 @@ export class ProfileCommand extends Command {
       await ctx.reply('❌ Error retrieving profile');
     }
   }
+
   private isBotJid(targetJid: string, botJid?: string): boolean {
     if (!botJid) return false;
     const targetNumber = targetJid.split('@')[0].split(':')[0];
     const botNumber = botJid.split('@')[0].split(':')[0];
     return targetNumber === botNumber;
   }
+
   private async sendBotProfile(ctx: MessageContext): Promise<void> {
     const uptime = this.formatUptime(process.uptime() * 1000);
     const client = (global as { client?: { getStats: () => ClientStats } }).client;
@@ -105,35 +121,27 @@ export class ProfileCommand extends Command {
       messagesProcessed: 0,
     };
 
-    const message = `
-┌───────────────────┐
-│   ✦ ORBIT BOT ✦    │
-└───────────────────┘
+    const botName = this.sanitizeMarkup(ctx.sock.user?.name || 'OrbitBot');
+    const avgTime = stats.avgProcessingTime?.toFixed(0) || 0;
 
-◈ INFO
-   • name: ${ctx.sock.user?.name || 'OrbitBot'}
-   • status: online
-   • uptime: ${uptime}
+    const message = [
+      '*ORBIT BOT*',
+      `_online  ·  uptime ${uptime}_`,
+      ...this.section('Info', [`Name  ${botName}`, 'Status  online']),
+      ...this.section('Statistics', [
+        `Messages  ${formatNumber(stats.messagesReceived)}`,
+        `Commands  ${formatNumber(stats.commandsExecuted)}`,
+        `Processed  ${formatNumber(stats.messagesProcessed)}`,
+      ]),
+      ...this.section('Performance', [
+        `Avg time  ${avgTime}ms  ·  Queue  ${stats.queue?.queued || 0}`,
+      ]),
+      ...this.section('Features', ['Economy  ·  Games  ·  Moderation  ·  Levels']),
+      '',
+      ProfileCommand.DIVIDER,
+      '_!help for commands_',
+    ].join('\n');
 
-◈ STATISTICS
-   • messages: ${formatNumber(stats.messagesReceived)}
-   • commands: ${formatNumber(stats.commandsExecuted)}
-   • processed: ${formatNumber(stats.messagesProcessed)}
-
-◈ PERFORMANCE
-   • avg time: ${stats.avgProcessingTime?.toFixed(0) || 0}ms
-   • queue: ${stats.queue?.queued || 0}
-
-◈ FEATURES
-   • economy
-   • games
-   • moderation
-   • levels
-
-┌─────────────────────┐
-│   !help for commands │
-└─────────────────────┘
-`.trim();
     const logoBuffer = this.getDefaultProfile();
     if (logoBuffer) {
       await ctx.sock.sendMessage(ctx.chat.jid, {
@@ -146,9 +154,9 @@ export class ProfileCommand extends Command {
   }
 
   private formatUptime(ms: number): string {
-    const days = Math.floor(ms / (24 * 60 * 60 * 1000));
-    const hours = Math.floor((ms % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
-    const minutes = Math.floor((ms % (60 * 60 * 1000)) / (60 * 1000));
+    const days = Math.floor(ms / DAY_MS);
+    const hours = Math.floor((ms % DAY_MS) / HOUR_MS);
+    const minutes = Math.floor((ms % HOUR_MS) / MINUTE_MS);
 
     if (days > 0) return `${days}d ${hours}h`;
     if (hours > 0) return `${hours}h ${minutes}m`;
@@ -290,6 +298,19 @@ export class ProfileCommand extends Command {
     return contactName && contactName !== 'Usuario' ? contactName : 'User';
   }
 
+  /**
+   * Strips WhatsApp formatting characters from user-controlled text so a name
+   * like "*hi*" or "_x_" cannot break (or fake) the caption's bold/italic.
+   */
+  private sanitizeMarkup(text: string): string {
+    return text.replace(/[*_~`]/g, '').trim();
+  }
+
+  /** Titled block: blank line, bold title, then plain rows. */
+  private section(title: string, rows: string[]): string[] {
+    return ['', `*${title}*`, ...rows];
+  }
+
   private buildProfileCaption(
     userData: User,
     displayData: User,
@@ -297,92 +318,75 @@ export class ProfileCommand extends Command {
     isSelf: boolean,
     identity: ProfileIdentity,
   ): string {
-    const progressBar = userData.isOwner
+    const isOwner = userData.isOwner;
+    const bar = isOwner
       ? '▰'.repeat(10)
       : this.createProgressBar(progress.currentXP, progress.requiredXP, 10);
-
-    const registeredTime = this.getTimeSince(userData.createdAt);
-    const canDaily = serviceManager.userService.canClaimDaily(userData);
-    const canWeekly = serviceManager.userService.canClaimWeekly(userData);
-    const canMonthly = serviceManager.userService.canClaimMonthly(userData);
-
-    let dailyInfo = '';
-    if (!canDaily && !userData.isOwner) {
-      const remaining = serviceManager.userService.getDailyTimeRemaining(userData);
-      if (remaining > 0) dailyInfo = ` (${formatTime(remaining)})`;
-    }
-
-    const xpDisplay = userData.isOwner
+    const percentage = isOwner ? '100%' : `${progress.percentage}%`;
+    const xp = isOwner
       ? '∞'
       : `${formatNumber(progress.currentXP)} / ${formatNumber(progress.requiredXP)}`;
 
-    const percentageDisplay = userData.isOwner ? '100%' : `${progress.percentage}%`;
+    const userService = serviceManager.userService;
+    const canDaily = userService.canClaimDaily(userData);
+    const canWeekly = userService.canClaimWeekly(userData);
+    const canMonthly = userService.canClaimMonthly(userData);
 
-    const userBadges = this.getUserBadges(userData);
-    const handleLine = identity.handle ? `\n   🆔 @${identity.handle}` : '';
-    const phoneLine = identity.phone ? `\n   📱 +${identity.phone}` : '';
-
-    let card = `╭──────────────────────╮
-│    🪐 ORBIT PROFILE    │
-╰──────────────────────╯
-
-👤 ${displayData.name}${userBadges}${handleLine}${phoneLine}`;
-
-    if (userData.isBanned) {
-      card += `\n   status: banned\n`;
-    } else {
-      card += `
-   role: ${getUserRole(displayData)}
-   member: ${registeredTime}`;
+    let dailyWait = '';
+    if (!canDaily && !isOwner) {
+      const remaining = userService.getDailyTimeRemaining(userData);
+      if (remaining > 0) dailyWait = ` _(${formatTime(remaining)})_`;
     }
 
-    const rpgStats = userData.stats || { hp: 100, maxHp: 100, atk: 10, def: 5 };
+    const rpg = userData.stats || { hp: 100, maxHp: 100, atk: 10, def: 5 };
+    const mark = (ok: boolean): string => (ok ? '✓' : '✗');
 
-    card += `
+    // Header: name, contact, badges, role
+    const lines: string[] = [`*${this.sanitizeMarkup(displayData.name)}*`];
+    const contact = [
+      identity.handle ? `@${identity.handle}` : '',
+      identity.phone ? `+${identity.phone}` : '',
+    ]
+      .filter(Boolean)
+      .join('  ·  ');
+    if (contact) lines.push(contact);
 
-◈ LEVEL ${displayData.level}
-   ${progressBar} ${percentageDisplay}
-   XP: ${xpDisplay}
+    const badges = this.getUserBadges(userData);
+    if (badges) lines.push(badges);
 
-◈ RPG
-   HP: ${rpgStats.hp}/${rpgStats.maxHp}
-   ATK: ${rpgStats.atk} | DEF: ${rpgStats.def}
+    lines.push(
+      userData.isBanned
+        ? '_banned_'
+        : `_${getUserRole(displayData)}  ·  member ${this.getTimeSince(userData.createdAt)}_`,
+    );
 
-◈ ECONOMY
-   money: $${formatNumber(displayData.money)}
-   items: ${displayData.inventory?.length || 0}
-   achievements: ${displayData.achievements?.length || 0}
-   class: ${userData.currentClass || 'none'}
-◈ ACTIVE BUFFS${this.formatActiveBuffs(userData)}
-◈ STATS
-   commands: ${formatNumber(displayData.totalCommands)}
-   warns: ${displayData.warnings}/3
-   active: ${this.getTimeSince(userData.updatedAt)}`;
-    if (userData.isOwner) {
-      card += `
-◈ REWARDS
-   daily: unlimited
-   weekly: unlimited
-   monthly: unlimited
-┌────────┐
-│   ✦ OWNER ✦       │
-└────────┘`;
-    } else {
-      card += `
-◈ REWARDS
-   daily: ${canDaily ? '✓' : '✗'}${dailyInfo}
-   weekly: ${canWeekly ? '✓' : '✗'}
-   monthly: ${canMonthly ? '✓' : '✗'}`;
-      if (isSelf) {
-        card += `
-┌─────────────────────┐
-│   !daily / !weekly  │
-│   !monthly to claim │
-└─────────────────────┘`;
-      }
+    lines.push(
+      ...this.section(`Level ${displayData.level}`, [`${bar}  ${percentage}`, `XP  ${xp}`]),
+      ...this.section('RPG', [`HP ${rpg.hp}/${rpg.maxHp}  ·  ATK ${rpg.atk}  ·  DEF ${rpg.def}`]),
+      ...this.section('Economy', [
+        `Money  *$${formatNumber(displayData.money)}*`,
+        `Items ${displayData.inventory?.length || 0}  ·  Achievements ${displayData.achievements?.length || 0}`,
+        `Class  ${userData.currentClass || 'none'}`,
+      ]),
+      ...this.section('Buffs', this.formatActiveBuffs(userData)),
+      ...this.section('Activity', [
+        `Commands ${formatNumber(displayData.totalCommands)}  ·  Warns ${displayData.warnings}/3`,
+        `Last active  ${this.getTimeSince(userData.updatedAt)}`,
+      ]),
+      ...this.section('Rewards', [
+        isOwner
+          ? 'Daily · Weekly · Monthly  _unlimited_'
+          : `Daily ${mark(canDaily)}${dailyWait}  ·  Weekly ${mark(canWeekly)}  ·  Monthly ${mark(canMonthly)}`,
+      ]),
+    );
+
+    if (isSelf && !isOwner) {
+      lines.push('', ProfileCommand.DIVIDER, '_!daily  ·  !weekly  ·  !monthly_');
     }
-    return card.trim();
+
+    return lines.join('\n');
   }
+
   private createProgressBar(current: number, total: number, length: number = 10): string {
     if (total <= 0 || current < 0) return '▰'.repeat(length);
     const percentage = Math.min(Math.max(current / total, 0), 1);
@@ -390,55 +394,45 @@ export class ProfileCommand extends Command {
     const empty = Math.max(0, length - filled);
     return '▰'.repeat(filled) + '▱'.repeat(empty);
   }
+
   private getTimeSince(timestamp: number): string {
-    const now = Date.now();
-    const diff = now - timestamp;
-    const days = Math.floor(diff / (24 * 60 * 60 * 1000));
-    const hours = Math.floor((diff % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
-    if (days > 30) {
-      const months = Math.floor(days / 30);
-      return `${months}m`;
-    }
+    const diff = Date.now() - timestamp;
+    const days = Math.floor(diff / DAY_MS);
+    const hours = Math.floor((diff % DAY_MS) / HOUR_MS);
+
+    if (days > 30) return `${Math.floor(days / 30)}mo`;
     if (days > 0) return `${days}d`;
     if (hours > 0) return `${hours}h`;
     return 'now';
   }
+
+  /** Badges on a single line, text only ('' when there are none). */
   private getUserBadges(user: User): string {
     const badges: string[] = [];
-    if (user.isOwner) badges.push('👑 Owner');
-    const allBuffs = user.activeBuffs || [];
-    const activeBuffs = allBuffs.filter(b => b.expiresAt === 0 || b.expiresAt > Date.now());
-    if (activeBuffs.some(b => b.buffId === 'vip_role')) badges.push('👑 VIP');
-    if (activeBuffs.some(b => b.buffId === 'legend_role')) badges.push('💎 Legend');
-    if (activeBuffs.some(b => b.buffId === 'premium_pass')) badges.push('💎 VIP Pass');
-    if (activeBuffs.some(b => b.buffId === 'badge_rich')) badges.push('🤑 Rich');
-    if (activeBuffs.some(b => b.buffId === 'badge_lucky')) badges.push('🍀 Lucky');
-    if (activeBuffs.some(b => b.buffId === 'badge_pro')) badges.push('🏆 Pro');
-    if (user.level >= 100) badges.push('⭐ Leyenda');
-    else if (user.level >= 50) badges.push('🔥 Veterano');
-    if (badges.length === 0) return '';
-    return '\n   ' + badges.join(' • ');
+    if (user.isOwner) badges.push('Owner');
+    const now = Date.now();
+    const active = (user.activeBuffs || []).filter(b => b.expiresAt === 0 || b.expiresAt > now);
+    const has = (id: string): boolean => active.some(b => b.buffId === id);
+
+    if (has('vip_role')) badges.push('VIP');
+    if (has('legend_role')) badges.push('Legend');
+    if (has('premium_pass')) badges.push('VIP Pass');
+    if (has('badge_rich')) badges.push('Rich');
+    if (has('badge_lucky')) badges.push('Lucky');
+    if (has('badge_pro')) badges.push('Pro');
+    if (user.level >= 100) badges.push('Leyenda');
+    else if (user.level >= 50) badges.push('Veterano');
+
+    return badges.length ? `*${badges.join('  ·  ')}*` : '';
   }
-  private formatActiveBuffs(user: User): string {
-    const buffs = user.activeBuffs?.filter(b => b.expiresAt > Date.now()) || [];
-    if (buffs.length === 0) {
-      return '\n   none';
-    }
-    const buffEmojis: Record<string, string> = {
-      vip_role: '👑',
-      legend_role: '💎',
-      daily_bonus: '📈',
-      xp_boost: '✨',
-      lucky_charm: '🍀',
-      income_boost: '💰',
-      cooldown_bypass: '⚡',
-      premium_pass: '💎',
-      bank_interest: '🏦',
-      badge_rich: '🤑',
-      badge_lucky: '🍀',
-      badge_pro: '🏆',
-    };
-    const buffNames: Record<string, string> = {
+
+  /** One row per active buff, or a single "none" row. */
+  private formatActiveBuffs(user: User): string[] {
+    const now = Date.now();
+    const buffs = (user.activeBuffs || []).filter(b => b.expiresAt === 0 || b.expiresAt > now);
+    if (buffs.length === 0) return ['_none_'];
+
+    const names: Record<string, string> = {
       vip_role: 'VIP',
       legend_role: 'Legend',
       daily_bonus: 'Daily+',
@@ -452,25 +446,17 @@ export class ProfileCommand extends Command {
       badge_lucky: 'Lucky',
       badge_pro: 'Pro',
     };
-    let buffText = '';
-    for (const buff of buffs) {
-      const emoji = buffEmojis[buff.buffId] || '🎁';
-      const name = buffNames[buff.buffId] || buff.buffId;
-      let duration = '';
-      if (buff.expiresAt === 0) {
-        duration = ' ∞';
-      } else if (buff.expiresAt > Date.now()) {
-        const remaining = buff.expiresAt - Date.now();
-        if (remaining > 24 * 60 * 60 * 1000) {
-          duration = ` (${Math.floor(remaining / (24 * 60 * 60 * 1000))}d)`;
-        } else if (remaining > 60 * 60 * 1000) {
-          duration = ` (${Math.floor(remaining / (60 * 60 * 1000))}h)`;
-        } else if (remaining > 0) {
-          duration = ` (${Math.floor(remaining / (60 * 1000))}m)`;
-        }
-      }
-      buffText += `\n   ${emoji} ${name}${duration}`;
-    }
-    return buffText;
+
+    return buffs.map(
+      buff => `${names[buff.buffId] ?? buff.buffId}${this.formatBuffDuration(buff.expiresAt, now)}`,
+    );
+  }
+
+  private formatBuffDuration(expiresAt: number, now: number): string {
+    if (expiresAt === 0) return '  _permanent_';
+    const remaining = expiresAt - now;
+    if (remaining > DAY_MS) return `  _${Math.floor(remaining / DAY_MS)}d_`;
+    if (remaining > HOUR_MS) return `  _${Math.floor(remaining / HOUR_MS)}h_`;
+    return `  _${Math.max(1, Math.floor(remaining / MINUTE_MS))}m_`;
   }
 }

@@ -8,9 +8,17 @@
 
 import type { WASocket, GroupParticipant } from 'baileys';
 import { config } from '@/config/index.js';
-import { normalizeJid, extractPhone, isLidJid } from './JidService.js';
+import {
+  normalizeJid,
+  extractPhone,
+  normalizePhone,
+  phoneVariants,
+  isLidJid,
+  isSamePhone,
+} from './JidService.js';
 import { GroupMetadataCache } from './GroupMetadataCache.js';
 import { LidResolver } from './LidResolver.js';
+import { contactsCache } from '@/utils/ContactsCache.js';
 
 export interface UserPermissions {
   isOwner: boolean;
@@ -19,46 +27,80 @@ export interface UserPermissions {
 }
 
 export class UserPermissionChecker {
-  static isOwner(jid: string): boolean {
+  /**
+   * Owner match that understands LID JIDs and country-specific phone forms.
+   *
+   * A LID has no phone in its own digits, so the contact cache is asked for the
+   * mapped phone. `isSamePhone` then treats `521…` and `52…` as the same
+   * Mexican number, which is what `OWNERS` entries usually omit.
+   */
+  private static matchesOwner(jid: string): boolean {
     const normalizedJid = normalizeJid(jid);
-    const phoneNumber = extractPhone(normalizedJid);
+    const phones = new Set<string>([normalizePhone(normalizedJid)]);
+    const mappedPhone = contactsCache.getPhone(normalizedJid);
+    if (mappedPhone) phones.add(normalizePhone(mappedPhone));
 
-    for (const owner of config.owners) {
-      const normalizedOwner = normalizeJid(owner);
-      const ownerPhone = extractPhone(normalizedOwner);
-      if (normalizedJid === normalizedOwner) return true;
-      if (phoneNumber === ownerPhone) return true;
-      if (
-        isLidJid(normalizedJid) &&
-        isLidJid(normalizedOwner) &&
-        normalizedJid === normalizedOwner
-      ) {
-        return true;
-      }
-    }
-    return false;
+    // Compare the sender's own digits (works when OWNERS lists a LID directly)
+    // and the phone behind a LID, so a phone-only OWNERS entry still matches.
+    return config.owners.some(owner => {
+      const ownerDigits = normalizePhone(owner);
+      if (!ownerDigits) return false;
+      return [...phones].some(phone => isSamePhone(phone, ownerDigits));
+    });
+  }
+
+  static isOwner(jid: string): boolean {
+    return this.matchesOwner(jid);
+  }
+
+  /** True when a phone (in any valid form) belongs to a configured owner. */
+  private static ownerMatchesPhone(phone: string): boolean {
+    return config.owners.some(owner => isSamePhone(normalizePhone(owner), phone));
   }
 
   static async isOwnerAsync(sock: WASocket, jid: string): Promise<boolean> {
-    const normalizedJid = normalizeJid(jid);
-    const phoneNumber = extractPhone(normalizedJid);
+    if (this.matchesOwner(jid)) return true;
 
-    if (isLidJid(normalizedJid)) {
-      const cachedPhone = LidResolver['lidPhoneCache'].get(normalizedJid);
-      if (cachedPhone) {
-        return config.owners.some(owner => extractPhone(normalizeJid(owner)) === cachedPhone);
-      }
-      const resolvedPhone = await LidResolver.resolve(sock, normalizedJid);
-      if (resolvedPhone) {
-        return config.owners.some(owner => extractPhone(normalizeJid(owner)) === resolvedPhone);
-      }
-      return config.owners.some(owner => normalizedJid === normalizeJid(owner));
+    const normalizedJid = normalizeJid(jid);
+    if (!isLidJid(normalizedJid)) return false;
+
+    const resolvedPhone = await LidResolver.resolve(sock, normalizedJid);
+    if (resolvedPhone && this.ownerMatchesPhone(resolvedPhone)) {
+      contactsCache.linkPhone(normalizedJid, `${resolvedPhone}@s.whatsapp.net`);
+      return true;
     }
 
-    return config.owners.some(owner => {
-      const normalizedOwner = normalizeJid(owner);
-      return normalizedJid === normalizedOwner || phoneNumber === extractPhone(normalizedOwner);
-    });
+    // Reverse lookup: resolve each configured owner phone to its LID. This
+    // works on the very first message, before any inbound mapping exists, and
+    // the result is cached for the next checks.
+    const repository = (
+      sock as unknown as {
+        signalRepository?: {
+          lidMapping?: { getLIDForPN?: (pn: string) => Promise<string | null> };
+        };
+      }
+    ).signalRepository;
+    const getLIDForPN = repository?.lidMapping?.getLIDForPN;
+    if (!getLIDForPN) return false;
+
+    for (const owner of config.owners) {
+      for (const variant of phoneVariants(normalizePhone(owner))) {
+        try {
+          const ownerLid = await getLIDForPN.call(
+            repository?.lidMapping,
+            `${variant}@s.whatsapp.net`,
+          );
+          if (ownerLid && normalizeJid(ownerLid) === normalizedJid) {
+            contactsCache.linkPhone(normalizedJid, `${variant}@s.whatsapp.net`);
+            return true;
+          }
+        } catch {
+          // Try the next shape; a miss on one variant is expected.
+        }
+      }
+    }
+
+    return false;
   }
 
   private static async findParticipantByPhone(
@@ -67,12 +109,15 @@ export class UserPermissionChecker {
     phoneNumber: string,
   ): Promise<GroupParticipant | null> {
     for (const p of participants) {
+      const candidates = [p.id, p.phoneNumber, p.lid].filter((value): value is string =>
+        Boolean(value),
+      );
+      if (candidates.some(value => isSamePhone(extractPhone(value), phoneNumber))) {
+        return p;
+      }
       if (isLidJid(p.id)) {
         const resolvedPhone = await LidResolver.resolve(sock, p.id);
-        if (resolvedPhone === phoneNumber) return p;
-      } else {
-        const pPhone = extractPhone(p.id);
-        if (pPhone === phoneNumber) return p;
+        if (resolvedPhone && isSamePhone(resolvedPhone, phoneNumber)) return p;
       }
     }
     return null;
@@ -83,9 +128,7 @@ export class UserPermissionChecker {
     groupJid: string | undefined,
     userJid: string,
   ): Promise<UserPermissions> {
-    const _userNormalized = normalizeJid(userJid);
-
-    const isOwner = this.isOwner(userJid);
+    const isOwner = await this.isOwnerAsync(sock, userJid);
 
     if (!groupJid) {
       return { isOwner, isAdmin: false, isSuperAdmin: false };
@@ -103,7 +146,12 @@ export class UserPermissionChecker {
     let participant: GroupParticipant | undefined | null;
 
     if (isLidJid(userJid)) {
-      participant = metadata.participants.find(p => normalizeJid(p.id) === normalizeJid(userJid));
+      const lidKey = normalizeJid(userJid);
+      participant = metadata.participants.find(p =>
+        [p.id, p.lid, p.phoneNumber]
+          .filter((value): value is string => Boolean(value))
+          .some(value => normalizeJid(value) === lidKey),
+      );
     } else {
       participant = await this.findParticipantByPhone(
         sock,

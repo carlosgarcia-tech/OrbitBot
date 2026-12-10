@@ -69,11 +69,31 @@ describe('UserPermissionChecker', () => {
     });
 
     it('rejects a LID sender that resolves to a different phone', async () => {
+      config.owners = [OWNER_JID];
       vi.spyOn(LidResolver, 'resolve').mockResolvedValue('5215500000000');
 
       await expect(UserPermissionChecker.isOwnerAsync(makeSocket(), OWNER_LID)).resolves.toBe(
         false,
       );
+    });
+
+    it('matches a phone owner written without the Mexican mobile prefix', async () => {
+      config.owners = ['529516526675'];
+      const jid = '5219516526675@s.whatsapp.net';
+
+      await expect(UserPermissionChecker.isOwnerAsync(makeSocket(), jid)).resolves.toBe(true);
+    });
+
+    it('resolves the owner phone to its LID when no inbound mapping exists', async () => {
+      config.owners = [OWNER_JID];
+      vi.spyOn(LidResolver, 'resolve').mockResolvedValue(null);
+      const getLIDForPN = vi.fn(async (jid: string) =>
+        jid.startsWith(OWNER_PHONE) ? OWNER_LID : null,
+      );
+      const sock = makeSocket({ signalRepository: { lidMapping: { getLIDForPN } } });
+
+      await expect(UserPermissionChecker.isOwnerAsync(sock, OWNER_LID)).resolves.toBe(true);
+      expect(getLIDForPN).toHaveBeenCalled();
     });
 
     it('falls back to a LID match when the phone cannot be resolved', async () => {
