@@ -21,6 +21,7 @@
 
 import type { IDatabase } from './Database.js';
 import { config } from '@/config/index.js';
+import { contactsCache } from '@/utils/ContactsCache.js';
 
 /** RPG character sheet stored per user. */
 export interface RPGStats {
@@ -127,6 +128,16 @@ export class UserService {
   constructor(private db: IDatabase) {}
 
   /**
+   * Maps a LID sender to the phone-number JID that owns its record. WhatsApp
+   * can address the same person as either `@lid` or `@s.whatsapp.net`; without
+   * this every user would accumulate two divergent rows after the LID
+   * migration, one of them carrying the `User` placeholder name.
+   */
+  private canonicalJid(jid: string): string {
+    return contactsCache.resolveUserJid(jid);
+  }
+
+  /**
    * Owner check tolerant of JID form.
    * Matches the full JID, the bare number, and LID-style identifiers, since
    * config.owners may contain either form and WhatsApp may report the other.
@@ -156,6 +167,7 @@ export class UserService {
    * a JID added to the environment is recognised without a migration.
    */
   async getUser(jid: string): Promise<User> {
+    jid = this.canonicalJid(jid);
     const existing = await this.db.get<User>(this.COLLECTION, jid);
 
     const isOwnerFromConfig = this.isOwnerJid(jid);
@@ -236,11 +248,12 @@ export class UserService {
       activeBuffs: [],
     };
 
-    await this.db.set(this.COLLECTION, jid, newUser);
+    await this.db.set(this.COLLECTION, this.canonicalJid(jid), newUser);
     return newUser;
   }
 
   private async promoteToOwner(jid: string): Promise<void> {
+    jid = this.canonicalJid(jid);
     const user = await this.db.get<User>(this.COLLECTION, jid);
     if (!user) return;
 
@@ -255,6 +268,7 @@ export class UserService {
   }
 
   private async demoteFromOwner(jid: string): Promise<void> {
+    jid = this.canonicalJid(jid);
     const user = await this.db.get<User>(this.COLLECTION, jid);
     if (!user) return;
 
@@ -269,6 +283,7 @@ export class UserService {
   }
 
   async updateUser(jid: string, updates: Partial<User>): Promise<void> {
+    jid = this.canonicalJid(jid);
     await this.db.update<User>(this.COLLECTION, jid, {
       ...updates,
       updatedAt: Date.now(),
@@ -737,6 +752,7 @@ export class UserService {
       expiresAt?: number;
     },
   ): Promise<void> {
+    jid = this.canonicalJid(jid);
     const user = await this.getUser(jid);
 
     const newItem: InventoryItem = {
@@ -805,6 +821,7 @@ export class UserService {
 
   /** Records a weekly claim and its streak, starting the next cooldown. */
   async updateWeeklyClaim(jid: string, streak: number): Promise<void> {
+    jid = this.canonicalJid(jid);
     await this.db.update<User>(this.COLLECTION, jid, {
       lastWeekly: Date.now(),
       weeklyStreak: streak,

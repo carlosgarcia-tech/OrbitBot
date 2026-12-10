@@ -7,6 +7,17 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.17.1] - 2026-12-09
+
+### Fixed
+
+- `!profile`, `.menu` and `!balcard` now resolve the sender across WhatsApp's LID and phone-number forms instead of reading a fresh `User` row: the real name, `@username`, phone and country are found, and `NAME` no longer shows the `User` placeholder. The license address follows the phone's calling code (`+52` → CDMX) instead of always falling back to Honolulu.
+- `UserService` canonicalises LID senders to their phone-number record, so economy and progression stay on one row after the LID migration.
+
+### Changed
+
+- Larger licence typography for the filled fields (name, dates, physical attributes, address, phone profile panel) and compact money/XP formatting in billions, with the labels no longer clipping.
+
 ## [10.17.0] - 2026-12-09
 
 ### Added

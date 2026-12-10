@@ -123,9 +123,10 @@ export class HelpCommand extends Command {
 
     let userData: Pick<User, 'name' | 'level' | 'money' | 'isBanned' | 'isOwner'>;
     let progress: { currentXP: number; requiredXP: number };
+    const userJid = contactsCache.resolveUserJid(ctx.sender.jid);
     try {
-      userData = await serviceManager.userService.getUser(ctx.sender.jid);
-      progress = await serviceManager.levelService.getLevelProgress(ctx.sender.jid);
+      userData = await serviceManager.userService.getUser(userJid);
+      progress = await serviceManager.levelService.getLevelProgress(userJid);
     } catch {
       userData = {
         level: 0,
@@ -137,11 +138,13 @@ export class HelpCommand extends Command {
       progress = { currentXP: 0, requiredXP: 100 };
     }
 
-    // WhatsApp usernames arrive through contact sync; the phone is shown as a
-    // mention so tapping it opens the sender's profile.
+    // WhatsApp usernames arrive through the message key/contact sync; the phone
+    // is only shown when it is a real number, never a LID.
     const username = contactsCache.getUsername(ctx.sender.jid);
-    const phoneNumber =
-      contactsCache.getPhone(ctx.sender.jid) ?? ctx.sender.jid.split('@')[0].split(':')[0];
+    const phoneNumber = contactsCache.getPhone(ctx.sender.jid);
+    const displayName =
+      userData.name && userData.name !== 'User' ? userData.name : ctx.sender.pushName || 'Usuario';
+    const mentionJid = phoneNumber ? `${phoneNumber}@s.whatsapp.net` : ctx.sender.jid;
     const role = getUserRole(userData);
 
     const commandsByCategory = new Map<CommandCategory, typeof allCommands>();
@@ -157,9 +160,9 @@ export class HelpCommand extends Command {
     const readmore = String.fromCharCode(8206).repeat(4001);
 
     let menu = `⧼⋆꙳• *REGISTRO ${botName}* ⋆꙳•⧽\n\n`;
-    menu += `> 🪐 ɴᴏᴍʙʀᴇ   » ${userData.name}\n`;
+    menu += `> 🪐 ɴᴏᴍʙʀᴇ   » ${displayName}\n`;
     if (username) menu += `> 🆔 ᴜꜱᴇʀɴᴀᴍᴇ » @${username}\n`;
-    menu += `> 📱 ᴛᴇʟÉꜰᴏɴᴏ » @${phoneNumber}\n`;
+    if (phoneNumber) menu += `> 📱 ᴛᴇʟÉꜰᴏɴᴏ » @${phoneNumber}\n`;
     menu += `> 🏅 ʀᴏʟ      » ${role}\n`;
     menu += `> 🪐 ɴɪᴠᴇʟ     » ${userData.level}\n`;
     menu += `> ⚡ ᴇxᴘ        » ${progress.currentXP} / ${progress.requiredXP}\n`;
@@ -239,10 +242,15 @@ export class HelpCommand extends Command {
 
     menu += `\n⌬ ${botName} 𝗕𝗢𝗧 🪐 - Sistema ejecutado con éxito.`;
 
-    await this.sendSimpleMenu(ctx, menu, isPrime);
+    await this.sendSimpleMenu(ctx, menu, isPrime, mentionJid);
   }
 
-  private async sendSimpleMenu(ctx: MessageContext, text: string, isPrime: boolean): Promise<void> {
+  private async sendSimpleMenu(
+    ctx: MessageContext,
+    text: string,
+    isPrime: boolean,
+    mentionJid: string,
+  ): Promise<void> {
     try {
       let imageBuffer: Buffer | null = null;
 
@@ -281,13 +289,13 @@ export class HelpCommand extends Command {
       if (imageBuffer) {
         await ctx.sock.sendMessage(
           ctx.chat.jid,
-          { image: imageBuffer, caption: text, mentions: [ctx.sender.jid] },
+          { image: imageBuffer, caption: text, mentions: [mentionJid] },
           { quoted: ctx.message },
         );
       } else {
         await ctx.sock.sendMessage(
           ctx.chat.jid,
-          { text, mentions: [ctx.sender.jid] },
+          { text, mentions: [mentionJid] },
           { quoted: ctx.message },
         );
       }

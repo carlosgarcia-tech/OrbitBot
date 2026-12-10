@@ -59,4 +59,83 @@ describe('ContactsCache contact sync', () => {
     expect(contactsCache.get('5215500000003@s.whatsapp.net')).toBe('Carla');
     expect(contactsCache.getUsername('5215500000003@s.whatsapp.net')).toBe('carla');
   });
+
+  it('treats a LID `id` as the LID when no explicit lid field is present', () => {
+    contactsCache.ingestContact({
+      id: '88776655443322@lid',
+      phoneNumber: '5215500000020@s.whatsapp.net',
+      notify: 'Gaby',
+      username: 'gaby',
+    });
+
+    expect(contactsCache.getPhone('88776655443322@lid')).toBe('5215500000020');
+    expect(contactsCache.getUsername('88776655443322@lid')).toBe('gaby');
+    expect(contactsCache.resolveUserJid('88776655443322@lid')).toBe(
+      '5215500000020@s.whatsapp.net',
+    );
+  });
+
+  it('never exposes a group or channel JID as a phone number', () => {
+    expect(contactsCache.getPhone('120363000000000000@g.us')).toBeUndefined();
+    expect(contactsCache.getPhone('120363000000000000@newsletter')).toBeUndefined();
+  });
+});
+
+describe('ContactsCache message identity', () => {
+  it('learns the username and phone from a LID participant key', () => {
+    contactsCache.ingestMessageIdentity(
+      {
+        participant: '11223344556677@lid',
+        participantAlt: '5215500000010@s.whatsapp.net',
+        participantUsername: '@diana',
+      },
+      'Diana',
+    );
+
+    expect(contactsCache.get('11223344556677@lid')).toBe('Diana');
+    expect(contactsCache.getPhone('11223344556677@lid')).toBe('5215500000010');
+    expect(contactsCache.getUsername('11223344556677@lid')).toBe('diana');
+    expect(contactsCache.getUsername('5215500000010@s.whatsapp.net')).toBe('diana');
+    expect(contactsCache.resolveUserJid('11223344556677@lid')).toBe(
+      '5215500000010@s.whatsapp.net',
+    );
+  });
+
+  it('links a phone-number participant to its LID alternate form', () => {
+    contactsCache.ingestMessageIdentity(
+      {
+        participant: '5215500000011@s.whatsapp.net',
+        participantAlt: '22334455667788@lid',
+        participantUsername: 'eduardo',
+      },
+      'Eduardo',
+    );
+
+    expect(contactsCache.getPhone('22334455667788@lid')).toBe('5215500000011');
+    expect(contactsCache.getUsername('22334455667788@lid')).toBe('eduardo');
+    expect(contactsCache.resolveUserJid('5215500000011@s.whatsapp.net')).toBe(
+      '5215500000011@s.whatsapp.net',
+    );
+  });
+
+  it('learns identity from a direct-message key without a participant', () => {
+    contactsCache.ingestMessageIdentity(
+      {
+        remoteJid: '33445566778899@lid',
+        remoteJidAlt: '5215500000012@s.whatsapp.net',
+        remoteJidUsername: 'fran',
+      },
+      'Fran',
+    );
+
+    expect(contactsCache.getPhone('33445566778899@lid')).toBe('5215500000012');
+    expect(contactsCache.getUsername('33445566778899@lid')).toBe('fran');
+    expect(contactsCache.resolveUserJid('33445566778899@lid')).toBe(
+      '5215500000012@s.whatsapp.net',
+    );
+  });
+
+  it('keeps an unmapped LID as the user JID', () => {
+    expect(contactsCache.resolveUserJid('55667788990011@lid')).toBe('55667788990011@lid');
+  });
 });
