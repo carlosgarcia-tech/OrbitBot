@@ -100,7 +100,7 @@ export class InboundMessageGate {
    */
   runSideEffects(message: WAMessage): boolean {
     const senderJid = message.key.participant ?? message.key.remoteJid ?? '';
-    if (senderJid && message.pushName) contactsCache.set(senderJid, message.pushName);
+    if (senderJid) contactsCache.ingestMessageIdentity(message.key, message.pushName);
 
     const chatJid = message.key.remoteJid ?? '';
     if (chatJid.endsWith('@g.us')) {

@@ -35,6 +35,16 @@ export interface ContactLike {
   username?: string | null;
 }
 
+/** Identity metadata Baileys attaches to every `WAMessageKey`. */
+export interface MessageIdentityLike {
+  participant?: string | null;
+  participantAlt?: string | null;
+  participantUsername?: string | null;
+  remoteJid?: string | null;
+  remoteJidAlt?: string | null;
+  remoteJidUsername?: string | null;
+}
+
 /** Strips domain, device suffix and non-digits so PN and LID forms match. */
 export function normalizeContactKey(jid: string): string {
   return jid.split('@')[0].split(':')[0].replace(/\D/g, '');
@@ -70,20 +80,70 @@ class ContactsCache {
    * contact only updates what it actually carries.
    */
   ingestContact(contact: ContactLike): void {
-    const phone = contact.phoneNumber ? normalizeContactKey(contact.phoneNumber) : '';
-    const lid = contact.lid ? normalizeContactKey(contact.lid) : '';
     const id = contact.id ? normalizeContactKey(contact.id) : '';
+    const phone = contact.phoneNumber ? normalizeContactKey(contact.phoneNumber) : '';
+    // `id` may itself be the LID when WhatsApp addresses a contact by LID and
+    // does not duplicate it into `lid`.
+    const idIsLid = contact.id?.includes('@lid') ?? false;
+    const lid = normalizeContactKey(contact.lid ?? (idIsLid ? (contact.id ?? '') : ''));
     const primary = phone || id;
 
-    if (lid && primary) this.phones.set(lid, primary);
-    if (contact.username && primary) {
-      this.usernames.set(primary, contact.username.replace(/^@/, ''));
+    if (lid && phone && lid !== phone) this.phones.set(lid, phone);
+    if (contact.username) {
+      for (const candidate of [primary, phone, id, lid]) {
+        if (candidate) this.storeUsername(candidate, contact.username);
+      }
     }
 
     const name = contact.name || contact.notify || contact.verifiedName;
-    if (name && primary) this.set(primary, name);
-    if (name && id) this.set(id, name);
-    if (name && lid) this.set(lid, name);
+    for (const candidate of [primary, phone, id, lid]) {
+      if (name && candidate) this.set(candidate, name);
+    }
+  }
+
+  /**
+   * Ingests the identity metadata attached to a message key. This is where
+   * Baileys exposes the sender's WhatsApp `@username` and the alternate
+   * phone/LID form, so every inbound message feeds the cache even before a
+   * contact-sync event arrives.
+   */
+  ingestMessageIdentity(key: MessageIdentityLike, pushName?: string | null): void {
+    const primary = key.participant ?? key.remoteJid ?? '';
+    const alternate = key.participant ? key.participantAlt : key.remoteJidAlt;
+    const username = key.participant ? key.participantUsername : key.remoteJidUsername;
+
+    if (primary && alternate) this.linkAlternateJids(primary, alternate);
+
+    for (const jid of [primary, alternate]) {
+      if (!jid) continue;
+      if (pushName) this.set(jid, pushName);
+      if (username) this.storeUsername(jid, username);
+    }
+  }
+
+  /**
+   * Maps the LID and phone-number forms of the same person. Only the LID needs
+   * to point at the phone: a phone JID already resolves to itself.
+   */
+  private linkAlternateJids(first: string, second: string): void {
+    const firstKey = normalizeContactKey(first);
+    const secondKey = normalizeContactKey(second);
+    if (!firstKey || !secondKey || firstKey === secondKey) return;
+
+    if (first.endsWith('@lid') && !second.endsWith('@lid')) {
+      this.phones.set(firstKey, secondKey);
+    } else if (second.endsWith('@lid') && !first.endsWith('@lid')) {
+      this.phones.set(secondKey, firstKey);
+    }
+  }
+
+  /** Stores a username under the phone form and under the JID's own key. */
+  private storeUsername(jid: string, username: string): void {
+    const clean = username.replace(/^@/, '').trim();
+    if (!clean) return;
+    const primary = this.resolvePrimary(jid);
+    this.usernames.set(primary, clean);
+    this.usernames.set(normalizeContactKey(jid), clean);
   }
 
   /** WhatsApp username for a JID, without the `@`, or undefined. */
@@ -100,7 +160,20 @@ class ContactsCache {
     if (this.phones.has(key)) return this.phones.get(key);
     // A LID without a synced phone cannot be presented as a phone number.
     if (jid.includes('@lid')) return undefined;
+    // Only user JIDs are phone numbers; groups, channels and broadcasts share
+    // the same numeric shape but are not people.
+    if (jid.includes('@') && !jid.includes('@s.whatsapp.net')) return undefined;
     return key.length >= 8 && key.length <= 15 ? key : undefined;
+  }
+
+  /**
+   * Canonical JID used to read a user's record. When the sender is a LID and
+   * its phone is known, return the phone-number JID so a record registered
+   * before the LID migration is found instead of a fresh `User` row.
+   */
+  resolveUserJid(jid: string): string {
+    const phone = this.getPhone(jid);
+    return phone ? `${phone}@s.whatsapp.net` : jid;
   }
 
   /** Maps a LID or phone key to the canonical phone when one is known. */
@@ -125,8 +198,10 @@ class ContactsCache {
         const groupMeta = await ctx.sock.groupMetadata(ctx.chat.jid);
         const targetBase = normalizeContactKey(jid);
 
-        const participant = groupMeta.participants.find(
-          p => normalizeContactKey(p.id) === targetBase,
+        const participant = groupMeta.participants.find(p =>
+          [p.id, p.lid, p.phoneNumber]
+            .filter((value): value is string => Boolean(value))
+            .some(value => normalizeContactKey(value) === targetBase),
         );
 
         if (participant) {
