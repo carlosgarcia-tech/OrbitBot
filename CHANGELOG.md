@@ -7,6 +7,18 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.17.0] - 2026-12-09
+
+### Added
+
+- `!profile` now renders a 1248×830 Hawaii driver's license on top of `data/assets/plantillaProfile.jpeg`: the real WhatsApp avatar, the user's name and signature, the `@username` handle and a user profile panel with level, XP, money and role.
+- Deterministic `LicenseData` filler: a stable UUID v5-shaped identifier, coherent birth/issue/expiry dates, physical attributes and an address derived from the phone's calling code (`+52` → CDMX, `+1` → Honolulu, with Hawaii as the fallback). The same user always gets the same filler.
+- Unit tests for the UUID, phone-prefix locale mapping, date coherence and license render, plus profile/balance command coverage.
+
+### Changed
+
+- `ProfileCardService` is now the license renderer. The previous phone-screen balance card moved to `BalanceCardService`, so `!balcard` keeps its original look; `!profile` and `!balcard` no longer share a renderer.
+
 ## [10.16.0] - 2026-12-09
 
 ### Added
