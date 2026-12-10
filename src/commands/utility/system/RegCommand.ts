@@ -10,6 +10,7 @@
 import { Command } from '../../Command.js';
 import { CommandCategory, type MessageContext } from '@/types/index.js';
 import { serviceManager } from '@/services/system/Servicemanager.js';
+import { contactsCache } from '@/utils/ContactsCache.js';
 
 /** Command handler for `!reg`: Register to use the bot. */
 export class RegCommand extends Command {
@@ -58,7 +59,8 @@ export class RegCommand extends Command {
     }
 
     try {
-      const existingUser = await serviceManager.userService.getUser(ctx.sender.jid);
+      const userJid = contactsCache.resolveUserJid(ctx.sender.jid);
+      const existingUser = await serviceManager.userService.getUser(userJid);
 
       if (existingUser.name && existingUser.name !== 'User') {
         await ctx.reply(
@@ -69,7 +71,7 @@ export class RegCommand extends Command {
         return;
       }
 
-      await serviceManager.userService.updateUser(ctx.sender.jid, {
+      await serviceManager.userService.updateUser(userJid, {
         name: name,
       });
 

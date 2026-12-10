@@ -17,6 +17,7 @@ import {
   type MessageContext,
 } from '@/types/index.js';
 import { BalanceCardService } from '@services/canvas/BalanceCardService.js';
+import { contactsCache } from '@/utils/ContactsCache.js';
 
 /** Command handler for `!balcard`: Generates a balance card. */
 export class BalcardCommand extends Command {
@@ -34,10 +35,11 @@ export class BalcardCommand extends Command {
     await ctx.react('💳');
 
     const targetJid = ctx.sender.jid;
+    const userJid = contactsCache.resolveUserJid(targetJid);
 
     const [userData, progress] = await Promise.all([
-      serviceManager.userService.getUser(targetJid),
-      serviceManager.levelService.getLevelProgress(targetJid),
+      serviceManager.userService.getUser(userJid),
+      serviceManager.levelService.getLevelProgress(userJid),
     ]);
 
     const avatarUrl = (await ImageHelper.getProfileImage(ctx)) ?? '';
@@ -45,13 +47,17 @@ export class BalcardCommand extends Command {
     const args = ctx.args || [];
     const accentColor = args[0]?.startsWith('#') ? args[0] : undefined;
 
-    const username = (userData.name || ctx.sender.pushName || 'User').substring(0, 20);
-    const discriminator = targetJid.split('@')[0].slice(-4);
+    const displayName =
+      userData.name && userData.name !== 'User' ? userData.name : ctx.sender.pushName || 'User';
+    const username = displayName.substring(0, 20);
+    const discriminator = userJid.split('@')[0].slice(-4);
 
     try {
       const cardBuffer = await BalanceCardService.generate({
         avatarUrl,
         username,
+        handle: contactsCache.getUsername(targetJid),
+        phone: contactsCache.getPhone(targetJid),
         discriminator,
         money: userData.money,
         xp: progress.currentXP,

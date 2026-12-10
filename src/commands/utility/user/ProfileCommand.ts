@@ -61,14 +61,30 @@ export class ProfileCommand extends Command {
         await this.sendBotProfile(ctx);
         return;
       }
+      const userJid = contactsCache.resolveUserJid(targetJid);
       const [userData, progress] = await Promise.all([
-        serviceManager.userService.getUser(targetJid),
-        serviceManager.levelService.getLevelProgress(targetJid),
+        serviceManager.userService.getUser(userJid),
+        serviceManager.levelService.getLevelProgress(userJid),
       ]);
-      const displayData = this.prepareDisplayData(userData);
-      const identity = this.resolveIdentity(targetJid);
+      const identity = this.resolveIdentity(targetJid, userJid);
+      const resolvedName = await this.resolveDisplayName(
+        ctx,
+        targetJid,
+        userData,
+        identity,
+        isSelf,
+      );
+      const displayData = { ...this.prepareDisplayData(userData), name: resolvedName };
       const message = this.buildProfileCaption(userData, displayData, progress, isSelf, identity);
-      await this.sendProfileWithImage(ctx, targetJid, message, displayData, progress, identity);
+      await this.sendProfileWithImage(
+        ctx,
+        targetJid,
+        userJid,
+        message,
+        displayData,
+        progress,
+        identity,
+      );
     } catch (error) {
       logError('[ProfileCommand] Error', error);
       await ctx.reply('❌ Error retrieving profile');
@@ -157,6 +173,7 @@ export class ProfileCommand extends Command {
   private async sendProfileWithImage(
     ctx: MessageContext,
     targetJid: string,
+    userJid: string,
     message: string,
     displayData: User,
     progress: LevelProgress,
@@ -178,11 +195,11 @@ export class ProfileCommand extends Command {
 
       const cardBuffer = await ProfileCardService.generate({
         avatarUrl: resolvedAvatarUrl,
-        userId: targetJid,
+        userId: userJid,
         username: displayData.name,
         handle: identity.handle,
         phone: identity.phone,
-        discriminator: targetJid.split('@')[0].slice(-4),
+        discriminator: userJid.split('@')[0].slice(-4),
         money: displayData.money,
         xp: progress.currentXP,
         requiredXp: progress.requiredXP,
@@ -233,11 +250,44 @@ export class ProfileCommand extends Command {
   }
 
   /** WhatsApp username/phone for the target; both are optional. */
-  private resolveIdentity(jid: string): ProfileIdentity {
+  private resolveIdentity(jid: string, userJid: string): ProfileIdentity {
     return {
-      handle: contactsCache.getUsername(jid),
-      phone: contactsCache.getPhone(jid),
+      handle: contactsCache.getUsername(jid) ?? contactsCache.getUsername(userJid),
+      phone: contactsCache.getPhone(jid) ?? this.phoneFromJid(userJid),
     };
+  }
+
+  /** Extracts the phone digits from a canonical phone-number JID. */
+  private phoneFromJid(jid: string): string | undefined {
+    if (!jid.endsWith('@s.whatsapp.net')) return undefined;
+    const digits = jid.split('@')[0].split(':')[0].replace(/\D/g, '');
+    return digits.length >= 8 ? digits : undefined;
+  }
+
+  /**
+   * Resolves the name shown on the card. The database name is a fallback
+   * because auto-created rows store the `User` placeholder; the live WhatsApp
+   * push name and the contact cache are the real source.
+   */
+  private async resolveDisplayName(
+    ctx: MessageContext,
+    targetJid: string,
+    userData: User,
+    identity: ProfileIdentity,
+    isSelf: boolean,
+  ): Promise<string> {
+    const candidates = [
+      isSelf ? ctx.sender.pushName : undefined,
+      contactsCache.get(targetJid),
+      identity.phone ? contactsCache.get(`${identity.phone}@s.whatsapp.net`) : undefined,
+      userData.name,
+      identity.handle,
+    ];
+    const known = candidates.find(value => value && value !== 'User' && value !== 'Usuario');
+    if (known) return known;
+
+    const contactName = await contactsCache.getContactName(ctx, targetJid);
+    return contactName && contactName !== 'Usuario' ? contactName : 'User';
   }
 
   private buildProfileCaption(
@@ -276,7 +326,7 @@ export class ProfileCommand extends Command {
 │    🪐 ORBIT PROFILE    │
 ╰──────────────────────╯
 
-👤 ${userData.name}${userBadges}${handleLine}${phoneLine}`;
+👤 ${displayData.name}${userBadges}${handleLine}${phoneLine}`;
 
     if (userData.isBanned) {
       card += `\n   status: banned\n`;

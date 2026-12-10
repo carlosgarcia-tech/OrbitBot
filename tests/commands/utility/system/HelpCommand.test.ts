@@ -36,7 +36,12 @@ const {
   userService: { getUser: vi.fn() },
   levelService: { getLevelProgress: vi.fn() },
   imageHelper: { safeProfilePicUrl: vi.fn() },
-  contactCache: { getUsername: vi.fn(), getPhone: vi.fn() },
+  contactCache: {
+    getUsername: vi.fn(),
+    getPhone: vi.fn(),
+    get: vi.fn(),
+    resolveUserJid: vi.fn(),
+  },
 }));
 
 vi.mock('@/core/CommandRegistry.js', () => ({ commandRegistry }));
@@ -55,18 +60,18 @@ import { HelpCommand } from '@/commands/utility/system/HelpCommand.js';
 
 const SENDER_JID = '5215512345678@s.whatsapp.net';
 
-const createContext = (): MessageContext =>
+const createContext = (senderJid = SENDER_JID): MessageContext =>
   ({
     command: 'menu',
     args: [],
     text: '',
     message: {
-      key: { id: 'msg-1', remoteJid: 'group@g.us', fromMe: false, participant: SENDER_JID },
+      key: { id: 'msg-1', remoteJid: 'group@g.us', fromMe: false, participant: senderJid },
       message: {},
     },
     sock: { sendMessage: vi.fn().mockResolvedValue(undefined) },
     chat: { jid: 'group@g.us', isGroup: true, isBotAdmin: false },
-    sender: { jid: SENDER_JID, pushName: 'Ana', isOwner: false, isAdmin: false },
+    sender: { jid: senderJid, pushName: 'Ana', isOwner: false, isAdmin: false },
     reply: vi.fn().mockResolvedValue(undefined),
     react: vi.fn().mockResolvedValue(undefined),
     sendMessage: vi.fn().mockResolvedValue(undefined),
@@ -91,6 +96,8 @@ describe('HelpCommand full menu identity', () => {
     levelService.getLevelProgress.mockResolvedValue({ currentXP: 50, requiredXP: 1_000 });
     contactCache.getUsername.mockReturnValue('ana.orbit');
     contactCache.getPhone.mockReturnValue('5215512345678');
+    contactCache.get.mockReturnValue(undefined);
+    contactCache.resolveUserJid.mockImplementation((jid: string) => jid);
   });
 
   it('adds name, username, phone mention, role and wallet to the text menu', async () => {
@@ -131,5 +138,40 @@ describe('HelpCommand full menu identity', () => {
 
     const [, content] = vi.mocked(ctx.sock.sendMessage).mock.calls[0];
     expect((content as { text: string }).text).not.toContain('ᴜꜱᴇʀɴᴀᴍᴇ');
+  });
+
+  it('reads a LID through its phone record and falls back to the live push name', async () => {
+    const lid = '99887766554433@lid';
+    contactCache.resolveUserJid.mockReturnValue(SENDER_JID);
+    userService.getUser.mockResolvedValue({
+      name: 'User',
+      level: 7,
+      money: 4_500,
+      isOwner: false,
+      isBanned: false,
+    });
+    const ctx = createContext(lid);
+
+    await new HelpCommand().execute(ctx);
+
+    expect(userService.getUser).toHaveBeenCalledWith(SENDER_JID);
+    expect(levelService.getLevelProgress).toHaveBeenCalledWith(SENDER_JID);
+    const [, content] = vi.mocked(ctx.sock.sendMessage).mock.calls[0];
+    const text = (content as { text: string }).text;
+    expect(text).toContain('Ana');
+    expect(text).not.toContain('» User');
+    expect((content as { mentions: string[] }).mentions).toEqual([SENDER_JID]);
+  });
+
+  it('omits the phone line when a LID has no mapped phone', async () => {
+    const lid = '99887766554433@lid';
+    contactCache.getPhone.mockReturnValue(undefined);
+    contactCache.resolveUserJid.mockReturnValue(lid);
+    const ctx = createContext(lid);
+
+    await new HelpCommand().execute(ctx);
+
+    const [, content] = vi.mocked(ctx.sock.sendMessage).mock.calls[0];
+    expect((content as { text: string }).text).not.toContain('ᴛᴇʟÉꜰᴏɴᴏ');
   });
 });

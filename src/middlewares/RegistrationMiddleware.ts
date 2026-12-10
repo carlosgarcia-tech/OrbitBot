@@ -21,6 +21,7 @@ import { Middleware } from './Middleware.js';
 import type { MessageContext } from '@/types/index.js';
 import type { ICommand } from '@/types/index.js';
 import { serviceManager } from '@/services/system/Servicemanager.js';
+import { contactsCache } from '@/utils/ContactsCache.js';
 import { logError } from '@/utils/logger.js';
 
 /** Placeholder name stored for users who have not registered yet. */
@@ -38,7 +39,8 @@ export class RegistrationMiddleware extends Middleware {
     }
 
     try {
-      const user = await serviceManager.userService.getUser(ctx.sender.jid);
+      const userJid = contactsCache.resolveUserJid(ctx.sender.jid);
+      const user = await serviceManager.userService.getUser(userJid);
 
       if (!user.name || user.name === UNREGISTERED_NAME) {
         await ctx.reply(
