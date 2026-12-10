@@ -69,16 +69,67 @@ function digits(value: string | null | undefined): string {
 }
 
 /** Locates the catalog across the Docker and checkout layouts. */
-function catalogPath(): string | null {
-  const candidates = [
+function catalogCandidates(): string[] {
+  return [
     process.env.AMERICAS_JSON_PATH,
+    // Docker: `static/` is not covered by the `orbit_database` volume, unlike
+    // `/app/data`, which is mounted over a named volume on existing deploys.
+    path.join('/app', 'static', JSON_FILE),
     path.join('/app', 'data', JSON_FILE),
     path.join(process.cwd(), 'data', JSON_FILE),
     path.join(process.cwd(), JSON_FILE),
     path.join(__dirname, '..', '..', '..', 'data', JSON_FILE),
+    path.join(__dirname, '..', '..', '..', 'static', JSON_FILE),
   ].filter((value): value is string => Boolean(value));
+}
 
-  return candidates.find(candidate => fs.existsSync(candidate)) ?? null;
+function load(): CountryCatalogData | null {
+  if (cache !== undefined) return cache;
+
+  const candidates = catalogCandidates();
+  const file = candidates.find(candidate => fs.existsSync(candidate));
+  if (!file) {
+    logger.warn({
+      context: 'CountryCatalog',
+      message: `No se encontró ${JSON_FILE}`,
+      candidates,
+      cwd: process.cwd(),
+      dirname: __dirname,
+    });
+    cache = null;
+    return cache;
+  }
+
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as { countries?: RawCountry[] };
+    cache = buildCatalog(parsed);
+    if (!cache) {
+      logger.warn({
+        context: 'CountryCatalog',
+        message: `${JSON_FILE} no tiene países válidos`,
+        file,
+      });
+      return cache;
+    }
+
+    const states = [...cache.statesByCountry.values()].reduce((sum, list) => sum + list.length, 0);
+    logger.info({
+      context: 'CountryCatalog',
+      message: `Catálogo cargado desde ${file}`,
+      countries: cache.countries.length,
+      states,
+    });
+    return cache;
+  } catch (error) {
+    logger.warn({
+      context: 'CountryCatalog',
+      message: `No se pudo leer ${JSON_FILE}`,
+      file,
+      error,
+    });
+    cache = null;
+    return cache;
+  }
 }
 
 /** Turns one raw country (and its states) into the in-memory shape. */
@@ -118,30 +169,6 @@ function buildCatalog(payload: { countries?: RawCountry[] }): CountryCatalogData
   return countries.length > 0 ? { countries, statesByCountry } : null;
 }
 
-function load(): CountryCatalogData | null {
-  if (cache !== undefined) return cache;
-
-  const file = catalogPath();
-  if (!file) {
-    logger.warn({ context: 'CountryCatalog', message: `No se encontró ${JSON_FILE}` });
-    cache = null;
-    return cache;
-  }
-
-  try {
-    const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as { countries?: RawCountry[] };
-    cache = buildCatalog(parsed);
-    if (!cache) {
-      logger.warn({ context: 'CountryCatalog', message: `${JSON_FILE} no tiene países válidos` });
-    }
-    return cache;
-  } catch (error) {
-    logger.warn({ context: 'CountryCatalog', message: `No se pudo leer ${JSON_FILE}`, error });
-    cache = null;
-    return cache;
-  }
-}
-
 /**
  * Normalises a phone to the shape the catalog compares.
  *
@@ -160,6 +187,12 @@ function tieBreakPriority(country: CountryRecord): number {
   if (country.iso2 === 'US') return 2;
   if (country.iso2 === 'CA') return 1;
   return 0;
+}
+
+/** Hides most of the number so diagnostics never log a full phone. */
+function maskPhone(value: string): string {
+  if (value.length <= 5) return value;
+  return `${value.slice(0, 3)}${'*'.repeat(value.length - 5)}${value.slice(-2)}`;
 }
 
 /**
@@ -193,6 +226,11 @@ export function findCountryByPhone(phone: string): CountryRecord | null {
       }
     }
   }
+
+  logger.info({
+    context: 'CountryCatalog',
+    message: `${maskPhone(value)} -> ${best ? `${best.iso2} ${best.name}` : 'sin coincidencia'}`,
+  });
 
   return best;
 }

@@ -17,6 +17,7 @@
 
 import { createHash } from 'crypto';
 import { findCountryByPhone, getStates } from './CountryCatalog.js';
+import { logger } from '@/utils/logger.js';
 
 /** Generic address block for one calling code. */
 export interface LicenseLocale {
@@ -452,6 +453,11 @@ function catalogLocale(phone: string, seed: string): LicenseLocale | null {
   const state = pick(rng, states);
   const street = pick(rng, state.streets);
   const region = (state.code?.split('-').pop() || country.iso2).trim().toUpperCase();
+
+  logger.info({
+    context: 'LicenseData',
+    message: `${country.iso2} -> ${asciiUpper(state.name)}, ${region}`,
+  });
 
   return {
     city: asciiUpper(state.name),

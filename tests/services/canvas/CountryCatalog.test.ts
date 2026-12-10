@@ -8,12 +8,24 @@
  * @author **Carlos G**
  */
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   findCountryByPhone,
   getStates,
   normalizeDialPhone,
+  resetCountryCatalog,
 } from '@/services/canvas/CountryCatalog.js';
+
+const originalPath = process.env.AMERICAS_JSON_PATH;
+
+afterEach(() => {
+  if (originalPath === undefined) delete process.env.AMERICAS_JSON_PATH;
+  else process.env.AMERICAS_JSON_PATH = originalPath;
+  resetCountryCatalog();
+});
 
 describe('CountryCatalog', () => {
   it('finds Mexico from a plain and a legacy WhatsApp phone', () => {
@@ -54,5 +66,38 @@ describe('CountryCatalog', () => {
     expect(states.length).toBeGreaterThan(0);
     expect(states.every(state => state.streets.length > 0)).toBe(true);
     expect(getStates(-1)).toEqual([]);
+  });
+
+  it('loads a catalog from AMERICAS_JSON_PATH when the default is shadowed', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'orbit-catalog-'));
+    const file = join(dir, 'americas.json');
+    writeFileSync(
+      file,
+      JSON.stringify({
+        countries: [
+          {
+            iso2: 'XX',
+            name_es: 'Testlandia',
+            lada: '+999',
+            area_codes: [],
+            states: [{ code: 'XX-01', name: 'Capital', streets: ['Main Street'] }],
+          },
+        ],
+      }),
+    );
+
+    process.env.AMERICAS_JSON_PATH = file;
+    resetCountryCatalog();
+
+    try {
+      const country = findCountryByPhone('9991234567');
+      expect(country).toMatchObject({ iso2: 'XX', name: 'Testlandia' });
+      expect(getStates(country!.id)[0]).toMatchObject({
+        name: 'Capital',
+        streets: ['Main Street'],
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

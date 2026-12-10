@@ -56,6 +56,9 @@ COPY data/ ./data/
 COPY --from=rust-build /native/target/release/orbit-sticker ./bin/orbit-sticker
 COPY --from=rust-build /native/target/release/orbit-tts ./bin/orbit-tts
 COPY data/assets/ ./static/assets/
+# A named volume can be mounted over /app/data on existing deployments, hiding
+# the catalog copied above. Keep a copy outside it so it always loads.
+COPY data/americas.json ./static/americas.json
 
 RUN mkdir -p orbitsession data/temp logs
 
