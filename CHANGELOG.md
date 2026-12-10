@@ -7,6 +7,19 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.17.2] - 2026-12-10
+
+### Fixed
+
+- Owner detection no longer fails when WhatsApp addresses the owner by LID: the LID is resolved through the contact cache, Baileys' LID store and a reverse phone→LID lookup, and the result is cached. Owner checks now also run for private chats and on the first message, so owner-only commands such as `!owner` work again.
+- `OWNERS` accepts a plain phone number and matches the legacy Mexican `521…` form, so `OWNERS=52…` recognises a JID reported as `521…@s.whatsapp.net`.
+- `!profile` shows the owner as `owner` instead of `novice` with level 1 and zero stats, because the canonical phone record is found and promoted.
+- Group participant warmups are shared across concurrent callers and retried after a failure instead of being marked as loaded forever. Failed LID lookups are remembered briefly so they cannot add a round-trip to every message.
+
+### Changed
+
+- The `!profile` license address is now built from `data/americas.sqlite`: the country is resolved by calling code (using area codes to tell `+1` countries apart), and a deterministic state and street are picked from the catalog. A `+52` number no longer always gets a Mexico City address, and every American country gets its own state names instead of a hardcoded city. The static table still covers the rest of the world and Hawaii remains the fallback.
+
 ## [10.17.1] - 2026-12-09
 
 ### Fixed
