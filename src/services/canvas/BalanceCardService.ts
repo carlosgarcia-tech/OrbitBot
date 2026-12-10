@@ -11,8 +11,12 @@
 
 import { PALETTE } from '../../utils/cli.js';
 import type { Canvas, SKRSContext2D } from '@napi-rs/canvas';
-import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { createCanvas } from '@napi-rs/canvas';
+import { loadImageCached } from './imageLoader.js';
 import './canvasFonts.js';
+
+/** JPEG keeps the phone card small; PNG encoding alone cost ~70 ms. */
+const OUTPUT_QUALITY = 92;
 
 export interface BalanceCardOptions {
   avatarUrl: string;
@@ -75,20 +79,6 @@ function fitText(ctx: SKRSContext2D, text: string, maxWidth: number): string {
     trimmed = trimmed.slice(0, -1);
   }
   return `${trimmed}…`;
-}
-
-async function safeLoadImage(src: string) {
-  try {
-    if (!src) return null;
-    if (src.startsWith('data:')) {
-      const base64Data = src.split(',')[1];
-      const buffer = Buffer.from(base64Data, 'base64');
-      return await loadImage(buffer);
-    }
-    return await loadImage(src);
-  } catch {
-    return null;
-  }
 }
 
 /** Rounded tag used for the role, e.g. VETERAN. */
@@ -287,7 +277,7 @@ export class BalanceCardService {
     ctx.arc(centerX, avatarY, avatarRadius, 0, Math.PI * 2);
     ctx.clip();
 
-    const avatarImg = await safeLoadImage(opts.avatarUrl);
+    const avatarImg = await loadImageCached(opts.avatarUrl);
     if (avatarImg) {
       ctx.drawImage(
         avatarImg,
@@ -441,6 +431,6 @@ export class BalanceCardService {
 
     ctx.restore();
 
-    return canvas.toBuffer('image/png');
+    return canvas.toBuffer('image/jpeg', OUTPUT_QUALITY);
   }
 }

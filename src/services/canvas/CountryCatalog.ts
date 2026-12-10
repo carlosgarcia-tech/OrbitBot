@@ -1,18 +1,18 @@
 /**
  * CountryCatalog.ts
  *
- * Read-only view of `data/americas.sqlite`: every American country with its
+ * Read-only view of `data/americas.json`: every American country with its
  * calling code (`lada`), the area codes that disambiguate countries sharing one
  * (`+1`), and the states and streets used to fill an address.
  *
- * The database is optional. When the file is missing or unreadable the catalog
- * reports "unavailable" and callers fall back to the static locales, so a bad
- * deploy degrades the license card instead of breaking `!profile`.
+ * The catalog is a plain JSON file so it loads on any Node version and ships
+ * with the checkout/image. It is optional: when it is missing or unreadable the
+ * catalog reports "unavailable" and callers fall back to the static locales, so
+ * a bad deploy degrades the license card instead of breaking `!profile`.
  *
  * @author **Carlos G**
  */
 
-import { DatabaseSync } from 'node:sqlite';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -42,23 +42,22 @@ interface CountryCatalogData {
   statesByCountry: Map<number, StateRecord[]>;
 }
 
-interface CountryRow {
-  id: number;
-  iso2: string;
-  name: string;
-  lada: string;
-  area_codes: string | null;
+interface RawCountry {
+  iso2?: string;
+  name_es?: string;
+  name_en?: string;
+  lada?: string;
+  area_codes?: string[];
+  states?: RawState[];
 }
 
-interface StateRow {
-  id: number;
-  code: string | null;
-  name: string;
-  country_id: number;
-  street: string | null;
+interface RawState {
+  code?: string | null;
+  name?: string;
+  streets?: string[];
 }
 
-const DB_FILE = 'americas.sqlite';
+const JSON_FILE = 'americas.json';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /** `undefined` = not loaded yet, `null` = unavailable, otherwise the catalog. */
@@ -70,77 +69,104 @@ function digits(value: string | null | undefined): string {
 }
 
 /** Locates the catalog across the Docker and checkout layouts. */
-function databasePath(): string | null {
-  const candidates = [
-    process.env.AMERICAS_DB_PATH,
-    path.join('/app', 'data', DB_FILE),
-    path.join(process.cwd(), 'data', DB_FILE),
-    path.join(process.cwd(), DB_FILE),
-    path.join(__dirname, '..', '..', '..', 'data', DB_FILE),
+function catalogCandidates(): string[] {
+  return [
+    process.env.AMERICAS_JSON_PATH,
+    // Docker: `static/` is not covered by the `orbit_database` volume, unlike
+    // `/app/data`, which is mounted over a named volume on existing deploys.
+    path.join('/app', 'static', JSON_FILE),
+    path.join('/app', 'data', JSON_FILE),
+    path.join(process.cwd(), 'data', JSON_FILE),
+    path.join(process.cwd(), JSON_FILE),
+    path.join(__dirname, '..', '..', '..', 'data', JSON_FILE),
+    path.join(__dirname, '..', '..', '..', 'static', JSON_FILE),
   ].filter((value): value is string => Boolean(value));
-
-  return candidates.find(candidate => fs.existsSync(candidate)) ?? null;
 }
 
 function load(): CountryCatalogData | null {
   if (cache !== undefined) return cache;
 
-  const file = databasePath();
+  const candidates = catalogCandidates();
+  const file = candidates.find(candidate => fs.existsSync(candidate));
   if (!file) {
-    logger.warn({ context: 'CountryCatalog', message: `No se encontró ${DB_FILE}` });
+    logger.warn({
+      context: 'CountryCatalog',
+      message: `No se encontró ${JSON_FILE}`,
+      candidates,
+      cwd: process.cwd(),
+      dirname: __dirname,
+    });
     cache = null;
     return cache;
   }
 
-  let db: DatabaseSync | undefined;
   try {
-    db = new DatabaseSync(file, { readOnly: true });
-    const countryRows = db
-      .prepare('SELECT id, iso2, name_es AS name, lada, area_codes FROM countries')
-      .all() as unknown as CountryRow[];
-    const stateRows = db
-      .prepare(
-        `SELECT s.id, s.code, s.name, s.country_id, st.name AS street
-           FROM states s
-           LEFT JOIN streets st ON st.state_id = s.id
-          ORDER BY s.id`,
-      )
-      .all() as unknown as StateRow[];
-
-    const statesByCountry = new Map<number, StateRecord[]>();
-    const statesById = new Map<number, StateRecord>();
-    for (const row of stateRows) {
-      let state = statesById.get(row.id);
-      if (!state) {
-        state = { id: row.id, code: row.code, name: row.name, streets: [] };
-        statesById.set(row.id, state);
-        const list = statesByCountry.get(row.country_id) ?? [];
-        list.push(state);
-        statesByCountry.set(row.country_id, list);
-      }
-      if (row.street) state.streets.push(row.street);
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as { countries?: RawCountry[] };
+    cache = buildCatalog(parsed);
+    if (!cache) {
+      logger.warn({
+        context: 'CountryCatalog',
+        message: `${JSON_FILE} no tiene países válidos`,
+        file,
+      });
+      return cache;
     }
 
-    cache = {
-      countries: countryRows.map(row => ({
-        id: row.id,
-        iso2: row.iso2,
-        name: row.name,
-        lada: digits(row.lada),
-        areaCodes: digits(row.area_codes)
-          ? (row.area_codes ?? '').split(',').map(digits).filter(Boolean)
-          : [],
-      })),
-      statesByCountry,
-    };
+    const states = [...cache.statesByCountry.values()].reduce((sum, list) => sum + list.length, 0);
+    logger.info({
+      context: 'CountryCatalog',
+      message: `Catálogo cargado desde ${file}`,
+      countries: cache.countries.length,
+      states,
+    });
     return cache;
   } catch (error) {
-    logger.warn({ context: 'CountryCatalog', message: `No se pudo leer ${DB_FILE}`, error });
+    logger.warn({
+      context: 'CountryCatalog',
+      message: `No se pudo leer ${JSON_FILE}`,
+      file,
+      error,
+    });
     cache = null;
     return cache;
-  } finally {
-    db?.close();
   }
+}
+
+/** Turns one raw country (and its states) into the in-memory shape. */
+function buildCatalog(payload: { countries?: RawCountry[] }): CountryCatalogData | null {
+  if (!Array.isArray(payload.countries)) return null;
+
+  const countries: CountryRecord[] = [];
+  const statesByCountry = new Map<number, StateRecord[]>();
+  let stateId = 0;
+
+  payload.countries.forEach((raw, index) => {
+    if (!raw?.iso2 || !raw.lada) return;
+
+    const id = index + 1;
+    countries.push({
+      id,
+      iso2: raw.iso2.toUpperCase(),
+      name: raw.name_es ?? raw.name_en ?? raw.iso2,
+      lada: digits(raw.lada),
+      areaCodes: (raw.area_codes ?? []).map(digits).filter(Boolean),
+    });
+
+    const states: StateRecord[] = [];
+    for (const state of raw.states ?? []) {
+      if (!state?.name) continue;
+      stateId += 1;
+      states.push({
+        id: stateId,
+        code: state.code ?? null,
+        name: state.name.trim(),
+        streets: (state.streets ?? []).filter(Boolean),
+      });
+    }
+    statesByCountry.set(id, states);
+  });
+
+  return countries.length > 0 ? { countries, statesByCountry } : null;
 }
 
 /**
@@ -161,6 +187,12 @@ function tieBreakPriority(country: CountryRecord): number {
   if (country.iso2 === 'US') return 2;
   if (country.iso2 === 'CA') return 1;
   return 0;
+}
+
+/** Hides most of the number so diagnostics never log a full phone. */
+function maskPhone(value: string): string {
+  if (value.length <= 5) return value;
+  return `${value.slice(0, 3)}${'*'.repeat(value.length - 5)}${value.slice(-2)}`;
 }
 
 /**
@@ -194,6 +226,11 @@ export function findCountryByPhone(phone: string): CountryRecord | null {
       }
     }
   }
+
+  logger.info({
+    context: 'CountryCatalog',
+    message: `${maskPhone(value)} -> ${best ? `${best.iso2} ${best.name}` : 'sin coincidencia'}`,
+  });
 
   return best;
 }

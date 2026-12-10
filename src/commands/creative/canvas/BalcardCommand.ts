@@ -37,12 +37,12 @@ export class BalcardCommand extends Command {
     const targetJid = ctx.sender.jid;
     const userJid = contactsCache.resolveUserJid(targetJid);
 
-    const [userData, progress] = await Promise.all([
+    const [userData, progress, avatarUrl] = await Promise.all([
       serviceManager.userService.getUser(userJid),
       serviceManager.levelService.getLevelProgress(userJid),
+      // The picture is a network lookup; fetch it alongside the DB reads.
+      ImageHelper.getProfileImage(ctx),
     ]);
-
-    const avatarUrl = (await ImageHelper.getProfileImage(ctx)) ?? '';
 
     const args = ctx.args || [];
     const accentColor = args[0]?.startsWith('#') ? args[0] : undefined;
@@ -54,7 +54,7 @@ export class BalcardCommand extends Command {
 
     try {
       const cardBuffer = await BalanceCardService.generate({
-        avatarUrl,
+        avatarUrl: avatarUrl ?? '',
         username,
         handle: contactsCache.getUsername(targetJid),
         phone: contactsCache.getPhone(targetJid),

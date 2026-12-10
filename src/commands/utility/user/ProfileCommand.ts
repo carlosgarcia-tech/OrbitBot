@@ -17,6 +17,7 @@ import type { User } from '@/services/database/UserService.js';
 import { findAssetFile } from '@/utils/assetHelper.js';
 import { ImageHelper } from '@/utils/ImageHelper.js';
 import { contactsCache } from '@/utils/ContactsCache.js';
+import { LidResolver } from '@/services/permission/LidResolver.js';
 import { ProfileCardService } from '@services/canvas/ProfileCardService.js';
 
 interface LevelProgress {
@@ -76,11 +77,14 @@ export class ProfileCommand extends Command {
         return;
       }
       const userJid = contactsCache.resolveUserJid(targetJid);
+      const identity = await this.resolveIdentity(ctx, targetJid, userJid);
+      // The picture is a network lookup; start it before the DB reads so the
+      // two waits overlap instead of adding up.
+      const avatarPromise = this.getProfilePictureUrl(ctx, targetJid);
       const [userData, progress] = await Promise.all([
         serviceManager.userService.getUser(userJid),
         serviceManager.levelService.getLevelProgress(userJid),
       ]);
-      const identity = this.resolveIdentity(targetJid, userJid);
       const resolvedName = await this.resolveDisplayName(
         ctx,
         targetJid,
@@ -92,12 +96,12 @@ export class ProfileCommand extends Command {
       const message = this.buildProfileCaption(userData, displayData, progress, isSelf, identity);
       await this.sendProfileWithImage(
         ctx,
-        targetJid,
         userJid,
         message,
         displayData,
         progress,
         identity,
+        avatarPromise,
       );
     } catch (error) {
       logError('[ProfileCommand] Error', error);
@@ -180,29 +184,25 @@ export class ProfileCommand extends Command {
    */
   private async sendProfileWithImage(
     ctx: MessageContext,
-    targetJid: string,
     userJid: string,
     message: string,
     displayData: User,
     progress: LevelProgress,
     identity: ProfileIdentity,
+    avatarPromise: Promise<string | null>,
   ): Promise<void> {
     try {
-      const avatarUrl = await Promise.race([
-        this.getProfilePictureUrl(ctx, targetJid),
-        new Promise<null>(resolve => setTimeout(() => resolve(null), 2000)),
-      ]);
+      const avatarUrl = await avatarPromise;
 
-      let resolvedAvatarUrl: string;
-      if (avatarUrl) {
-        resolvedAvatarUrl = avatarUrl;
-      } else {
-        const fallback = this.getDefaultProfile();
-        resolvedAvatarUrl = fallback ? `data:image/png;base64,${fallback.toString('base64')}` : '';
-      }
+      const defaultAvatar = this.getDefaultProfile();
+      const defaultAvatarUrl = defaultAvatar
+        ? `data:image/png;base64,${defaultAvatar.toString('base64')}`
+        : '';
+      const resolvedAvatarUrl = avatarUrl || defaultAvatarUrl;
 
       const cardBuffer = await ProfileCardService.generate({
         avatarUrl: resolvedAvatarUrl,
+        fallbackAvatarUrl: defaultAvatarUrl || undefined,
         userId: userJid,
         username: displayData.name,
         handle: identity.handle,
@@ -257,11 +257,30 @@ export class ProfileCommand extends Command {
     return userData;
   }
 
-  /** WhatsApp username/phone for the target; both are optional. */
-  private resolveIdentity(jid: string, userJid: string): ProfileIdentity {
+  /**
+   * WhatsApp username/phone for the target; both are optional.
+   *
+   * The phone drives the license country, so a LID that the contact cache does
+   * not know yet is resolved through Baileys' LID store instead of leaving the
+   * address to the Hawaii fallback.
+   */
+  private async resolveIdentity(
+    ctx: MessageContext,
+    jid: string,
+    userJid: string,
+  ): Promise<ProfileIdentity> {
+    const phone =
+      contactsCache.getPhone(jid) ??
+      contactsCache.getPhone(userJid) ??
+      this.phoneFromJid(userJid) ??
+      this.phoneFromJid(jid) ??
+      (jid.includes('@lid')
+        ? ((await LidResolver.resolve(ctx.sock, jid)) ?? undefined)
+        : undefined);
+
     return {
       handle: contactsCache.getUsername(jid) ?? contactsCache.getUsername(userJid),
-      phone: contactsCache.getPhone(jid) ?? this.phoneFromJid(userJid),
+      phone,
     };
   }
 

@@ -44,6 +44,7 @@ import { RealTimeMessageProcessor } from './RealTimeMessageProcessor.js';
 import { MainMessagePipeline } from './MainMessagePipeline.js';
 import { clientEventHandlers } from './ClientEventHandlers.js';
 import { contactsCache, type ContactLike } from '@/utils/ContactsCache.js';
+import { ImageHelper } from '@/utils/ImageHelper.js';
 import type { MiddlewareConfig } from './pipeline/types.js';
 
 declare global {
@@ -53,32 +54,11 @@ declare global {
 /**
  * Resolves a profile picture URL, tolerating the LID/PN duality.
  *
- * WhatsApp may identify a user by phone number or by LID, and each identifier
- * can only be resolved for one of the two. This tries the identifier as given,
- * then the paired form, returning the first URL that resolves.
+ * Kept as a thin wrapper for callers that already hold a socket: the shared
+ * helper owns the LID→phone fallback, the timeout budget and the cache.
  */
 async function resolveProfilePicture(sock: WASocket, jid: string): Promise<string | null> {
-  const candidates: string[] = [jid];
-
-  if (jid.includes('@lid')) {
-    const phone = jid.split('@')[0].split(':')[0];
-    candidates.push(`${phone}@s.whatsapp.net`);
-  } else if (jid.includes(':')) {
-    const phone = jid.split(':')[0];
-    candidates.push(`${phone}@s.whatsapp.net`);
-    candidates.push(`${phone}@lid`);
-  }
-
-  for (const candidate of candidates) {
-    try {
-      const pic = await sock.profilePictureUrl(candidate, 'image');
-      if (pic) return pic;
-    } catch {
-      logger.debug(`No profile picture for ${candidate}`);
-    }
-  }
-
-  return null;
+  return ImageHelper.safeProfilePicUrl(sock, jid);
 }
 
 export class WhatsAppClient {

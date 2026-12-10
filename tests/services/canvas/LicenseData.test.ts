@@ -70,6 +70,26 @@ describe('resolveLocale', () => {
     );
   });
 
+  it('gives a +505 number a Nicaraguan address, never Hawaii', () => {
+    const phone = '50588888888';
+    const nicaragua = findCountryByPhone(phone);
+
+    expect(nicaragua).toMatchObject({ iso2: 'NI', name: 'Nicaragua' });
+    const locale = resolveLocale(phone, 'user-1');
+    const stateNames = getStates(nicaragua!.id).map(state => upper(state.name));
+    expect(stateNames).toContain(locale.city);
+    expect(locale.region).not.toBe('HI');
+  });
+
+  it('picks a +52 state from the Mexican catalog instead of always CDMX', () => {
+    const phone = '529516526675';
+    const mexico = findCountryByPhone(phone);
+
+    expect(getStates(mexico!.id)).toHaveLength(32);
+    const locale = resolveLocale(phone, '529516526675@s.whatsapp.net');
+    expect(getStates(mexico!.id).map(state => upper(state.name))).toContain(locale.city);
+  });
+
   it('uses the area code to tell +1 countries apart', () => {
     expect(findCountryByPhone('12425550100')?.iso2).toBe('BS');
     expect(resolveLocale('12425550100', 'user-1').region).toMatch(/^[A-Z]{2,4}$/);
