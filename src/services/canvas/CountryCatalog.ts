@@ -1,18 +1,18 @@
 /**
  * CountryCatalog.ts
  *
- * Read-only view of `data/americas.sqlite`: every American country with its
+ * Read-only view of `data/americas.json`: every American country with its
  * calling code (`lada`), the area codes that disambiguate countries sharing one
  * (`+1`), and the states and streets used to fill an address.
  *
- * The database is optional. When the file is missing or unreadable the catalog
- * reports "unavailable" and callers fall back to the static locales, so a bad
- * deploy degrades the license card instead of breaking `!profile`.
+ * The catalog is a plain JSON file so it loads on any Node version and ships
+ * with the checkout/image. It is optional: when it is missing or unreadable the
+ * catalog reports "unavailable" and callers fall back to the static locales, so
+ * a bad deploy degrades the license card instead of breaking `!profile`.
  *
  * @author **Carlos G**
  */
 
-import { DatabaseSync } from 'node:sqlite';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -42,23 +42,22 @@ interface CountryCatalogData {
   statesByCountry: Map<number, StateRecord[]>;
 }
 
-interface CountryRow {
-  id: number;
-  iso2: string;
-  name: string;
-  lada: string;
-  area_codes: string | null;
+interface RawCountry {
+  iso2?: string;
+  name_es?: string;
+  name_en?: string;
+  lada?: string;
+  area_codes?: string[];
+  states?: RawState[];
 }
 
-interface StateRow {
-  id: number;
-  code: string | null;
-  name: string;
-  country_id: number;
-  street: string | null;
+interface RawState {
+  code?: string | null;
+  name?: string;
+  streets?: string[];
 }
 
-const DB_FILE = 'americas.sqlite';
+const JSON_FILE = 'americas.json';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /** `undefined` = not loaded yet, `null` = unavailable, otherwise the catalog. */
@@ -70,76 +69,76 @@ function digits(value: string | null | undefined): string {
 }
 
 /** Locates the catalog across the Docker and checkout layouts. */
-function databasePath(): string | null {
+function catalogPath(): string | null {
   const candidates = [
-    process.env.AMERICAS_DB_PATH,
-    path.join('/app', 'data', DB_FILE),
-    path.join(process.cwd(), 'data', DB_FILE),
-    path.join(process.cwd(), DB_FILE),
-    path.join(__dirname, '..', '..', '..', 'data', DB_FILE),
+    process.env.AMERICAS_JSON_PATH,
+    path.join('/app', 'data', JSON_FILE),
+    path.join(process.cwd(), 'data', JSON_FILE),
+    path.join(process.cwd(), JSON_FILE),
+    path.join(__dirname, '..', '..', '..', 'data', JSON_FILE),
   ].filter((value): value is string => Boolean(value));
 
   return candidates.find(candidate => fs.existsSync(candidate)) ?? null;
 }
 
+/** Turns one raw country (and its states) into the in-memory shape. */
+function buildCatalog(payload: { countries?: RawCountry[] }): CountryCatalogData | null {
+  if (!Array.isArray(payload.countries)) return null;
+
+  const countries: CountryRecord[] = [];
+  const statesByCountry = new Map<number, StateRecord[]>();
+  let stateId = 0;
+
+  payload.countries.forEach((raw, index) => {
+    if (!raw?.iso2 || !raw.lada) return;
+
+    const id = index + 1;
+    countries.push({
+      id,
+      iso2: raw.iso2.toUpperCase(),
+      name: raw.name_es ?? raw.name_en ?? raw.iso2,
+      lada: digits(raw.lada),
+      areaCodes: (raw.area_codes ?? []).map(digits).filter(Boolean),
+    });
+
+    const states: StateRecord[] = [];
+    for (const state of raw.states ?? []) {
+      if (!state?.name) continue;
+      stateId += 1;
+      states.push({
+        id: stateId,
+        code: state.code ?? null,
+        name: state.name.trim(),
+        streets: (state.streets ?? []).filter(Boolean),
+      });
+    }
+    statesByCountry.set(id, states);
+  });
+
+  return countries.length > 0 ? { countries, statesByCountry } : null;
+}
+
 function load(): CountryCatalogData | null {
   if (cache !== undefined) return cache;
 
-  const file = databasePath();
+  const file = catalogPath();
   if (!file) {
-    logger.warn({ context: 'CountryCatalog', message: `No se encontró ${DB_FILE}` });
+    logger.warn({ context: 'CountryCatalog', message: `No se encontró ${JSON_FILE}` });
     cache = null;
     return cache;
   }
 
-  let db: DatabaseSync | undefined;
   try {
-    db = new DatabaseSync(file, { readOnly: true });
-    const countryRows = db
-      .prepare('SELECT id, iso2, name_es AS name, lada, area_codes FROM countries')
-      .all() as unknown as CountryRow[];
-    const stateRows = db
-      .prepare(
-        `SELECT s.id, s.code, s.name, s.country_id, st.name AS street
-           FROM states s
-           LEFT JOIN streets st ON st.state_id = s.id
-          ORDER BY s.id`,
-      )
-      .all() as unknown as StateRow[];
-
-    const statesByCountry = new Map<number, StateRecord[]>();
-    const statesById = new Map<number, StateRecord>();
-    for (const row of stateRows) {
-      let state = statesById.get(row.id);
-      if (!state) {
-        state = { id: row.id, code: row.code, name: row.name, streets: [] };
-        statesById.set(row.id, state);
-        const list = statesByCountry.get(row.country_id) ?? [];
-        list.push(state);
-        statesByCountry.set(row.country_id, list);
-      }
-      if (row.street) state.streets.push(row.street);
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as { countries?: RawCountry[] };
+    cache = buildCatalog(parsed);
+    if (!cache) {
+      logger.warn({ context: 'CountryCatalog', message: `${JSON_FILE} no tiene países válidos` });
     }
-
-    cache = {
-      countries: countryRows.map(row => ({
-        id: row.id,
-        iso2: row.iso2,
-        name: row.name,
-        lada: digits(row.lada),
-        areaCodes: digits(row.area_codes)
-          ? (row.area_codes ?? '').split(',').map(digits).filter(Boolean)
-          : [],
-      })),
-      statesByCountry,
-    };
     return cache;
   } catch (error) {
-    logger.warn({ context: 'CountryCatalog', message: `No se pudo leer ${DB_FILE}`, error });
+    logger.warn({ context: 'CountryCatalog', message: `No se pudo leer ${JSON_FILE}`, error });
     cache = null;
     return cache;
-  } finally {
-    db?.close();
   }
 }
 

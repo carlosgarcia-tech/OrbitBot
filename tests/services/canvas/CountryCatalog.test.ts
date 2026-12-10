@@ -21,6 +21,12 @@ describe('CountryCatalog', () => {
     expect(findCountryByPhone('5219516526675')?.iso2).toBe('MX');
   });
 
+  it('finds Nicaragua and Costa Rica from their calling codes', () => {
+    expect(findCountryByPhone('50588888888')).toMatchObject({ iso2: 'NI', name: 'Nicaragua' });
+    expect(findCountryByPhone('50688888888')?.iso2).toBe('CR');
+    expect(findCountryByPhone('50488888888')?.iso2).toBe('HN');
+  });
+
   it('uses the area code to tell +1 countries apart', () => {
     expect(findCountryByPhone('12425550100')?.iso2).toBe('BS');
     expect(findCountryByPhone('17875550100')?.iso2).toBe('PR');

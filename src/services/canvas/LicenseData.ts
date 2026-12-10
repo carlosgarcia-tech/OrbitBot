@@ -4,7 +4,7 @@
  * Builds the filler data printed on the `!profile` driver's license: a stable
  * UUID, a coherent birth/issue/expiry date set and deterministic physical
  * attributes. The location is inferred from the phone number's calling code:
- * `data/americas.sqlite` supplies the country, state and street for American
+ * `data/americas.json` supplies the country, state and street for American
  * numbers, and a static table covers the rest of the world (with Hawaii as the
  * neutral fallback).
  *
@@ -465,7 +465,7 @@ function catalogLocale(phone: string, seed: string): LicenseLocale | null {
 /**
  * Resolves the address block for a phone number.
  *
- * American numbers are resolved against `americas.sqlite` (country by calling
+ * American numbers are resolved against `americas.json` (country by calling
  * code, then a deterministic state and street); any other number uses the
  * static table. Hawaii is the fallback when nothing matches.
  *

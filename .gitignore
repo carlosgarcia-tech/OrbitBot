@@ -16,6 +16,8 @@ data/wal/
 
 # Runtime JSON stores (anticall, antidelete, antiarab, lottery, ...)
 data/*.json
+# ...except the bundled country/state/street catalog used by !profile.
+!data/americas.json
 
 # Temp files
 data/temp/

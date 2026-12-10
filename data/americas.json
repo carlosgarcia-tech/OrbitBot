@@ -1,0 +1,7385 @@
+{
+  "countries": [
+    {
+      "iso2": "AI",
+      "iso3": "AIA",
+      "name_en": "Anguilla",
+      "name_es": "Anguila",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "264"
+      ],
+      "states": [
+        {
+          "code": null,
+          "name": "Anguilla",
+          "type": "Territory",
+          "streets": [
+            "Harbour Road",
+            "Church Street",
+            "Main Street",
+            "King Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "AG",
+      "iso3": "ATG",
+      "name_en": "Antigua and Barbuda",
+      "name_es": "Antigua y Barbuda",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "268"
+      ],
+      "states": [
+        {
+          "code": "AG-10",
+          "name": "Barbuda",
+          "type": "Dependency",
+          "streets": [
+            "Harbour Road",
+            "Church Street",
+            "Market Street",
+            "Bay Street"
+          ]
+        },
+        {
+          "code": "AG-11",
+          "name": "Redonda",
+          "type": "Dependency",
+          "streets": [
+            "Church Street",
+            "Main Street",
+            "King Street",
+            "Market Street"
+          ]
+        },
+        {
+          "code": "AG-03",
+          "name": "Saint George",
+          "type": "Parish",
+          "streets": [
+            "Harbour Road",
+            "King Street",
+            "Market Street",
+            "Bay Street"
+          ]
+        },
+        {
+          "code": "AG-04",
+          "name": "Saint John",
+          "type": "Parish",
+          "streets": [
+            "Main Street",
+            "King Street",
+            "Bay Street",
+            "Church Street"
+          ]
+        },
+        {
+          "code": "AG-05",
+          "name": "Saint Mary",
+          "type": "Parish",
+          "streets": [
+            "Main Street",
+            "King Street",
+            "High Street",
+            "Queen Street"
+          ]
+        },
+        {
+          "code": "AG-06",
+          "name": "Saint Paul",
+          "type": "Parish",
+          "streets": [
+            "Main Street",
+            "High Street",
+            "Church Street",
+            "Market Street"
+          ]
+        },
+        {
+          "code": "AG-07",
+          "name": "Saint Peter",
+          "type": "Parish",
+          "streets": [
+            "Market Street",
+            "Harbour Road",
+            "Bay Street",
+            "High Street"
+          ]
+        },
+        {
+          "code": "AG-08",
+          "name": "Saint Philip",
+          "type": "Parish",
+          "streets": [
+            "Bay Street",
+            "Harbour Road",
+            "Market Street",
+            "High Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "AW",
+      "iso3": "ABW",
+      "name_en": "Aruba",
+      "name_es": "Aruba",
+      "region": "Caribe",
+      "lada": "+297",
+      "area_codes": [],
+      "states": [
+        {
+          "code": null,
+          "name": "Aruba",
+          "type": "Territory",
+          "streets": [
+            "Schoolstraat",
+            "Julianastraat",
+            "Dorpsstraat",
+            "Kerkstraat"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "BS",
+      "iso3": "BHS",
+      "name_en": "Bahamas",
+      "name_es": "Bahamas",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "242"
+      ],
+      "states": [
+        {
+          "code": "BS-AK",
+          "name": "Acklins",
+          "type": "District",
+          "streets": [
+            "Queen Street",
+            "Bay Street",
+            "Market Street",
+            "King Street"
+          ]
+        },
+        {
+          "code": "BS-BY",
+          "name": "Berry Islands",
+          "type": "District",
+          "streets": [
+            "Market Street",
+            "King Street",
+            "Church Street",
+            "High Street"
+          ]
+        },
+        {
+          "code": "BS-BI",
+          "name": "Bimini",
+          "type": "District",
+          "streets": [
+            "Market Street",
+            "King Street",
+            "Bay Street",
+            "Harbour Road"
+          ]
+        },
+        {
+          "code": "BS-BP",
+          "name": "Black Point",
+          "type": "District",
+          "streets": [
+            "Market Street",
+            "Harbour Road",
+            "Main Street",
+            "King Street"
+          ]
+        },
+        {
+          "code": "BS-CI",
+          "name": "Cat Island",
+          "type": "District",
+          "streets": [
+            "Queen Street",
+            "King Street",
+            "High Street",
+            "Market Street"
+          ]
+        },
+        {
+          "code": "BS-CO",
+          "name": "Central Abaco",
+          "type": "District",
+          "streets": [
+            "Harbour Road",
+            "High Street",
+            "Market Street",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "BS-CS",
+          "name": "Central Andros",
+          "type": "District",
+          "streets": [
+            "High Street",
+            "Harbour Road",
+            "Main Street",
+            "Market Street"
+          ]
+        },
+        {
+          "code": "BS-CE",
+          "name": "Central Eleuthera",
+          "type": "District",
+          "streets": [
+            "King Street",
+            "Bay Street",
+            "Harbour Road",
+            "Church Street"
+          ]
+        },
+        {
+          "code": "BS-FP",
+          "name": "City of Freeport",
+          "type": "District",
+          "streets": [
+            "Market Street",
+            "Main Street",
+            "Church Street",
+            "Harbour Road"
+          ]
+        },
+        {
+          "code": "BS-CK",
+          "name": "Crooked Island and Long Cay",
+          "type": "District",
+          "streets": [
+            "High Street",
+            "Main Street",
+            "Harbour Road",
+            "Church Street"
+          ]
+        },
+        {
+          "code": "BS-EG",
+          "name": "East Grand Bahama",
+          "type": "District",
+          "streets": [
+            "Market Street",
+            "High Street",
+            "Harbour Road",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "BS-EX",
+          "name": "Exuma",
+          "type": "District",
+          "streets": [
+            "King Street",
+            "Main Street",
+            "Church Street",
+            "Queen Street"
+          ]
+        },
+        {
+          "code": "BS-GC",
+          "name": "Grand Cay",
+          "type": "District",
+          "streets": [
+            "High Street",
+            "King Street",
+            "Harbour Road",
+            "Queen Street"
+          ]
+        },
+        {
+          "code": "BS-HI",
+          "name": "Harbour Island",
+          "type": "District",
+          "streets": [
+            "High Street",
+            "Main Street",
+            "Harbour Road",
+            "Church Street"
+          ]
+        },
+        {
+          "code": "BS-HT",
+          "name": "Hope Town",
+          "type": "District",
+          "streets": [
+            "Main Street",
+            "Queen Street",
+            "Harbour Road",
+            "Bay Street"
+          ]
+        },
+        {
+          "code": "BS-IN",
+          "name": "Inagua",
+          "type": "District",
+          "streets": [
+            "Bay Street",
+            "Harbour Road",
+            "High Street",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "BS-LI",
+          "name": "Long Island",
+          "type": "District",
+          "streets": [
+            "Main Street",
+            "King Street",
+            "Market Street",
+            "Harbour Road"
+          ]
+        },
+        {
+          "code": "BS-MC",
+          "name": "Mangrove Cay",
+          "type": "District",
+          "streets": [
+            "Bay Street",
+            "Church Street",
+            "King Street",
+            "High Street"
+          ]
+        },
+        {
+          "code": "BS-MG",
+          "name": "Mayaguana",
+          "type": "District",
+          "streets": [
+            "Main Street",
+            "Market Street",
+            "Bay Street",
+            "Church Street"
+          ]
+        },
+        {
+          "code": "BS-MI",
+          "name": "Moore's Island",
+          "type": "District",
+          "streets": [
+            "Harbour Road",
+            "High Street",
+            "Queen Street",
+            "Church Street"
+          ]
+        },
+        {
+          "code": "BS-NP",
+          "name": "New Providence",
+          "type": "Island",
+          "streets": [
+            "Market Street",
+            "High Street",
+            "Bay Street",
+            "Harbour Road"
+          ]
+        },
+        {
+          "code": "BS-NO",
+          "name": "North Abaco",
+          "type": "District",
+          "streets": [
+            "Bay Street",
+            "King Street",
+            "Harbour Road",
+            "Queen Street"
+          ]
+        },
+        {
+          "code": "BS-NS",
+          "name": "North Andros",
+          "type": "District",
+          "streets": [
+            "Main Street",
+            "High Street",
+            "Queen Street",
+            "Bay Street"
+          ]
+        },
+        {
+          "code": "BS-NE",
+          "name": "North Eleuthera",
+          "type": "District",
+          "streets": [
+            "Market Street",
+            "High Street",
+            "Main Street",
+            "Harbour Road"
+          ]
+        },
+        {
+          "code": "BS-RI",
+          "name": "Ragged Island",
+          "type": "District",
+          "streets": [
+            "Church Street",
+            "Bay Street",
+            "High Street",
+            "Queen Street"
+          ]
+        },
+        {
+          "code": "BS-RC",
+          "name": "Rum Cay",
+          "type": "District",
+          "streets": [
+            "Main Street",
+            "Queen Street",
+            "Church Street",
+            "Harbour Road"
+          ]
+        },
+        {
+          "code": "BS-SS",
+          "name": "San Salvador",
+          "type": "District",
+          "streets": [
+            "Market Street",
+            "Harbour Road",
+            "Church Street",
+            "Bay Street"
+          ]
+        },
+        {
+          "code": "BS-SO",
+          "name": "South Abaco",
+          "type": "District",
+          "streets": [
+            "Bay Street",
+            "Church Street",
+            "Queen Street",
+            "King Street"
+          ]
+        },
+        {
+          "code": "BS-SA",
+          "name": "South Andros",
+          "type": "District",
+          "streets": [
+            "Market Street",
+            "Bay Street",
+            "High Street",
+            "Queen Street"
+          ]
+        },
+        {
+          "code": "BS-SE",
+          "name": "South Eleuthera",
+          "type": "District",
+          "streets": [
+            "High Street",
+            "King Street",
+            "Church Street",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "BS-SW",
+          "name": "Spanish Wells",
+          "type": "District",
+          "streets": [
+            "Main Street",
+            "King Street",
+            "Queen Street",
+            "High Street"
+          ]
+        },
+        {
+          "code": "BS-WG",
+          "name": "West Grand Bahama",
+          "type": "District",
+          "streets": [
+            "King Street",
+            "Church Street",
+            "Harbour Road",
+            "Main Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "BB",
+      "iso3": "BRB",
+      "name_en": "Barbados",
+      "name_es": "Barbados",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "246"
+      ],
+      "states": [
+        {
+          "code": "BB-01",
+          "name": "Christ Church",
+          "type": "Parish",
+          "streets": [
+            "Harbour Road",
+            "Bay Street",
+            "Queen Street",
+            "Church Street"
+          ]
+        },
+        {
+          "code": "BB-02",
+          "name": "Saint Andrew",
+          "type": "Parish",
+          "streets": [
+            "Queen Street",
+            "King Street",
+            "Church Street",
+            "Harbour Road"
+          ]
+        },
+        {
+          "code": "BB-03",
+          "name": "Saint George",
+          "type": "Parish",
+          "streets": [
+            "Church Street",
+            "King Street",
+            "Bay Street",
+            "High Street"
+          ]
+        },
+        {
+          "code": "BB-04",
+          "name": "Saint James",
+          "type": "Parish",
+          "streets": [
+            "Bay Street",
+            "Queen Street",
+            "Harbour Road",
+            "High Street"
+          ]
+        },
+        {
+          "code": "BB-05",
+          "name": "Saint John",
+          "type": "Parish",
+          "streets": [
+            "Market Street",
+            "King Street",
+            "High Street",
+            "Harbour Road"
+          ]
+        },
+        {
+          "code": "BB-06",
+          "name": "Saint Joseph",
+          "type": "Parish",
+          "streets": [
+            "Bay Street",
+            "Queen Street",
+            "High Street",
+            "Church Street"
+          ]
+        },
+        {
+          "code": "BB-07",
+          "name": "Saint Lucy",
+          "type": "Parish",
+          "streets": [
+            "Queen Street",
+            "Harbour Road",
+            "King Street",
+            "Bay Street"
+          ]
+        },
+        {
+          "code": "BB-08",
+          "name": "Saint Michael",
+          "type": "Parish",
+          "streets": [
+            "Church Street",
+            "Queen Street",
+            "Main Street",
+            "Market Street"
+          ]
+        },
+        {
+          "code": "BB-09",
+          "name": "Saint Peter",
+          "type": "Parish",
+          "streets": [
+            "King Street",
+            "Queen Street",
+            "Market Street",
+            "Church Street"
+          ]
+        },
+        {
+          "code": "BB-10",
+          "name": "Saint Philip",
+          "type": "Parish",
+          "streets": [
+            "Queen Street",
+            "Main Street",
+            "King Street",
+            "Market Street"
+          ]
+        },
+        {
+          "code": "BB-11",
+          "name": "Saint Thomas",
+          "type": "Parish",
+          "streets": [
+            "King Street",
+            "Market Street",
+            "Queen Street",
+            "Main Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "CU",
+      "iso3": "CUB",
+      "name_en": "Cuba",
+      "name_es": "Cuba",
+      "region": "Caribe",
+      "lada": "+53",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "CU-15",
+          "name": "Artemisa",
+          "type": "Province",
+          "streets": [
+            "Calle San Rafael",
+            "Calle Línea",
+            "Calle Real",
+            "Calle Obispo"
+          ]
+        },
+        {
+          "code": "CU-09",
+          "name": "Camagüey",
+          "type": "Province",
+          "streets": [
+            "Calle Real",
+            "Calle Martí",
+            "Avenida 5ta",
+            "Calle 23"
+          ]
+        },
+        {
+          "code": "CU-08",
+          "name": "Ciego de Ávila",
+          "type": "Province",
+          "streets": [
+            "Calle San Rafael",
+            "Calle Real",
+            "Paseo del Prado",
+            "Calle Heredia"
+          ]
+        },
+        {
+          "code": "CU-06",
+          "name": "Cienfuegos",
+          "type": "Province",
+          "streets": [
+            "Calle Martí",
+            "Calle Real",
+            "Avenida 5ta",
+            "Paseo del Prado"
+          ]
+        },
+        {
+          "code": "CU-12",
+          "name": "Granma",
+          "type": "Province",
+          "streets": [
+            "Calle San Rafael",
+            "Calzada de Infanta",
+            "Calle Martí",
+            "Calle Obispo"
+          ]
+        },
+        {
+          "code": "CU-14",
+          "name": "Guantánamo",
+          "type": "Province",
+          "streets": [
+            "Calle Real",
+            "Calzada de Infanta",
+            "Avenida de los Presidentes",
+            "Calle Heredia"
+          ]
+        },
+        {
+          "code": "CU-11",
+          "name": "Holguín",
+          "type": "Province",
+          "streets": [
+            "Calzada de Infanta",
+            "Calle Real",
+            "Calle Neptuno",
+            "Avenida 5ta"
+          ]
+        },
+        {
+          "code": "CU-99",
+          "name": "Isla de la Juventud",
+          "type": "Special municipality",
+          "streets": [
+            "Calle San Rafael",
+            "Calle Real",
+            "Calle Neptuno",
+            "Avenida 5ta"
+          ]
+        },
+        {
+          "code": "CU-03",
+          "name": "La Habana",
+          "type": "Province",
+          "streets": [
+            "Calle San Rafael",
+            "Calzada de Infanta",
+            "Calle Heredia",
+            "Calle Neptuno"
+          ]
+        },
+        {
+          "code": "CU-10",
+          "name": "Las Tunas",
+          "type": "Province",
+          "streets": [
+            "Calle Obispo",
+            "Paseo del Prado",
+            "Calle San Rafael",
+            "Avenida 5ta"
+          ]
+        },
+        {
+          "code": "CU-04",
+          "name": "Matanzas",
+          "type": "Province",
+          "streets": [
+            "Paseo del Prado",
+            "Avenida de los Presidentes",
+            "Avenida 5ta",
+            "Calle Real"
+          ]
+        },
+        {
+          "code": "CU-16",
+          "name": "Mayabeque",
+          "type": "Province",
+          "streets": [
+            "Calle 23",
+            "Calle Línea",
+            "Calle Neptuno",
+            "Calle Obispo"
+          ]
+        },
+        {
+          "code": "CU-01",
+          "name": "Pinar del Río",
+          "type": "Province",
+          "streets": [
+            "Calle Neptuno",
+            "Calle 23",
+            "Calle Heredia",
+            "Calle Obispo"
+          ]
+        },
+        {
+          "code": "CU-07",
+          "name": "Sancti Spíritus",
+          "type": "Province",
+          "streets": [
+            "Avenida de los Presidentes",
+            "Calle Neptuno",
+            "Calle Martí",
+            "Paseo del Prado"
+          ]
+        },
+        {
+          "code": "CU-13",
+          "name": "Santiago de Cuba",
+          "type": "Province",
+          "streets": [
+            "Calzada de Infanta",
+            "Calle San Rafael",
+            "Calle Neptuno",
+            "Calle Línea"
+          ]
+        },
+        {
+          "code": "CU-05",
+          "name": "Villa Clara",
+          "type": "Province",
+          "streets": [
+            "Calle San Rafael",
+            "Calle Neptuno",
+            "Calle 23",
+            "Calzada de Infanta"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "CW",
+      "iso3": "CUW",
+      "name_en": "Curaçao",
+      "name_es": "Curazao",
+      "region": "Caribe",
+      "lada": "+599",
+      "area_codes": [],
+      "states": [
+        {
+          "code": null,
+          "name": "Curaçao",
+          "type": "Territory",
+          "streets": [
+            "Kerkstraat",
+            "Dorpsstraat",
+            "Marktstraat",
+            "Hoofdstraat"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "DM",
+      "iso3": "DMA",
+      "name_en": "Dominica",
+      "name_es": "Dominica",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "767"
+      ],
+      "states": [
+        {
+          "code": "DM-02",
+          "name": "Saint Andrew",
+          "type": "Parish",
+          "streets": [
+            "High Street",
+            "Market Street",
+            "Bay Street",
+            "Queen Street"
+          ]
+        },
+        {
+          "code": "DM-03",
+          "name": "Saint David",
+          "type": "Parish",
+          "streets": [
+            "Bay Street",
+            "Harbour Road",
+            "Church Street",
+            "Market Street"
+          ]
+        },
+        {
+          "code": "DM-04",
+          "name": "Saint George",
+          "type": "Parish",
+          "streets": [
+            "King Street",
+            "Bay Street",
+            "Market Street",
+            "Harbour Road"
+          ]
+        },
+        {
+          "code": "DM-05",
+          "name": "Saint John",
+          "type": "Parish",
+          "streets": [
+            "Harbour Road",
+            "Main Street",
+            "Bay Street",
+            "King Street"
+          ]
+        },
+        {
+          "code": "DM-06",
+          "name": "Saint Joseph",
+          "type": "Parish",
+          "streets": [
+            "Church Street",
+            "Market Street",
+            "Main Street",
+            "High Street"
+          ]
+        },
+        {
+          "code": "DM-07",
+          "name": "Saint Luke",
+          "type": "Parish",
+          "streets": [
+            "Market Street",
+            "High Street",
+            "Church Street",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "DM-08",
+          "name": "Saint Mark",
+          "type": "Parish",
+          "streets": [
+            "King Street",
+            "High Street",
+            "Queen Street",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "DM-09",
+          "name": "Saint Patrick",
+          "type": "Parish",
+          "streets": [
+            "High Street",
+            "Harbour Road",
+            "Bay Street",
+            "Queen Street"
+          ]
+        },
+        {
+          "code": "DM-10",
+          "name": "Saint Paul",
+          "type": "Parish",
+          "streets": [
+            "Church Street",
+            "Market Street",
+            "Harbour Road",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "DM-11",
+          "name": "Saint Peter",
+          "type": "Parish",
+          "streets": [
+            "Main Street",
+            "Market Street",
+            "King Street",
+            "Bay Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "GD",
+      "iso3": "GRD",
+      "name_en": "Grenada",
+      "name_es": "Granada",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "473"
+      ],
+      "states": [
+        {
+          "code": "GD-01",
+          "name": "Saint Andrew",
+          "type": "Parish",
+          "streets": [
+            "Church Street",
+            "Queen Street",
+            "Bay Street",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "GD-02",
+          "name": "Saint David",
+          "type": "Parish",
+          "streets": [
+            "Queen Street",
+            "Market Street",
+            "Bay Street",
+            "High Street"
+          ]
+        },
+        {
+          "code": "GD-03",
+          "name": "Saint George",
+          "type": "Parish",
+          "streets": [
+            "Main Street",
+            "King Street",
+            "Bay Street",
+            "High Street"
+          ]
+        },
+        {
+          "code": "GD-04",
+          "name": "Saint John",
+          "type": "Parish",
+          "streets": [
+            "Harbour Road",
+            "Bay Street",
+            "Queen Street",
+            "High Street"
+          ]
+        },
+        {
+          "code": "GD-05",
+          "name": "Saint Mark",
+          "type": "Parish",
+          "streets": [
+            "Market Street",
+            "Main Street",
+            "High Street",
+            "Harbour Road"
+          ]
+        },
+        {
+          "code": "GD-06",
+          "name": "Saint Patrick",
+          "type": "Parish",
+          "streets": [
+            "Church Street",
+            "Harbour Road",
+            "Bay Street",
+            "Queen Street"
+          ]
+        },
+        {
+          "code": "GD-10",
+          "name": "Southern Grenadine Islands",
+          "type": "Dependency",
+          "streets": [
+            "Church Street",
+            "Harbour Road",
+            "Market Street",
+            "King Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "GP",
+      "iso3": "GLP",
+      "name_en": "Guadeloupe",
+      "name_es": "Guadalupe",
+      "region": "Caribe",
+      "lada": "+590",
+      "area_codes": [],
+      "states": [
+        {
+          "code": null,
+          "name": "Guadeloupe",
+          "type": "Territory",
+          "streets": [
+            "Rue Victor Schoelcher",
+            "Avenue de France",
+            "Rue de la République",
+            "Rue du Commerce"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "HT",
+      "iso3": "HTI",
+      "name_en": "Haiti",
+      "name_es": "Haití",
+      "region": "Caribe",
+      "lada": "+509",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "HT-AR",
+          "name": "Artibonite",
+          "type": "Department",
+          "streets": [
+            "Avenue Martin Luther King",
+            "Rue Lamarre",
+            "Rue Pavée",
+            "Avenue John Brown"
+          ]
+        },
+        {
+          "code": "HT-CE",
+          "name": "Centre",
+          "type": "Department",
+          "streets": [
+            "Rue du Centre",
+            "Rue Lamarre",
+            "Avenue Christophe",
+            "Rue Pavée"
+          ]
+        },
+        {
+          "code": "HT-GA",
+          "name": "Grande’Anse",
+          "type": "Department",
+          "streets": [
+            "Rue Capois",
+            "Boulevard Jean-Jacques Dessalines",
+            "Avenue Christophe",
+            "Rue du Centre"
+          ]
+        },
+        {
+          "code": "HT-NI",
+          "name": "Nippes",
+          "type": "Department",
+          "streets": [
+            "Avenue Christophe",
+            "Rue du Centre",
+            "Rue Lamarre",
+            "Rue Férou"
+          ]
+        },
+        {
+          "code": "HT-ND",
+          "name": "Nord",
+          "type": "Department",
+          "streets": [
+            "Boulevard Jean-Jacques Dessalines",
+            "Avenue Martin Luther King",
+            "Rue du Centre",
+            "Rue Geffrard"
+          ]
+        },
+        {
+          "code": "HT-NE",
+          "name": "Nord-Est",
+          "type": "Department",
+          "streets": [
+            "Avenue Christophe",
+            "Rue Pavée",
+            "Rue Férou",
+            "Rue Capois"
+          ]
+        },
+        {
+          "code": "HT-NO",
+          "name": "Nord-Ouest",
+          "type": "Department",
+          "streets": [
+            "Avenue John Brown",
+            "Rue des Miracles",
+            "Rue Grand'Rue",
+            "Avenue Martin Luther King"
+          ]
+        },
+        {
+          "code": "HT-OU",
+          "name": "Ouest",
+          "type": "Department",
+          "streets": [
+            "Rue Lamarre",
+            "Rue Geffrard",
+            "Rue Capois",
+            "Rue Pavée"
+          ]
+        },
+        {
+          "code": "HT-SD",
+          "name": "Sud",
+          "type": "Department",
+          "streets": [
+            "Rue du Centre",
+            "Rue des Miracles",
+            "Rue Geffrard",
+            "Rue Capois"
+          ]
+        },
+        {
+          "code": "HT-SE",
+          "name": "Sud-Est",
+          "type": "Department",
+          "streets": [
+            "Boulevard Jean-Jacques Dessalines",
+            "Rue Férou",
+            "Rue Lamarre",
+            "Rue Geffrard"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "SX",
+      "iso3": "SXM",
+      "name_en": "Sint Maarten (Dutch part)",
+      "name_es": "Isla de San Martín (zona holandesa)",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "721"
+      ],
+      "states": [
+        {
+          "code": null,
+          "name": "Sint Maarten (Dutch part)",
+          "type": "Territory",
+          "streets": [
+            "Marktstraat",
+            "Hoofdstraat",
+            "Schoolstraat",
+            "Kerkstraat"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "BQ",
+      "iso3": "BES",
+      "name_en": "Bonaire, Sint Eustatius and Saba",
+      "name_es": "Islas BES (Caribe Neerlandés)",
+      "region": "Caribe",
+      "lada": "+599",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "BQ-BO",
+          "name": "Bonaire",
+          "type": "Special municipality",
+          "streets": [
+            "Julianastraat",
+            "Marktstraat",
+            "Dorpsstraat",
+            "Kerkstraat"
+          ]
+        },
+        {
+          "code": "BQ-SA",
+          "name": "Saba",
+          "type": "Special municipality",
+          "streets": [
+            "Kerkstraat",
+            "Hoofdstraat",
+            "Havenstraat",
+            "Schoolstraat"
+          ]
+        },
+        {
+          "code": "BQ-SE",
+          "name": "Sint Eustatius",
+          "type": "Special municipality",
+          "streets": [
+            "Marktstraat",
+            "Julianastraat",
+            "Dorpsstraat",
+            "Hoofdstraat"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "KY",
+      "iso3": "CYM",
+      "name_en": "Cayman Islands",
+      "name_es": "Islas Caimán",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "345"
+      ],
+      "states": [
+        {
+          "code": null,
+          "name": "Cayman Islands",
+          "type": "Territory",
+          "streets": [
+            "Main Street",
+            "King Street",
+            "Bay Street",
+            "Church Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "TC",
+      "iso3": "TCA",
+      "name_en": "Turks and Caicos Islands",
+      "name_es": "Islas Turcas y Caicos",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "649"
+      ],
+      "states": [
+        {
+          "code": null,
+          "name": "Turks and Caicos Islands",
+          "type": "Territory",
+          "streets": [
+            "King Street",
+            "Main Street",
+            "Queen Street",
+            "Market Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "VG",
+      "iso3": "VGB",
+      "name_en": "Virgin Islands, British",
+      "name_es": "Islas Vírgenes, Británicas",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "284"
+      ],
+      "states": [
+        {
+          "code": null,
+          "name": "Virgin Islands, British",
+          "type": "Territory",
+          "streets": [
+            "Church Street",
+            "King Street",
+            "Queen Street",
+            "Market Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "VI",
+      "iso3": "VIR",
+      "name_en": "Virgin Islands, U.S.",
+      "name_es": "Islas Vírgenes, de EEUU.",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "340"
+      ],
+      "states": [
+        {
+          "code": null,
+          "name": "Virgin Islands, U.S.",
+          "type": "Territory",
+          "streets": [
+            "King Street",
+            "Bay Street",
+            "High Street",
+            "Harbour Road"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "JM",
+      "iso3": "JAM",
+      "name_en": "Jamaica",
+      "name_es": "Jamaica",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "876",
+        "658"
+      ],
+      "states": [
+        {
+          "code": "JM-13",
+          "name": "Clarendon",
+          "type": "Parish",
+          "streets": [
+            "Main Street",
+            "Market Street",
+            "Church Street",
+            "King Street"
+          ]
+        },
+        {
+          "code": "JM-09",
+          "name": "Hanover",
+          "type": "Parish",
+          "streets": [
+            "Bay Street",
+            "Main Street",
+            "Queen Street",
+            "High Street"
+          ]
+        },
+        {
+          "code": "JM-01",
+          "name": "Kingston",
+          "type": "Parish",
+          "streets": [
+            "Harbour Road",
+            "Main Street",
+            "Queen Street",
+            "High Street"
+          ]
+        },
+        {
+          "code": "JM-12",
+          "name": "Manchester",
+          "type": "Parish",
+          "streets": [
+            "Market Street",
+            "King Street",
+            "Queen Street",
+            "High Street"
+          ]
+        },
+        {
+          "code": "JM-04",
+          "name": "Portland",
+          "type": "Parish",
+          "streets": [
+            "Queen Street",
+            "High Street",
+            "Main Street",
+            "Market Street"
+          ]
+        },
+        {
+          "code": "JM-02",
+          "name": "Saint Andrew",
+          "type": "Parish",
+          "streets": [
+            "Harbour Road",
+            "Market Street",
+            "King Street",
+            "Bay Street"
+          ]
+        },
+        {
+          "code": "JM-06",
+          "name": "Saint Ann",
+          "type": "Parish",
+          "streets": [
+            "Bay Street",
+            "High Street",
+            "Market Street",
+            "King Street"
+          ]
+        },
+        {
+          "code": "JM-14",
+          "name": "Saint Catherine",
+          "type": "Parish",
+          "streets": [
+            "Harbour Road",
+            "Main Street",
+            "High Street",
+            "King Street"
+          ]
+        },
+        {
+          "code": "JM-11",
+          "name": "Saint Elizabeth",
+          "type": "Parish",
+          "streets": [
+            "High Street",
+            "Market Street",
+            "Harbour Road",
+            "Bay Street"
+          ]
+        },
+        {
+          "code": "JM-08",
+          "name": "Saint James",
+          "type": "Parish",
+          "streets": [
+            "Bay Street",
+            "Church Street",
+            "Market Street",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "JM-05",
+          "name": "Saint Mary",
+          "type": "Parish",
+          "streets": [
+            "King Street",
+            "High Street",
+            "Bay Street",
+            "Market Street"
+          ]
+        },
+        {
+          "code": "JM-03",
+          "name": "Saint Thomas",
+          "type": "Parish",
+          "streets": [
+            "Church Street",
+            "Harbour Road",
+            "High Street",
+            "Market Street"
+          ]
+        },
+        {
+          "code": "JM-07",
+          "name": "Trelawny",
+          "type": "Parish",
+          "streets": [
+            "High Street",
+            "Market Street",
+            "Main Street",
+            "Queen Street"
+          ]
+        },
+        {
+          "code": "JM-10",
+          "name": "Westmoreland",
+          "type": "Parish",
+          "streets": [
+            "King Street",
+            "Bay Street",
+            "Queen Street",
+            "Market Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "MQ",
+      "iso3": "MTQ",
+      "name_en": "Martinique",
+      "name_es": "Martinica",
+      "region": "Caribe",
+      "lada": "+596",
+      "area_codes": [],
+      "states": [
+        {
+          "code": null,
+          "name": "Martinique",
+          "type": "Territory",
+          "streets": [
+            "Rue des Écoles",
+            "Rue de la République",
+            "Rue du Commerce",
+            "Rue Principale"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "MS",
+      "iso3": "MSR",
+      "name_en": "Montserrat",
+      "name_es": "Montserrat",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "664"
+      ],
+      "states": [
+        {
+          "code": null,
+          "name": "Montserrat",
+          "type": "Territory",
+          "streets": [
+            "Main Street",
+            "Harbour Road",
+            "King Street",
+            "Church Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "PR",
+      "iso3": "PRI",
+      "name_en": "Puerto Rico",
+      "name_es": "Puerto Rico",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "787",
+        "939"
+      ],
+      "states": [
+        {
+          "code": null,
+          "name": "Puerto Rico",
+          "type": "Territory",
+          "streets": [
+            "Calle Principal",
+            "Avenida Independencia",
+            "Avenida Central",
+            "Calle Bolívar"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "DO",
+      "iso3": "DOM",
+      "name_en": "Dominican Republic",
+      "name_es": "República Dominicana",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "809",
+        "829",
+        "849"
+      ],
+      "states": [
+        {
+          "code": "DO-33",
+          "name": "Cibao Nordeste",
+          "type": "Region",
+          "streets": [
+            "Av. Duarte",
+            "Av. Winston Churchill",
+            "Av. 27 de Febrero",
+            "Calle Restauración"
+          ]
+        },
+        {
+          "code": "DO-34",
+          "name": "Cibao Noroeste",
+          "type": "Region",
+          "streets": [
+            "Av. John F. Kennedy",
+            "Av. 27 de Febrero",
+            "Calle Restauración",
+            "Calle Padre Billini"
+          ]
+        },
+        {
+          "code": "DO-35",
+          "name": "Cibao Norte",
+          "type": "Region",
+          "streets": [
+            "Calle Restauración",
+            "Calle Sánchez",
+            "Av. 27 de Febrero",
+            "Av. Máximo Gómez"
+          ]
+        },
+        {
+          "code": "DO-36",
+          "name": "Cibao Sur",
+          "type": "Region",
+          "streets": [
+            "Calle Sánchez",
+            "Av. Máximo Gómez",
+            "Av. Abraham Lincoln",
+            "Av. 27 de Febrero"
+          ]
+        },
+        {
+          "code": "DO-37",
+          "name": "El Valle",
+          "type": "Region",
+          "streets": [
+            "Av. 27 de Febrero",
+            "Av. Duarte",
+            "Calle Sánchez",
+            "Av. Abraham Lincoln"
+          ]
+        },
+        {
+          "code": "DO-38",
+          "name": "Enriquillo",
+          "type": "Region",
+          "streets": [
+            "Av. Winston Churchill",
+            "Av. Abraham Lincoln",
+            "Calle Mella",
+            "Av. Máximo Gómez"
+          ]
+        },
+        {
+          "code": "DO-39",
+          "name": "Higuamo",
+          "type": "Region",
+          "streets": [
+            "Calle El Conde",
+            "Av. John F. Kennedy",
+            "Av. Abraham Lincoln",
+            "Calle Padre Billini"
+          ]
+        },
+        {
+          "code": "DO-40",
+          "name": "Ozama",
+          "type": "Region",
+          "streets": [
+            "Av. Independencia",
+            "Calle Sánchez",
+            "Calle Restauración",
+            "Av. Winston Churchill"
+          ]
+        },
+        {
+          "code": "DO-41",
+          "name": "Valdesia",
+          "type": "Region",
+          "streets": [
+            "Calle Restauración",
+            "Calle Padre Billini",
+            "Av. 27 de Febrero",
+            "Av. Independencia"
+          ]
+        },
+        {
+          "code": "DO-42",
+          "name": "Yuma",
+          "type": "Region",
+          "streets": [
+            "Calle Sánchez",
+            "Av. John F. Kennedy",
+            "Av. Duarte",
+            "Av. Máximo Gómez"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "BL",
+      "iso3": "BLM",
+      "name_en": "Saint Barthélemy",
+      "name_es": "San Bartolomé",
+      "region": "Caribe",
+      "lada": "+590",
+      "area_codes": [],
+      "states": [
+        {
+          "code": null,
+          "name": "Saint Barthélemy",
+          "type": "Territory",
+          "streets": [
+            "Rue Principale",
+            "Rue de la République",
+            "Rue des Écoles",
+            "Rue de la Liberté"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "KN",
+      "iso3": "KNA",
+      "name_en": "Saint Kitts and Nevis",
+      "name_es": "San Cristóbal y Nieves",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "869"
+      ],
+      "states": [
+        {
+          "code": "KN-N",
+          "name": "Nevis",
+          "type": "State",
+          "streets": [
+            "Church Street",
+            "King Street",
+            "Main Street",
+            "High Street"
+          ]
+        },
+        {
+          "code": "KN-K",
+          "name": "Saint Kitts",
+          "type": "State",
+          "streets": [
+            "Market Street",
+            "Bay Street",
+            "High Street",
+            "Harbour Road"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "MF",
+      "iso3": "MAF",
+      "name_en": "Saint Martin (French part)",
+      "name_es": "San Martín (zona francesa)",
+      "region": "Caribe",
+      "lada": "+590",
+      "area_codes": [],
+      "states": [
+        {
+          "code": null,
+          "name": "Saint Martin (French part)",
+          "type": "Territory",
+          "streets": [
+            "Rue Victor Schoelcher",
+            "Rue Principale",
+            "Rue du Commerce",
+            "Boulevard du Général de Gaulle"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "VC",
+      "iso3": "VCT",
+      "name_en": "Saint Vincent and the Grenadines",
+      "name_es": "San Vicente y las Granadinas",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "784"
+      ],
+      "states": [
+        {
+          "code": "VC-01",
+          "name": "Charlotte",
+          "type": "Parish",
+          "streets": [
+            "High Street",
+            "Harbour Road",
+            "Church Street",
+            "Queen Street"
+          ]
+        },
+        {
+          "code": "VC-06",
+          "name": "Grenadines",
+          "type": "Parish",
+          "streets": [
+            "Harbour Road",
+            "King Street",
+            "Main Street",
+            "High Street"
+          ]
+        },
+        {
+          "code": "VC-02",
+          "name": "Saint Andrew",
+          "type": "Parish",
+          "streets": [
+            "Queen Street",
+            "Market Street",
+            "High Street",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "VC-03",
+          "name": "Saint David",
+          "type": "Parish",
+          "streets": [
+            "Queen Street",
+            "Church Street",
+            "High Street",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "VC-04",
+          "name": "Saint George",
+          "type": "Parish",
+          "streets": [
+            "Church Street",
+            "Harbour Road",
+            "King Street",
+            "Market Street"
+          ]
+        },
+        {
+          "code": "VC-05",
+          "name": "Saint Patrick",
+          "type": "Parish",
+          "streets": [
+            "Harbour Road",
+            "Main Street",
+            "Market Street",
+            "Bay Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "LC",
+      "iso3": "LCA",
+      "name_en": "Saint Lucia",
+      "name_es": "Santa Lucía",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "758"
+      ],
+      "states": [
+        {
+          "code": "LC-01",
+          "name": "Anse la Raye",
+          "type": "District",
+          "streets": [
+            "King Street",
+            "Market Street",
+            "Harbour Road",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "LC-12",
+          "name": "Canaries",
+          "type": "District",
+          "streets": [
+            "Bay Street",
+            "King Street",
+            "Main Street",
+            "Market Street"
+          ]
+        },
+        {
+          "code": "LC-02",
+          "name": "Castries",
+          "type": "District",
+          "streets": [
+            "Harbour Road",
+            "King Street",
+            "Main Street",
+            "Church Street"
+          ]
+        },
+        {
+          "code": "LC-03",
+          "name": "Choiseul",
+          "type": "District",
+          "streets": [
+            "Main Street",
+            "Queen Street",
+            "Harbour Road",
+            "Church Street"
+          ]
+        },
+        {
+          "code": "LC-05",
+          "name": "Dennery",
+          "type": "District",
+          "streets": [
+            "Church Street",
+            "High Street",
+            "Market Street",
+            "Harbour Road"
+          ]
+        },
+        {
+          "code": "LC-06",
+          "name": "Gros Islet",
+          "type": "District",
+          "streets": [
+            "Harbour Road",
+            "Church Street",
+            "Market Street",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "LC-07",
+          "name": "Laborie",
+          "type": "District",
+          "streets": [
+            "Church Street",
+            "High Street",
+            "Main Street",
+            "Market Street"
+          ]
+        },
+        {
+          "code": "LC-08",
+          "name": "Micoud",
+          "type": "District",
+          "streets": [
+            "Main Street",
+            "Market Street",
+            "King Street",
+            "Church Street"
+          ]
+        },
+        {
+          "code": "LC-10",
+          "name": "Soufrière",
+          "type": "District",
+          "streets": [
+            "Bay Street",
+            "Market Street",
+            "High Street",
+            "King Street"
+          ]
+        },
+        {
+          "code": "LC-11",
+          "name": "Vieux Fort",
+          "type": "District",
+          "streets": [
+            "King Street",
+            "Bay Street",
+            "Market Street",
+            "Main Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "TT",
+      "iso3": "TTO",
+      "name_en": "Trinidad and Tobago",
+      "name_es": "Trinidad y Tobago",
+      "region": "Caribe",
+      "lada": "+1",
+      "area_codes": [
+        "868"
+      ],
+      "states": [
+        {
+          "code": "TT-ARI",
+          "name": "Arima",
+          "type": "Borough",
+          "streets": [
+            "Market Street",
+            "Harbour Road",
+            "King Street",
+            "Church Street"
+          ]
+        },
+        {
+          "code": "TT-CHA",
+          "name": "Chaguanas",
+          "type": "Borough",
+          "streets": [
+            "High Street",
+            "Harbour Road",
+            "Church Street",
+            "Market Street"
+          ]
+        },
+        {
+          "code": "TT-CTT",
+          "name": "Couva-Tabaquite-Talparo",
+          "type": "Region",
+          "streets": [
+            "Market Street",
+            "Queen Street",
+            "Bay Street",
+            "High Street"
+          ]
+        },
+        {
+          "code": "TT-DMN",
+          "name": "Diego Martin",
+          "type": "Region",
+          "streets": [
+            "Main Street",
+            "Harbour Road",
+            "Queen Street",
+            "Bay Street"
+          ]
+        },
+        {
+          "code": "TT-MRC",
+          "name": "Mayaro-Rio Claro",
+          "type": "Region",
+          "streets": [
+            "Church Street",
+            "High Street",
+            "Main Street",
+            "Market Street"
+          ]
+        },
+        {
+          "code": "TT-PED",
+          "name": "Penal-Debe",
+          "type": "Region",
+          "streets": [
+            "Market Street",
+            "Main Street",
+            "Bay Street",
+            "Queen Street"
+          ]
+        },
+        {
+          "code": "TT-PTF",
+          "name": "Point Fortin",
+          "type": "Borough",
+          "streets": [
+            "Church Street",
+            "Bay Street",
+            "King Street",
+            "High Street"
+          ]
+        },
+        {
+          "code": "TT-POS",
+          "name": "Port of Spain",
+          "type": "City",
+          "streets": [
+            "Bay Street",
+            "King Street",
+            "Queen Street",
+            "High Street"
+          ]
+        },
+        {
+          "code": "TT-PRT",
+          "name": "Princes Town",
+          "type": "Region",
+          "streets": [
+            "Queen Street",
+            "Harbour Road",
+            "Bay Street",
+            "Market Street"
+          ]
+        },
+        {
+          "code": "TT-SFO",
+          "name": "San Fernando",
+          "type": "City",
+          "streets": [
+            "King Street",
+            "Queen Street",
+            "Main Street",
+            "Harbour Road"
+          ]
+        },
+        {
+          "code": "TT-SJL",
+          "name": "San Juan-Laventille",
+          "type": "Region",
+          "streets": [
+            "Queen Street",
+            "King Street",
+            "Church Street",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "TT-SGE",
+          "name": "Sangre Grande",
+          "type": "Region",
+          "streets": [
+            "Market Street",
+            "Main Street",
+            "Queen Street",
+            "Bay Street"
+          ]
+        },
+        {
+          "code": "TT-SIP",
+          "name": "Siparia",
+          "type": "Region",
+          "streets": [
+            "Harbour Road",
+            "Main Street",
+            "King Street",
+            "Bay Street"
+          ]
+        },
+        {
+          "code": "TT-TOB",
+          "name": "Tobago",
+          "type": "Ward",
+          "streets": [
+            "High Street",
+            "Bay Street",
+            "King Street",
+            "Queen Street"
+          ]
+        },
+        {
+          "code": "TT-TUP",
+          "name": "Tunapuna-Piarco",
+          "type": "Region",
+          "streets": [
+            "Market Street",
+            "High Street",
+            "Queen Street",
+            "Bay Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "BZ",
+      "iso3": "BLZ",
+      "name_en": "Belize",
+      "name_es": "Belice",
+      "region": "Centroamérica",
+      "lada": "+501",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "BZ-BZ",
+          "name": "Belize",
+          "type": "District",
+          "streets": [
+            "Bay Street",
+            "Main Street",
+            "King Street",
+            "Harbour Road"
+          ]
+        },
+        {
+          "code": "BZ-CY",
+          "name": "Cayo",
+          "type": "District",
+          "streets": [
+            "Church Street",
+            "King Street",
+            "Main Street",
+            "Queen Street"
+          ]
+        },
+        {
+          "code": "BZ-CZL",
+          "name": "Corozal",
+          "type": "District",
+          "streets": [
+            "Harbour Road",
+            "Main Street",
+            "High Street",
+            "Queen Street"
+          ]
+        },
+        {
+          "code": "BZ-OW",
+          "name": "Orange Walk",
+          "type": "District",
+          "streets": [
+            "Main Street",
+            "High Street",
+            "Market Street",
+            "King Street"
+          ]
+        },
+        {
+          "code": "BZ-SC",
+          "name": "Stann Creek",
+          "type": "District",
+          "streets": [
+            "Church Street",
+            "Queen Street",
+            "Main Street",
+            "Market Street"
+          ]
+        },
+        {
+          "code": "BZ-TOL",
+          "name": "Toledo",
+          "type": "District",
+          "streets": [
+            "Bay Street",
+            "King Street",
+            "Queen Street",
+            "Church Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "CR",
+      "iso3": "CRI",
+      "name_en": "Costa Rica",
+      "name_es": "Costa Rica",
+      "region": "Centroamérica",
+      "lada": "+506",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "CR-A",
+          "name": "Alajuela",
+          "type": "Province",
+          "streets": [
+            "Calle del Comercio",
+            "Ruta 27",
+            "Avenida 10",
+            "Calle Blancos"
+          ]
+        },
+        {
+          "code": "CR-C",
+          "name": "Cartago",
+          "type": "Province",
+          "streets": [
+            "Avenida 2",
+            "Calle 5",
+            "Avenida Escazú",
+            "Ruta 27"
+          ]
+        },
+        {
+          "code": "CR-G",
+          "name": "Guanacaste",
+          "type": "Province",
+          "streets": [
+            "Avenida Escazú",
+            "Calle Blancos",
+            "Avenida Central",
+            "Avenida 2"
+          ]
+        },
+        {
+          "code": "CR-H",
+          "name": "Heredia",
+          "type": "Province",
+          "streets": [
+            "Avenida 2",
+            "Calle Blancos",
+            "Avenida Segunda",
+            "Avenida 10"
+          ]
+        },
+        {
+          "code": "CR-L",
+          "name": "Limón",
+          "type": "Province",
+          "streets": [
+            "Paseo Colón",
+            "Avenida Segunda",
+            "Avenida Escazú",
+            "Calle del Comercio"
+          ]
+        },
+        {
+          "code": "CR-P",
+          "name": "Puntarenas",
+          "type": "Province",
+          "streets": [
+            "Avenida 2",
+            "Calle del Comercio",
+            "Calle 2",
+            "Avenida 10"
+          ]
+        },
+        {
+          "code": "CR-SJ",
+          "name": "San José",
+          "type": "Province",
+          "streets": [
+            "Avenida 10",
+            "Ruta 27",
+            "Calle Real",
+            "Avenida Escazú"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "SV",
+      "iso3": "SLV",
+      "name_en": "El Salvador",
+      "name_es": "El Salvador",
+      "region": "Centroamérica",
+      "lada": "+503",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "SV-AH",
+          "name": "Ahuachapán",
+          "type": "Department",
+          "streets": [
+            "Boulevard de Los Héroes",
+            "Calle Constitución",
+            "Calle Mediterráneo",
+            "Avenida Independencia"
+          ]
+        },
+        {
+          "code": "SV-CA",
+          "name": "Cabañas",
+          "type": "Department",
+          "streets": [
+            "Avenida Masferrer",
+            "Calle Delgado",
+            "Paseo General Escalón",
+            "Calle Rubén Darío"
+          ]
+        },
+        {
+          "code": "SV-CH",
+          "name": "Chalatenango",
+          "type": "Department",
+          "streets": [
+            "Paseo General Escalón",
+            "Alameda Roosevelt",
+            "Calle Constitución",
+            "Calle Delgado"
+          ]
+        },
+        {
+          "code": "SV-CU",
+          "name": "Cuscatlán",
+          "type": "Department",
+          "streets": [
+            "Calle Delgado",
+            "Avenida Masferrer",
+            "Calle Arce",
+            "Alameda Roosevelt"
+          ]
+        },
+        {
+          "code": "SV-LI",
+          "name": "La Libertad",
+          "type": "Department",
+          "streets": [
+            "Calle Arce",
+            "Avenida Masferrer",
+            "Paseo General Escalón",
+            "Avenida Cuscatlán"
+          ]
+        },
+        {
+          "code": "SV-PA",
+          "name": "La Paz",
+          "type": "Department",
+          "streets": [
+            "Avenida Independencia",
+            "Calle Delgado",
+            "Calle Constitución",
+            "Calle Arce"
+          ]
+        },
+        {
+          "code": "SV-UN",
+          "name": "La Unión",
+          "type": "Department",
+          "streets": [
+            "Calle Arce",
+            "Avenida Independencia",
+            "Paseo General Escalón",
+            "Avenida Masferrer"
+          ]
+        },
+        {
+          "code": "SV-MO",
+          "name": "Morazán",
+          "type": "Department",
+          "streets": [
+            "Calle Arce",
+            "Calle Rubén Darío",
+            "Avenida Olímpica",
+            "Boulevard de Los Héroes"
+          ]
+        },
+        {
+          "code": "SV-SM",
+          "name": "San Miguel",
+          "type": "Department",
+          "streets": [
+            "Calle Delgado",
+            "Avenida Masferrer",
+            "Alameda Roosevelt",
+            "Boulevard de Los Héroes"
+          ]
+        },
+        {
+          "code": "SV-SS",
+          "name": "San Salvador",
+          "type": "Department",
+          "streets": [
+            "Paseo General Escalón",
+            "Calle Mediterráneo",
+            "Boulevard de Los Héroes",
+            "Calle Constitución"
+          ]
+        },
+        {
+          "code": "SV-SV",
+          "name": "San Vicente",
+          "type": "Department",
+          "streets": [
+            "Paseo General Escalón",
+            "Calle Mediterráneo",
+            "Calle Arce",
+            "Avenida Cuscatlán"
+          ]
+        },
+        {
+          "code": "SV-SA",
+          "name": "Santa Ana",
+          "type": "Department",
+          "streets": [
+            "Calle Rubén Darío",
+            "Boulevard de Los Héroes",
+            "Calle Mediterráneo",
+            "Avenida Masferrer"
+          ]
+        },
+        {
+          "code": "SV-SO",
+          "name": "Sonsonate",
+          "type": "Department",
+          "streets": [
+            "Avenida Masferrer",
+            "Calle Mediterráneo",
+            "Avenida Cuscatlán",
+            "Avenida Independencia"
+          ]
+        },
+        {
+          "code": "SV-US",
+          "name": "Usulután",
+          "type": "Department",
+          "streets": [
+            "Avenida Independencia",
+            "Avenida Masferrer",
+            "Boulevard de Los Héroes",
+            "Paseo General Escalón"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "GT",
+      "iso3": "GTM",
+      "name_en": "Guatemala",
+      "name_es": "Guatemala",
+      "region": "Centroamérica",
+      "lada": "+502",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "GT-16",
+          "name": "Alta Verapaz",
+          "type": "Department",
+          "streets": [
+            "Avenida Las Américas",
+            "5a Avenida",
+            "6a Avenida",
+            "12 Calle"
+          ]
+        },
+        {
+          "code": "GT-15",
+          "name": "Baja Verapaz",
+          "type": "Department",
+          "streets": [
+            "Calle Real",
+            "Avenida Petapa",
+            "12 Calle",
+            "3a Calle"
+          ]
+        },
+        {
+          "code": "GT-04",
+          "name": "Chimaltenango",
+          "type": "Department",
+          "streets": [
+            "12 Calle",
+            "Avenida Las Américas",
+            "6a Avenida",
+            "Calzada Roosevelt"
+          ]
+        },
+        {
+          "code": "GT-20",
+          "name": "Chiquimula",
+          "type": "Department",
+          "streets": [
+            "5a Avenida",
+            "Avenida Las Américas",
+            "7a Avenida",
+            "Avenida La Reforma"
+          ]
+        },
+        {
+          "code": "GT-02",
+          "name": "El Progreso",
+          "type": "Department",
+          "streets": [
+            "Calzada Roosevelt",
+            "Calle Real",
+            "3a Calle",
+            "7a Avenida"
+          ]
+        },
+        {
+          "code": "GT-05",
+          "name": "Escuintla",
+          "type": "Department",
+          "streets": [
+            "Boulevard Los Próceres",
+            "4a Calle",
+            "Calzada Roosevelt",
+            "Calle Real"
+          ]
+        },
+        {
+          "code": "GT-01",
+          "name": "Guatemala",
+          "type": "Department",
+          "streets": [
+            "4a Calle",
+            "Avenida Las Américas",
+            "6a Avenida",
+            "Calle Real"
+          ]
+        },
+        {
+          "code": "GT-13",
+          "name": "Huehuetenango",
+          "type": "Department",
+          "streets": [
+            "5a Avenida",
+            "4a Calle",
+            "Avenida Petapa",
+            "Calle Real"
+          ]
+        },
+        {
+          "code": "GT-18",
+          "name": "Izabal",
+          "type": "Department",
+          "streets": [
+            "6a Avenida",
+            "Avenida Petapa",
+            "4a Calle",
+            "Boulevard Los Próceres"
+          ]
+        },
+        {
+          "code": "GT-21",
+          "name": "Jalapa",
+          "type": "Department",
+          "streets": [
+            "6a Avenida",
+            "7a Avenida",
+            "4a Calle",
+            "Avenida Petapa"
+          ]
+        },
+        {
+          "code": "GT-22",
+          "name": "Jutiapa",
+          "type": "Department",
+          "streets": [
+            "3a Calle",
+            "Calle Real",
+            "Avenida Petapa",
+            "4a Calle"
+          ]
+        },
+        {
+          "code": "GT-17",
+          "name": "Petén",
+          "type": "Department",
+          "streets": [
+            "5a Avenida",
+            "Avenida Las Américas",
+            "Boulevard Los Próceres",
+            "Calzada Roosevelt"
+          ]
+        },
+        {
+          "code": "GT-09",
+          "name": "Quetzaltenango",
+          "type": "Department",
+          "streets": [
+            "Avenida Las Américas",
+            "3a Calle",
+            "Avenida Petapa",
+            "6a Avenida"
+          ]
+        },
+        {
+          "code": "GT-14",
+          "name": "Quiché",
+          "type": "Department",
+          "streets": [
+            "Avenida Las Américas",
+            "Avenida Petapa",
+            "4a Calle",
+            "Boulevard Los Próceres"
+          ]
+        },
+        {
+          "code": "GT-11",
+          "name": "Retalhuleu",
+          "type": "Department",
+          "streets": [
+            "Calzada Roosevelt",
+            "5a Avenida",
+            "7a Avenida",
+            "4a Calle"
+          ]
+        },
+        {
+          "code": "GT-03",
+          "name": "Sacatepéquez",
+          "type": "Department",
+          "streets": [
+            "Avenida Petapa",
+            "Boulevard Los Próceres",
+            "6a Avenida",
+            "7a Avenida"
+          ]
+        },
+        {
+          "code": "GT-12",
+          "name": "San Marcos",
+          "type": "Department",
+          "streets": [
+            "Calzada Roosevelt",
+            "Avenida Petapa",
+            "12 Calle",
+            "6a Avenida"
+          ]
+        },
+        {
+          "code": "GT-06",
+          "name": "Santa Rosa",
+          "type": "Department",
+          "streets": [
+            "5a Avenida",
+            "Calzada Roosevelt",
+            "3a Calle",
+            "Avenida Petapa"
+          ]
+        },
+        {
+          "code": "GT-07",
+          "name": "Sololá",
+          "type": "Department",
+          "streets": [
+            "4a Calle",
+            "Calzada Roosevelt",
+            "5a Avenida",
+            "Avenida Petapa"
+          ]
+        },
+        {
+          "code": "GT-10",
+          "name": "Suchitepéquez",
+          "type": "Department",
+          "streets": [
+            "Avenida Las Américas",
+            "3a Calle",
+            "Avenida Petapa",
+            "Calzada Roosevelt"
+          ]
+        },
+        {
+          "code": "GT-08",
+          "name": "Totonicapán",
+          "type": "Department",
+          "streets": [
+            "Calzada Roosevelt",
+            "5a Avenida",
+            "Calle Real",
+            "3a Calle"
+          ]
+        },
+        {
+          "code": "GT-19",
+          "name": "Zacapa",
+          "type": "Department",
+          "streets": [
+            "Avenida La Reforma",
+            "12 Calle",
+            "Calle Real",
+            "Boulevard Los Próceres"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "HN",
+      "iso3": "HND",
+      "name_en": "Honduras",
+      "name_es": "Honduras",
+      "region": "Centroamérica",
+      "lada": "+504",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "HN-AT",
+          "name": "Atlántida",
+          "type": "Department",
+          "streets": [
+            "Calle del Comercio",
+            "Calle Real",
+            "Boulevard Morazán",
+            "Boulevard Suyapa"
+          ]
+        },
+        {
+          "code": "HN-CH",
+          "name": "Choluteca",
+          "type": "Department",
+          "streets": [
+            "Boulevard Morazán",
+            "Calle Principal",
+            "Boulevard Centroamérica",
+            "Calle Real"
+          ]
+        },
+        {
+          "code": "HN-CL",
+          "name": "Colón",
+          "type": "Department",
+          "streets": [
+            "Calle Real",
+            "Avenida La Paz",
+            "Boulevard Morazán",
+            "Boulevard Centroamérica"
+          ]
+        },
+        {
+          "code": "HN-CM",
+          "name": "Comayagua",
+          "type": "Department",
+          "streets": [
+            "Avenida San Isidro",
+            "Boulevard Centroamérica",
+            "Calle del Comercio",
+            "Calle Principal"
+          ]
+        },
+        {
+          "code": "HN-CP",
+          "name": "Copán",
+          "type": "Department",
+          "streets": [
+            "Boulevard Centroamérica",
+            "Avenida La Paz",
+            "Avenida Juan Gutiérrez",
+            "Boulevard Suyapa"
+          ]
+        },
+        {
+          "code": "HN-CR",
+          "name": "Cortés",
+          "type": "Department",
+          "streets": [
+            "Avenida San Isidro",
+            "Calle Principal",
+            "Boulevard Morazán",
+            "Avenida La Paz"
+          ]
+        },
+        {
+          "code": "HN-EP",
+          "name": "El Paraíso",
+          "type": "Department",
+          "streets": [
+            "Calle del Comercio",
+            "Avenida Circunvalación",
+            "Avenida Cervantes",
+            "Avenida Juan Gutiérrez"
+          ]
+        },
+        {
+          "code": "HN-FM",
+          "name": "Francisco Morazán",
+          "type": "Department",
+          "streets": [
+            "Avenida Cervantes",
+            "Avenida La Paz",
+            "Avenida Circunvalación",
+            "Calle Principal"
+          ]
+        },
+        {
+          "code": "HN-GD",
+          "name": "Gracias a Dios",
+          "type": "Department",
+          "streets": [
+            "Boulevard Centroamérica",
+            "Calle del Comercio",
+            "Calle Real",
+            "Boulevard Suyapa"
+          ]
+        },
+        {
+          "code": "HN-IN",
+          "name": "Intibucá",
+          "type": "Department",
+          "streets": [
+            "Boulevard Morazán",
+            "Boulevard Suyapa",
+            "Calle del Comercio",
+            "Avenida Circunvalación"
+          ]
+        },
+        {
+          "code": "HN-IB",
+          "name": "Islas de la Bahía",
+          "type": "Department",
+          "streets": [
+            "Avenida Juan Gutiérrez",
+            "Boulevard Centroamérica",
+            "Calle Principal",
+            "Avenida Circunvalación"
+          ]
+        },
+        {
+          "code": "HN-LP",
+          "name": "La Paz",
+          "type": "Department",
+          "streets": [
+            "Avenida San Isidro",
+            "Calle del Comercio",
+            "Boulevard Centroamérica",
+            "Avenida Circunvalación"
+          ]
+        },
+        {
+          "code": "HN-LE",
+          "name": "Lempira",
+          "type": "Department",
+          "streets": [
+            "Avenida San Isidro",
+            "Calle Principal",
+            "Calle Real",
+            "Avenida Juan Gutiérrez"
+          ]
+        },
+        {
+          "code": "HN-OC",
+          "name": "Ocotepeque",
+          "type": "Department",
+          "streets": [
+            "Boulevard Centroamérica",
+            "Avenida Cervantes",
+            "Boulevard Morazán",
+            "Avenida Juan Gutiérrez"
+          ]
+        },
+        {
+          "code": "HN-OL",
+          "name": "Olancho",
+          "type": "Department",
+          "streets": [
+            "Calle Principal",
+            "Avenida Circunvalación",
+            "Avenida La Paz",
+            "Boulevard Suyapa"
+          ]
+        },
+        {
+          "code": "HN-SB",
+          "name": "Santa Bárbara",
+          "type": "Department",
+          "streets": [
+            "Avenida San Isidro",
+            "Calle Real",
+            "Boulevard Morazán",
+            "Calle del Comercio"
+          ]
+        },
+        {
+          "code": "HN-VA",
+          "name": "Valle",
+          "type": "Department",
+          "streets": [
+            "Boulevard Suyapa",
+            "Avenida La Paz",
+            "Avenida San Isidro",
+            "Boulevard Centroamérica"
+          ]
+        },
+        {
+          "code": "HN-YO",
+          "name": "Yoro",
+          "type": "Department",
+          "streets": [
+            "Avenida Circunvalación",
+            "Avenida Cervantes",
+            "Avenida San Isidro",
+            "Calle Principal"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "NI",
+      "iso3": "NIC",
+      "name_en": "Nicaragua",
+      "name_es": "Nicaragua",
+      "region": "Centroamérica",
+      "lada": "+505",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "NI-BO",
+          "name": "Boaco",
+          "type": "Department",
+          "streets": [
+            "Calle La Calzada",
+            "Camino de Oriente",
+            "Pista Juan Pablo II",
+            "Calle Real"
+          ]
+        },
+        {
+          "code": "NI-CA",
+          "name": "Carazo",
+          "type": "Department",
+          "streets": [
+            "Calle Xolotlán",
+            "Calle Real",
+            "Camino de Oriente",
+            "Avenida Universitaria"
+          ]
+        },
+        {
+          "code": "NI-CI",
+          "name": "Chinandega",
+          "type": "Department",
+          "streets": [
+            "Camino de Oriente",
+            "Calle Real",
+            "Pista Juan Pablo II",
+            "Avenida Universitaria"
+          ]
+        },
+        {
+          "code": "NI-CO",
+          "name": "Chontales",
+          "type": "Department",
+          "streets": [
+            "Pista Juan Pablo II",
+            "Avenida Bolívar",
+            "Carretera Masaya",
+            "Avenida Universitaria"
+          ]
+        },
+        {
+          "code": "NI-AN",
+          "name": "Costa Caribe Norte",
+          "type": "Autonomous region",
+          "streets": [
+            "Avenida Universitaria",
+            "Carretera Masaya",
+            "Camino de Oriente",
+            "Calle Atravesada"
+          ]
+        },
+        {
+          "code": "NI-AS",
+          "name": "Costa Caribe Sur",
+          "type": "Autonomous region",
+          "streets": [
+            "Calle Real",
+            "Calle Atravesada",
+            "Pista Juan Pablo II",
+            "Avenida Central"
+          ]
+        },
+        {
+          "code": "NI-ES",
+          "name": "Estelí",
+          "type": "Department",
+          "streets": [
+            "Calle Atravesada",
+            "Avenida Williams Romero",
+            "Camino de Oriente",
+            "Avenida Central"
+          ]
+        },
+        {
+          "code": "NI-GR",
+          "name": "Granada",
+          "type": "Department",
+          "streets": [
+            "Calle La Calzada",
+            "Avenida Bolívar",
+            "Pista Juan Pablo II",
+            "Calle Real"
+          ]
+        },
+        {
+          "code": "NI-JI",
+          "name": "Jinotega",
+          "type": "Department",
+          "streets": [
+            "Calle La Calzada",
+            "Calle El Triunfo",
+            "Carretera Masaya",
+            "Calle Atravesada"
+          ]
+        },
+        {
+          "code": "NI-LE",
+          "name": "León",
+          "type": "Department",
+          "streets": [
+            "Calle Real",
+            "Calle La Calzada",
+            "Carretera Masaya",
+            "Camino de Oriente"
+          ]
+        },
+        {
+          "code": "NI-MD",
+          "name": "Madriz",
+          "type": "Department",
+          "streets": [
+            "Calle El Triunfo",
+            "Carretera Masaya",
+            "Avenida Central",
+            "Camino de Oriente"
+          ]
+        },
+        {
+          "code": "NI-MN",
+          "name": "Managua",
+          "type": "Department",
+          "streets": [
+            "Avenida Central",
+            "Calle El Triunfo",
+            "Calle Atravesada",
+            "Avenida Bolívar"
+          ]
+        },
+        {
+          "code": "NI-MS",
+          "name": "Masaya",
+          "type": "Department",
+          "streets": [
+            "Calle Atravesada",
+            "Pista Juan Pablo II",
+            "Calle La Calzada",
+            "Calle Xolotlán"
+          ]
+        },
+        {
+          "code": "NI-MT",
+          "name": "Matagalpa",
+          "type": "Department",
+          "streets": [
+            "Avenida Central",
+            "Calle Xolotlán",
+            "Pista Juan Pablo II",
+            "Avenida Universitaria"
+          ]
+        },
+        {
+          "code": "NI-NS",
+          "name": "Nueva Segovia",
+          "type": "Department",
+          "streets": [
+            "Carretera Masaya",
+            "Avenida Williams Romero",
+            "Calle Xolotlán",
+            "Calle Atravesada"
+          ]
+        },
+        {
+          "code": "NI-RI",
+          "name": "Rivas",
+          "type": "Department",
+          "streets": [
+            "Calle Atravesada",
+            "Camino de Oriente",
+            "Carretera Masaya",
+            "Calle Real"
+          ]
+        },
+        {
+          "code": "NI-SJ",
+          "name": "Río San Juan",
+          "type": "Department",
+          "streets": [
+            "Calle Atravesada",
+            "Calle Xolotlán",
+            "Avenida Williams Romero",
+            "Camino de Oriente"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "PA",
+      "iso3": "PAN",
+      "name_en": "Panama",
+      "name_es": "Panamá",
+      "region": "Centroamérica",
+      "lada": "+507",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "PA-1",
+          "name": "Bocas del Toro",
+          "type": "Province",
+          "streets": [
+            "Avenida Balboa",
+            "Calle 50",
+            "Avenida Ricardo J. Alfaro",
+            "Avenida Perú"
+          ]
+        },
+        {
+          "code": "PA-4",
+          "name": "Chiriquí",
+          "type": "Province",
+          "streets": [
+            "Avenida Central",
+            "Avenida Balboa",
+            "Avenida Justo Arosemena",
+            "Avenida Perú"
+          ]
+        },
+        {
+          "code": "PA-2",
+          "name": "Coclé",
+          "type": "Province",
+          "streets": [
+            "Avenida Perú",
+            "Avenida Balboa",
+            "Calle 12 de Octubre",
+            "Avenida Justo Arosemena"
+          ]
+        },
+        {
+          "code": "PA-3",
+          "name": "Colón",
+          "type": "Province",
+          "streets": [
+            "Calle 50",
+            "Avenida Central",
+            "Vía Argentina",
+            "Calle 12 de Octubre"
+          ]
+        },
+        {
+          "code": "PA-5",
+          "name": "Darién",
+          "type": "Province",
+          "streets": [
+            "Vía España",
+            "Calle 12 de Octubre",
+            "Avenida Central",
+            "Calle 50"
+          ]
+        },
+        {
+          "code": "PA-EM",
+          "name": "Emberá",
+          "type": "Indigenous region",
+          "streets": [
+            "Vía Porras",
+            "Avenida Justo Arosemena",
+            "Calle 12 de Octubre",
+            "Avenida Perú"
+          ]
+        },
+        {
+          "code": "PA-KY",
+          "name": "Guna Yala",
+          "type": "Indigenous region",
+          "streets": [
+            "Avenida Central",
+            "Vía Porras",
+            "Avenida Ricardo J. Alfaro",
+            "Calle 12 de Octubre"
+          ]
+        },
+        {
+          "code": "PA-6",
+          "name": "Herrera",
+          "type": "Province",
+          "streets": [
+            "Avenida Justo Arosemena",
+            "Vía Porras",
+            "Avenida Ricardo J. Alfaro",
+            "Vía España"
+          ]
+        },
+        {
+          "code": "PA-7",
+          "name": "Los Santos",
+          "type": "Province",
+          "streets": [
+            "Calle Ricardo Arias",
+            "Avenida Central",
+            "Calle Uruguay",
+            "Calle 12 de Octubre"
+          ]
+        },
+        {
+          "code": "PA-NT",
+          "name": "Naso Tjër Di",
+          "type": "Indigenous region",
+          "streets": [
+            "Vía España",
+            "Calle 50",
+            "Avenida Justo Arosemena",
+            "Avenida Ricardo J. Alfaro"
+          ]
+        },
+        {
+          "code": "PA-NB",
+          "name": "Ngäbe-Buglé",
+          "type": "Indigenous region",
+          "streets": [
+            "Avenida Ricardo J. Alfaro",
+            "Calle 12 de Octubre",
+            "Calle Ricardo Arias",
+            "Vía Argentina"
+          ]
+        },
+        {
+          "code": "PA-8",
+          "name": "Panamá",
+          "type": "Province",
+          "streets": [
+            "Calle Ricardo Arias",
+            "Avenida Justo Arosemena",
+            "Vía Porras",
+            "Avenida Balboa"
+          ]
+        },
+        {
+          "code": "PA-10",
+          "name": "Panamá Oeste",
+          "type": "Province",
+          "streets": [
+            "Avenida Central",
+            "Vía España",
+            "Calle 12 de Octubre",
+            "Vía Argentina"
+          ]
+        },
+        {
+          "code": "PA-9",
+          "name": "Veraguas",
+          "type": "Province",
+          "streets": [
+            "Calle Ricardo Arias",
+            "Avenida Central",
+            "Avenida Ricardo J. Alfaro",
+            "Avenida Balboa"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "CA",
+      "iso3": "CAN",
+      "name_en": "Canada",
+      "name_es": "Canadá",
+      "region": "Norteamérica",
+      "lada": "+1",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "CA-AB",
+          "name": "Alberta",
+          "type": "Province",
+          "streets": [
+            "Water Street",
+            "Main Street",
+            "Portage Avenue",
+            "King Street"
+          ]
+        },
+        {
+          "code": "CA-BC",
+          "name": "British Columbia",
+          "type": "Province",
+          "streets": [
+            "Portage Avenue",
+            "Queen Street",
+            "Rue Sainte-Catherine",
+            "Maple Avenue"
+          ]
+        },
+        {
+          "code": "CA-MB",
+          "name": "Manitoba",
+          "type": "Province",
+          "streets": [
+            "Rue Sainte-Catherine",
+            "Elizabeth Street",
+            "Water Street",
+            "Granville Street"
+          ]
+        },
+        {
+          "code": "CA-NB",
+          "name": "New Brunswick",
+          "type": "Province",
+          "streets": [
+            "Jasper Avenue",
+            "Granville Street",
+            "Yonge Street",
+            "Victoria Avenue"
+          ]
+        },
+        {
+          "code": "CA-NL",
+          "name": "Newfoundland and Labrador",
+          "type": "Province",
+          "streets": [
+            "Granville Street",
+            "Jasper Avenue",
+            "Water Street",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "CA-NT",
+          "name": "Northwest Territories",
+          "type": "Territory",
+          "streets": [
+            "King Street",
+            "Granville Street",
+            "Main Street",
+            "Yonge Street"
+          ]
+        },
+        {
+          "code": "CA-NS",
+          "name": "Nova Scotia",
+          "type": "Province",
+          "streets": [
+            "Granville Street",
+            "Jasper Avenue",
+            "Water Street",
+            "Victoria Avenue"
+          ]
+        },
+        {
+          "code": "CA-NU",
+          "name": "Nunavut",
+          "type": "Territory",
+          "streets": [
+            "Yonge Street",
+            "Jasper Avenue",
+            "Water Street",
+            "Queen Street"
+          ]
+        },
+        {
+          "code": "CA-ON",
+          "name": "Ontario",
+          "type": "Province",
+          "streets": [
+            "Jasper Avenue",
+            "Maple Avenue",
+            "Queen Street",
+            "Rue Sainte-Catherine"
+          ]
+        },
+        {
+          "code": "CA-PE",
+          "name": "Prince Edward Island",
+          "type": "Province",
+          "streets": [
+            "Jasper Avenue",
+            "Victoria Avenue",
+            "Maple Avenue",
+            "Elizabeth Street"
+          ]
+        },
+        {
+          "code": "CA-QC",
+          "name": "Quebec",
+          "type": "Province",
+          "streets": [
+            "Water Street",
+            "Jasper Avenue",
+            "Main Street",
+            "Elizabeth Street"
+          ]
+        },
+        {
+          "code": "CA-SK",
+          "name": "Saskatchewan",
+          "type": "Province",
+          "streets": [
+            "Portage Avenue",
+            "Rue Sainte-Catherine",
+            "King Street",
+            "Yonge Street"
+          ]
+        },
+        {
+          "code": "CA-YT",
+          "name": "Yukon",
+          "type": "Territory",
+          "streets": [
+            "Water Street",
+            "Maple Avenue",
+            "Yonge Street",
+            "Queen Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "US",
+      "iso3": "USA",
+      "name_en": "United States",
+      "name_es": "Estados Unidos",
+      "region": "Norteamérica",
+      "lada": "+1",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "US-AL",
+          "name": "Alabama",
+          "type": "State",
+          "streets": [
+            "Lake Drive",
+            "Lincoln Avenue",
+            "Park Avenue",
+            "2nd Street"
+          ]
+        },
+        {
+          "code": "US-AK",
+          "name": "Alaska",
+          "type": "State",
+          "streets": [
+            "Highland Avenue",
+            "Park Avenue",
+            "Lake Drive",
+            "Elm Street"
+          ]
+        },
+        {
+          "code": "US-AZ",
+          "name": "Arizona",
+          "type": "State",
+          "streets": [
+            "Maple Avenue",
+            "Washington Street",
+            "Main Street",
+            "Highland Avenue"
+          ]
+        },
+        {
+          "code": "US-AR",
+          "name": "Arkansas",
+          "type": "State",
+          "streets": [
+            "Main Street",
+            "Highland Avenue",
+            "Cedar Lane",
+            "Lincoln Avenue"
+          ]
+        },
+        {
+          "code": "US-CA",
+          "name": "California",
+          "type": "State",
+          "streets": [
+            "2nd Street",
+            "Main Street",
+            "Elm Street",
+            "Oak Street"
+          ]
+        },
+        {
+          "code": "US-CO",
+          "name": "Colorado",
+          "type": "State",
+          "streets": [
+            "Oak Street",
+            "Maple Avenue",
+            "Broadway",
+            "Park Avenue"
+          ]
+        },
+        {
+          "code": "US-CT",
+          "name": "Connecticut",
+          "type": "State",
+          "streets": [
+            "Oak Street",
+            "Park Avenue",
+            "Main Street",
+            "Elm Street"
+          ]
+        },
+        {
+          "code": "US-DE",
+          "name": "Delaware",
+          "type": "State",
+          "streets": [
+            "Elm Street",
+            "Maple Avenue",
+            "Park Avenue",
+            "Lake Drive"
+          ]
+        },
+        {
+          "code": "US-DC",
+          "name": "District of Columbia",
+          "type": "District",
+          "streets": [
+            "Cedar Lane",
+            "Lincoln Avenue",
+            "Park Avenue",
+            "Highland Avenue"
+          ]
+        },
+        {
+          "code": "US-FL",
+          "name": "Florida",
+          "type": "State",
+          "streets": [
+            "Maple Avenue",
+            "Lincoln Avenue",
+            "Oak Street",
+            "Lake Drive"
+          ]
+        },
+        {
+          "code": "US-GA",
+          "name": "Georgia",
+          "type": "State",
+          "streets": [
+            "Elm Street",
+            "Cedar Lane",
+            "Main Street",
+            "Lake Drive"
+          ]
+        },
+        {
+          "code": "US-HI",
+          "name": "Hawaii",
+          "type": "State",
+          "streets": [
+            "Lake Drive",
+            "Washington Street",
+            "Elm Street",
+            "Highland Avenue"
+          ]
+        },
+        {
+          "code": "US-ID",
+          "name": "Idaho",
+          "type": "State",
+          "streets": [
+            "Highland Avenue",
+            "Cedar Lane",
+            "Washington Street",
+            "Lake Drive"
+          ]
+        },
+        {
+          "code": "US-IL",
+          "name": "Illinois",
+          "type": "State",
+          "streets": [
+            "Highland Avenue",
+            "Cedar Lane",
+            "Lake Drive",
+            "Park Avenue"
+          ]
+        },
+        {
+          "code": "US-IN",
+          "name": "Indiana",
+          "type": "State",
+          "streets": [
+            "Lake Drive",
+            "Washington Street",
+            "Oak Street",
+            "Park Avenue"
+          ]
+        },
+        {
+          "code": "US-IA",
+          "name": "Iowa",
+          "type": "State",
+          "streets": [
+            "Cedar Lane",
+            "Park Avenue",
+            "2nd Street",
+            "Elm Street"
+          ]
+        },
+        {
+          "code": "US-KS",
+          "name": "Kansas",
+          "type": "State",
+          "streets": [
+            "Lincoln Avenue",
+            "Park Avenue",
+            "Maple Avenue",
+            "Highland Avenue"
+          ]
+        },
+        {
+          "code": "US-KY",
+          "name": "Kentucky",
+          "type": "State",
+          "streets": [
+            "Maple Avenue",
+            "Highland Avenue",
+            "Main Street",
+            "2nd Street"
+          ]
+        },
+        {
+          "code": "US-LA",
+          "name": "Louisiana",
+          "type": "State",
+          "streets": [
+            "Washington Street",
+            "Main Street",
+            "Highland Avenue",
+            "Park Avenue"
+          ]
+        },
+        {
+          "code": "US-ME",
+          "name": "Maine",
+          "type": "State",
+          "streets": [
+            "Main Street",
+            "Cedar Lane",
+            "Elm Street",
+            "Highland Avenue"
+          ]
+        },
+        {
+          "code": "US-MD",
+          "name": "Maryland",
+          "type": "State",
+          "streets": [
+            "2nd Street",
+            "Main Street",
+            "Highland Avenue",
+            "Broadway"
+          ]
+        },
+        {
+          "code": "US-MA",
+          "name": "Massachusetts",
+          "type": "State",
+          "streets": [
+            "Highland Avenue",
+            "Washington Street",
+            "Maple Avenue",
+            "Park Avenue"
+          ]
+        },
+        {
+          "code": "US-MI",
+          "name": "Michigan",
+          "type": "State",
+          "streets": [
+            "Broadway",
+            "Maple Avenue",
+            "Lincoln Avenue",
+            "Washington Street"
+          ]
+        },
+        {
+          "code": "US-MN",
+          "name": "Minnesota",
+          "type": "State",
+          "streets": [
+            "Cedar Lane",
+            "Lincoln Avenue",
+            "Maple Avenue",
+            "Broadway"
+          ]
+        },
+        {
+          "code": "US-MS",
+          "name": "Mississippi",
+          "type": "State",
+          "streets": [
+            "2nd Street",
+            "Broadway",
+            "Park Avenue",
+            "Elm Street"
+          ]
+        },
+        {
+          "code": "US-MO",
+          "name": "Missouri",
+          "type": "State",
+          "streets": [
+            "Broadway",
+            "Lincoln Avenue",
+            "Lake Drive",
+            "2nd Street"
+          ]
+        },
+        {
+          "code": "US-MT",
+          "name": "Montana",
+          "type": "State",
+          "streets": [
+            "Lake Drive",
+            "2nd Street",
+            "Cedar Lane",
+            "Highland Avenue"
+          ]
+        },
+        {
+          "code": "US-NE",
+          "name": "Nebraska",
+          "type": "State",
+          "streets": [
+            "Broadway",
+            "Park Avenue",
+            "Main Street",
+            "Lake Drive"
+          ]
+        },
+        {
+          "code": "US-NV",
+          "name": "Nevada",
+          "type": "State",
+          "streets": [
+            "Main Street",
+            "Elm Street",
+            "Cedar Lane",
+            "Highland Avenue"
+          ]
+        },
+        {
+          "code": "US-NH",
+          "name": "New Hampshire",
+          "type": "State",
+          "streets": [
+            "Main Street",
+            "Lincoln Avenue",
+            "Cedar Lane",
+            "Oak Street"
+          ]
+        },
+        {
+          "code": "US-NJ",
+          "name": "New Jersey",
+          "type": "State",
+          "streets": [
+            "Main Street",
+            "Elm Street",
+            "Maple Avenue",
+            "Highland Avenue"
+          ]
+        },
+        {
+          "code": "US-NM",
+          "name": "New Mexico",
+          "type": "State",
+          "streets": [
+            "Lincoln Avenue",
+            "2nd Street",
+            "Park Avenue",
+            "Elm Street"
+          ]
+        },
+        {
+          "code": "US-NY",
+          "name": "New York",
+          "type": "State",
+          "streets": [
+            "Park Avenue",
+            "Maple Avenue",
+            "Elm Street",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "US-NC",
+          "name": "North Carolina",
+          "type": "State",
+          "streets": [
+            "Oak Street",
+            "Lake Drive",
+            "Elm Street",
+            "Cedar Lane"
+          ]
+        },
+        {
+          "code": "US-ND",
+          "name": "North Dakota",
+          "type": "State",
+          "streets": [
+            "Main Street",
+            "Oak Street",
+            "Park Avenue",
+            "Maple Avenue"
+          ]
+        },
+        {
+          "code": "US-OH",
+          "name": "Ohio",
+          "type": "State",
+          "streets": [
+            "Lake Drive",
+            "Park Avenue",
+            "Maple Avenue",
+            "Washington Street"
+          ]
+        },
+        {
+          "code": "US-OK",
+          "name": "Oklahoma",
+          "type": "State",
+          "streets": [
+            "Highland Avenue",
+            "Elm Street",
+            "Oak Street",
+            "Maple Avenue"
+          ]
+        },
+        {
+          "code": "US-OR",
+          "name": "Oregon",
+          "type": "State",
+          "streets": [
+            "Maple Avenue",
+            "Lake Drive",
+            "Main Street",
+            "Oak Street"
+          ]
+        },
+        {
+          "code": "US-PA",
+          "name": "Pennsylvania",
+          "type": "State",
+          "streets": [
+            "Park Avenue",
+            "Lincoln Avenue",
+            "Lake Drive",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "US-RI",
+          "name": "Rhode Island",
+          "type": "State",
+          "streets": [
+            "2nd Street",
+            "Lincoln Avenue",
+            "Washington Street",
+            "Highland Avenue"
+          ]
+        },
+        {
+          "code": "US-SC",
+          "name": "South Carolina",
+          "type": "State",
+          "streets": [
+            "Oak Street",
+            "Lincoln Avenue",
+            "2nd Street",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "US-SD",
+          "name": "South Dakota",
+          "type": "State",
+          "streets": [
+            "Broadway",
+            "Maple Avenue",
+            "Highland Avenue",
+            "Oak Street"
+          ]
+        },
+        {
+          "code": "US-TN",
+          "name": "Tennessee",
+          "type": "State",
+          "streets": [
+            "Highland Avenue",
+            "Park Avenue",
+            "Cedar Lane",
+            "Broadway"
+          ]
+        },
+        {
+          "code": "US-TX",
+          "name": "Texas",
+          "type": "State",
+          "streets": [
+            "Cedar Lane",
+            "Lincoln Avenue",
+            "Elm Street",
+            "Broadway"
+          ]
+        },
+        {
+          "code": "US-UT",
+          "name": "Utah",
+          "type": "State",
+          "streets": [
+            "Park Avenue",
+            "Main Street",
+            "Lake Drive",
+            "Broadway"
+          ]
+        },
+        {
+          "code": "US-VT",
+          "name": "Vermont",
+          "type": "State",
+          "streets": [
+            "Oak Street",
+            "Main Street",
+            "Lake Drive",
+            "Washington Street"
+          ]
+        },
+        {
+          "code": "US-VA",
+          "name": "Virginia",
+          "type": "State",
+          "streets": [
+            "Broadway",
+            "Washington Street",
+            "Elm Street",
+            "Maple Avenue"
+          ]
+        },
+        {
+          "code": "US-WA",
+          "name": "Washington",
+          "type": "State",
+          "streets": [
+            "Washington Street",
+            "Cedar Lane",
+            "Main Street",
+            "Elm Street"
+          ]
+        },
+        {
+          "code": "US-WV",
+          "name": "West Virginia",
+          "type": "State",
+          "streets": [
+            "Washington Street",
+            "Lincoln Avenue",
+            "Broadway",
+            "Cedar Lane"
+          ]
+        },
+        {
+          "code": "US-WI",
+          "name": "Wisconsin",
+          "type": "State",
+          "streets": [
+            "Washington Street",
+            "Lincoln Avenue",
+            "Park Avenue",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "US-WY",
+          "name": "Wyoming",
+          "type": "State",
+          "streets": [
+            "Broadway",
+            "Maple Avenue",
+            "Cedar Lane",
+            "Lake Drive"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "GL",
+      "iso3": "GRL",
+      "name_en": "Greenland",
+      "name_es": "Groenlandia",
+      "region": "Norteamérica",
+      "lada": "+299",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "GL-AV",
+          "name": "Avannaata Kommunia",
+          "type": "Municipality",
+          "streets": [
+            "King Street",
+            "High Street",
+            "Church Street",
+            "Harbour Road"
+          ]
+        },
+        {
+          "code": "GL-KU",
+          "name": "Kommune Kujalleq",
+          "type": "Municipality",
+          "streets": [
+            "High Street",
+            "Church Street",
+            "Main Street",
+            "Harbour Road"
+          ]
+        },
+        {
+          "code": "GL-QT",
+          "name": "Kommune Qeqertalik",
+          "type": "Municipality",
+          "streets": [
+            "Main Street",
+            "Bay Street",
+            "High Street",
+            "Church Street"
+          ]
+        },
+        {
+          "code": "GL-SM",
+          "name": "Kommuneqarfik Sermersooq",
+          "type": "Municipality",
+          "streets": [
+            "Harbour Road",
+            "Main Street",
+            "Queen Street",
+            "High Street"
+          ]
+        },
+        {
+          "code": "GL-QE",
+          "name": "Qeqqata Kommunia",
+          "type": "Municipality",
+          "streets": [
+            "Church Street",
+            "Main Street",
+            "King Street",
+            "Market Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "BM",
+      "iso3": "BMU",
+      "name_en": "Bermuda",
+      "name_es": "Islas Bermudas",
+      "region": "Norteamérica",
+      "lada": "+1",
+      "area_codes": [
+        "441"
+      ],
+      "states": [
+        {
+          "code": null,
+          "name": "Bermuda",
+          "type": "Territory",
+          "streets": [
+            "King Street",
+            "Market Street",
+            "Main Street",
+            "Bay Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "MX",
+      "iso3": "MEX",
+      "name_en": "Mexico",
+      "name_es": "México",
+      "region": "Norteamérica",
+      "lada": "+52",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "MX-AGU",
+          "name": "Aguascalientes",
+          "type": "State",
+          "streets": [
+            "Calle Madero",
+            "Av. Revolución",
+            "Av. Universidad",
+            "Calle Zaragoza"
+          ]
+        },
+        {
+          "code": "MX-BCN",
+          "name": "Baja California",
+          "type": "State",
+          "streets": [
+            "Av. Revolución",
+            "Av. 16 de Septiembre",
+            "Calle Benito Juárez",
+            "Av. Universidad"
+          ]
+        },
+        {
+          "code": "MX-BCS",
+          "name": "Baja California Sur",
+          "type": "State",
+          "streets": [
+            "Calle Benito Juárez",
+            "Calle 5 de Mayo",
+            "Calle Morelos",
+            "Av. Revolución"
+          ]
+        },
+        {
+          "code": "MX-CAM",
+          "name": "Campeche",
+          "type": "State",
+          "streets": [
+            "Calle Independencia",
+            "Calle 5 de Mayo",
+            "Calle Morelos",
+            "Av. Revolución"
+          ]
+        },
+        {
+          "code": "MX-CHP",
+          "name": "Chiapas",
+          "type": "State",
+          "streets": [
+            "Calle Morelos",
+            "Av. Juárez",
+            "Calle Madero",
+            "Av. Universidad"
+          ]
+        },
+        {
+          "code": "MX-CHH",
+          "name": "Chihuahua",
+          "type": "State",
+          "streets": [
+            "Calle Benito Juárez",
+            "Av. Reforma",
+            "Av. 16 de Septiembre",
+            "Calle Independencia"
+          ]
+        },
+        {
+          "code": "MX-CMX",
+          "name": "Ciudad de México",
+          "type": "Federal entity",
+          "streets": [
+            "Calle Independencia",
+            "Calle Morelos",
+            "Calle Allende",
+            "Av. Revolución"
+          ]
+        },
+        {
+          "code": "MX-COA",
+          "name": "Coahuila de Zaragoza",
+          "type": "State",
+          "streets": [
+            "Calle Independencia",
+            "Av. Juárez",
+            "Calle Zaragoza",
+            "Av. Reforma"
+          ]
+        },
+        {
+          "code": "MX-COL",
+          "name": "Colima",
+          "type": "State",
+          "streets": [
+            "Calle Hidalgo",
+            "Calle 5 de Mayo",
+            "Av. Juárez",
+            "Av. Reforma"
+          ]
+        },
+        {
+          "code": "MX-DUR",
+          "name": "Durango",
+          "type": "State",
+          "streets": [
+            "Av. Revolución",
+            "Calle Morelos",
+            "Calle Benito Juárez",
+            "Calle Zaragoza"
+          ]
+        },
+        {
+          "code": "MX-GUA",
+          "name": "Guanajuato",
+          "type": "State",
+          "streets": [
+            "Av. Juárez",
+            "Calle Zaragoza",
+            "Av. Universidad",
+            "Av. Reforma"
+          ]
+        },
+        {
+          "code": "MX-GRO",
+          "name": "Guerrero",
+          "type": "State",
+          "streets": [
+            "Av. Universidad",
+            "Av. Reforma",
+            "Calle Independencia",
+            "Calle Morelos"
+          ]
+        },
+        {
+          "code": "MX-HID",
+          "name": "Hidalgo",
+          "type": "State",
+          "streets": [
+            "Calle Benito Juárez",
+            "Av. Insurgentes",
+            "Calle Madero",
+            "Calle Zaragoza"
+          ]
+        },
+        {
+          "code": "MX-JAL",
+          "name": "Jalisco",
+          "type": "State",
+          "streets": [
+            "Av. 16 de Septiembre",
+            "Calle Zaragoza",
+            "Calle 5 de Mayo",
+            "Av. Insurgentes"
+          ]
+        },
+        {
+          "code": "MX-MIC",
+          "name": "Michoacán de Ocampo",
+          "type": "State",
+          "streets": [
+            "Av. Juárez",
+            "Av. Revolución",
+            "Av. Universidad",
+            "Calle Hidalgo"
+          ]
+        },
+        {
+          "code": "MX-MOR",
+          "name": "Morelos",
+          "type": "State",
+          "streets": [
+            "Av. Juárez",
+            "Calle Benito Juárez",
+            "Calle Hidalgo",
+            "Calle Morelos"
+          ]
+        },
+        {
+          "code": "MX-MEX",
+          "name": "México",
+          "type": "State",
+          "streets": [
+            "Av. Universidad",
+            "Av. Revolución",
+            "Calle 5 de Mayo",
+            "Av. Juárez"
+          ]
+        },
+        {
+          "code": "MX-NAY",
+          "name": "Nayarit",
+          "type": "State",
+          "streets": [
+            "Av. Universidad",
+            "Av. Insurgentes",
+            "Av. Revolución",
+            "Calle Allende"
+          ]
+        },
+        {
+          "code": "MX-NLE",
+          "name": "Nuevo León",
+          "type": "State",
+          "streets": [
+            "Calle Allende",
+            "Av. Universidad",
+            "Av. Reforma",
+            "Av. 16 de Septiembre"
+          ]
+        },
+        {
+          "code": "MX-OAX",
+          "name": "Oaxaca",
+          "type": "State",
+          "streets": [
+            "Calle Morelos",
+            "Calle Independencia",
+            "Calle 5 de Mayo",
+            "Av. 16 de Septiembre"
+          ]
+        },
+        {
+          "code": "MX-PUE",
+          "name": "Puebla",
+          "type": "State",
+          "streets": [
+            "Av. Juárez",
+            "Calle 5 de Mayo",
+            "Av. Insurgentes",
+            "Calle Independencia"
+          ]
+        },
+        {
+          "code": "MX-QUE",
+          "name": "Querétaro",
+          "type": "State",
+          "streets": [
+            "Av. Juárez",
+            "Calle Benito Juárez",
+            "Calle Allende",
+            "Calle 5 de Mayo"
+          ]
+        },
+        {
+          "code": "MX-ROO",
+          "name": "Quintana Roo",
+          "type": "State",
+          "streets": [
+            "Calle 5 de Mayo",
+            "Av. Insurgentes",
+            "Calle Zaragoza",
+            "Av. 16 de Septiembre"
+          ]
+        },
+        {
+          "code": "MX-SLP",
+          "name": "San Luis Potosí",
+          "type": "State",
+          "streets": [
+            "Calle Benito Juárez",
+            "Calle Morelos",
+            "Av. Revolución",
+            "Calle Hidalgo"
+          ]
+        },
+        {
+          "code": "MX-SIN",
+          "name": "Sinaloa",
+          "type": "State",
+          "streets": [
+            "Av. Insurgentes",
+            "Calle Benito Juárez",
+            "Av. Revolución",
+            "Av. Juárez"
+          ]
+        },
+        {
+          "code": "MX-SON",
+          "name": "Sonora",
+          "type": "State",
+          "streets": [
+            "Calle Zaragoza",
+            "Calle Benito Juárez",
+            "Av. Insurgentes",
+            "Calle 5 de Mayo"
+          ]
+        },
+        {
+          "code": "MX-TAB",
+          "name": "Tabasco",
+          "type": "State",
+          "streets": [
+            "Av. Universidad",
+            "Calle 5 de Mayo",
+            "Av. Revolución",
+            "Av. Juárez"
+          ]
+        },
+        {
+          "code": "MX-TAM",
+          "name": "Tamaulipas",
+          "type": "State",
+          "streets": [
+            "Av. Universidad",
+            "Calle Hidalgo",
+            "Calle Morelos",
+            "Calle Independencia"
+          ]
+        },
+        {
+          "code": "MX-TLA",
+          "name": "Tlaxcala",
+          "type": "State",
+          "streets": [
+            "Av. Universidad",
+            "Calle Morelos",
+            "Calle Independencia",
+            "Calle 5 de Mayo"
+          ]
+        },
+        {
+          "code": "MX-VER",
+          "name": "Veracruz de Ignacio de la Llave",
+          "type": "State",
+          "streets": [
+            "Calle 5 de Mayo",
+            "Av. Universidad",
+            "Calle Morelos",
+            "Calle Zaragoza"
+          ]
+        },
+        {
+          "code": "MX-YUC",
+          "name": "Yucatán",
+          "type": "State",
+          "streets": [
+            "Av. Insurgentes",
+            "Calle Independencia",
+            "Calle Hidalgo",
+            "Calle Benito Juárez"
+          ]
+        },
+        {
+          "code": "MX-ZAC",
+          "name": "Zacatecas",
+          "type": "State",
+          "streets": [
+            "Calle Hidalgo",
+            "Calle Allende",
+            "Calle Benito Juárez",
+            "Av. 16 de Septiembre"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "PM",
+      "iso3": "SPM",
+      "name_en": "Saint Pierre and Miquelon",
+      "name_es": "San Pedro y Miquelon",
+      "region": "Norteamérica",
+      "lada": "+508",
+      "area_codes": [],
+      "states": [
+        {
+          "code": null,
+          "name": "Saint Pierre and Miquelon",
+          "type": "Territory",
+          "streets": [
+            "Rue de la Liberté",
+            "Rue Victor Schoelcher",
+            "Rue des Écoles",
+            "Avenue de France"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "AR",
+      "iso3": "ARG",
+      "name_en": "Argentina",
+      "name_es": "Argentina",
+      "region": "Sudamérica",
+      "lada": "+54",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "AR-B",
+          "name": "Buenos Aires",
+          "type": "Province",
+          "streets": [
+            "Calle Mitre",
+            "Calle San Martín",
+            "Av. Santa Fe",
+            "Av. Rivadavia"
+          ]
+        },
+        {
+          "code": "AR-K",
+          "name": "Catamarca",
+          "type": "Province",
+          "streets": [
+            "Calle San Martín",
+            "Calle Urquiza",
+            "Calle Córdoba",
+            "Av. Rivadavia"
+          ]
+        },
+        {
+          "code": "AR-H",
+          "name": "Chaco",
+          "type": "Province",
+          "streets": [
+            "Calle Sarmiento",
+            "Av. Colón",
+            "Calle San Martín",
+            "Calle Urquiza"
+          ]
+        },
+        {
+          "code": "AR-U",
+          "name": "Chubut",
+          "type": "Province",
+          "streets": [
+            "Calle San Martín",
+            "Av. Rivadavia",
+            "Av. Corrientes",
+            "Av. Santa Fe"
+          ]
+        },
+        {
+          "code": "AR-C",
+          "name": "Ciudad Autónoma de Buenos Aires",
+          "type": "City",
+          "streets": [
+            "Calle Belgrano",
+            "Av. Santa Fe",
+            "Av. Corrientes",
+            "Calle Urquiza"
+          ]
+        },
+        {
+          "code": "AR-W",
+          "name": "Corrientes",
+          "type": "Province",
+          "streets": [
+            "Calle Mitre",
+            "Av. 9 de Julio",
+            "Calle Belgrano",
+            "Calle Urquiza"
+          ]
+        },
+        {
+          "code": "AR-X",
+          "name": "Córdoba",
+          "type": "Province",
+          "streets": [
+            "Av. Rivadavia",
+            "Calle San Martín",
+            "Calle Urquiza",
+            "Av. Colón"
+          ]
+        },
+        {
+          "code": "AR-E",
+          "name": "Entre Ríos",
+          "type": "Province",
+          "streets": [
+            "Calle San Martín",
+            "Av. Libertador",
+            "Av. Rivadavia",
+            "Av. 9 de Julio"
+          ]
+        },
+        {
+          "code": "AR-P",
+          "name": "Formosa",
+          "type": "Province",
+          "streets": [
+            "Av. 9 de Julio",
+            "Av. Colón",
+            "Av. Santa Fe",
+            "Calle San Martín"
+          ]
+        },
+        {
+          "code": "AR-Y",
+          "name": "Jujuy",
+          "type": "Province",
+          "streets": [
+            "Av. Colón",
+            "Calle Córdoba",
+            "Calle Belgrano",
+            "Calle Mitre"
+          ]
+        },
+        {
+          "code": "AR-L",
+          "name": "La Pampa",
+          "type": "Province",
+          "streets": [
+            "Av. 9 de Julio",
+            "Calle Urquiza",
+            "Calle Sarmiento",
+            "Av. Colón"
+          ]
+        },
+        {
+          "code": "AR-F",
+          "name": "La Rioja",
+          "type": "Province",
+          "streets": [
+            "Calle Urquiza",
+            "Av. Corrientes",
+            "Calle Belgrano",
+            "Av. Rivadavia"
+          ]
+        },
+        {
+          "code": "AR-M",
+          "name": "Mendoza",
+          "type": "Province",
+          "streets": [
+            "Calle Urquiza",
+            "Calle Córdoba",
+            "Av. Rivadavia",
+            "Av. Santa Fe"
+          ]
+        },
+        {
+          "code": "AR-N",
+          "name": "Misiones",
+          "type": "Province",
+          "streets": [
+            "Calle Córdoba",
+            "Av. Colón",
+            "Av. Corrientes",
+            "Av. Rivadavia"
+          ]
+        },
+        {
+          "code": "AR-Q",
+          "name": "Neuquén",
+          "type": "Province",
+          "streets": [
+            "Av. Rivadavia",
+            "Calle Belgrano",
+            "Calle Córdoba",
+            "Av. 9 de Julio"
+          ]
+        },
+        {
+          "code": "AR-R",
+          "name": "Río Negro",
+          "type": "Province",
+          "streets": [
+            "Calle Córdoba",
+            "Calle Sarmiento",
+            "Av. Libertador",
+            "Av. 9 de Julio"
+          ]
+        },
+        {
+          "code": "AR-A",
+          "name": "Salta",
+          "type": "Province",
+          "streets": [
+            "Av. Libertador",
+            "Calle Urquiza",
+            "Av. Corrientes",
+            "Calle Córdoba"
+          ]
+        },
+        {
+          "code": "AR-J",
+          "name": "San Juan",
+          "type": "Province",
+          "streets": [
+            "Calle Mitre",
+            "Calle Córdoba",
+            "Av. Libertador",
+            "Av. Corrientes"
+          ]
+        },
+        {
+          "code": "AR-D",
+          "name": "San Luis",
+          "type": "Province",
+          "streets": [
+            "Av. Colón",
+            "Calle Mitre",
+            "Av. Rivadavia",
+            "Calle San Martín"
+          ]
+        },
+        {
+          "code": "AR-Z",
+          "name": "Santa Cruz",
+          "type": "Province",
+          "streets": [
+            "Av. Rivadavia",
+            "Av. Libertador",
+            "Av. Colón",
+            "Calle Córdoba"
+          ]
+        },
+        {
+          "code": "AR-S",
+          "name": "Santa Fe",
+          "type": "Province",
+          "streets": [
+            "Calle Córdoba",
+            "Av. Santa Fe",
+            "Av. Libertador",
+            "Calle Sarmiento"
+          ]
+        },
+        {
+          "code": "AR-G",
+          "name": "Santiago del Estero",
+          "type": "Province",
+          "streets": [
+            "Av. Rivadavia",
+            "Calle Urquiza",
+            "Av. Corrientes",
+            "Av. 9 de Julio"
+          ]
+        },
+        {
+          "code": "AR-V",
+          "name": "Tierra del Fuego",
+          "type": "Province",
+          "streets": [
+            "Calle Mitre",
+            "Av. Libertador",
+            "Av. Rivadavia",
+            "Calle Urquiza"
+          ]
+        },
+        {
+          "code": "AR-T",
+          "name": "Tucumán",
+          "type": "Province",
+          "streets": [
+            "Calle San Martín",
+            "Av. Rivadavia",
+            "Av. Colón",
+            "Av. Corrientes"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "BO",
+      "iso3": "BOL",
+      "name_en": "Bolivia, Plurinational State of",
+      "name_es": "Bolivia, Estado plurinacional de",
+      "region": "Sudamérica",
+      "lada": "+591",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "BO-H",
+          "name": "Chuquisaca",
+          "type": "Department",
+          "streets": [
+            "Av. Camacho",
+            "Calle Bolívar",
+            "Av. Villazón",
+            "Av. 6 de Agosto"
+          ]
+        },
+        {
+          "code": "BO-C",
+          "name": "Cochabamba",
+          "type": "Department",
+          "streets": [
+            "Av. Arce",
+            "Av. Villazón",
+            "Calle Comercio",
+            "Av. Camacho"
+          ]
+        },
+        {
+          "code": "BO-B",
+          "name": "El Beni",
+          "type": "Department",
+          "streets": [
+            "Calle Sucre",
+            "Av. 6 de Agosto",
+            "Av. Busch",
+            "Calle Bolívar"
+          ]
+        },
+        {
+          "code": "BO-L",
+          "name": "La Paz",
+          "type": "Department",
+          "streets": [
+            "Av. Heroínas",
+            "Av. Camacho",
+            "Av. Villazón",
+            "Av. 6 de Agosto"
+          ]
+        },
+        {
+          "code": "BO-O",
+          "name": "Oruro",
+          "type": "Department",
+          "streets": [
+            "Av. Arce",
+            "Av. Camacho",
+            "Av. Heroínas",
+            "Calle Sucre"
+          ]
+        },
+        {
+          "code": "BO-N",
+          "name": "Pando",
+          "type": "Department",
+          "streets": [
+            "Av. 6 de Agosto",
+            "Av. Camacho",
+            "Av. América",
+            "Av. Heroínas"
+          ]
+        },
+        {
+          "code": "BO-P",
+          "name": "Potosí",
+          "type": "Department",
+          "streets": [
+            "Av. 6 de Agosto",
+            "Av. América",
+            "Av. Villazón",
+            "Av. Arce"
+          ]
+        },
+        {
+          "code": "BO-S",
+          "name": "Santa Cruz",
+          "type": "Department",
+          "streets": [
+            "Av. Arce",
+            "Av. Villazón",
+            "Calle Sucre",
+            "Calle Bolívar"
+          ]
+        },
+        {
+          "code": "BO-T",
+          "name": "Tarija",
+          "type": "Department",
+          "streets": [
+            "Calle Comercio",
+            "Av. Villazón",
+            "Av. América",
+            "Av. Busch"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "BR",
+      "iso3": "BRA",
+      "name_en": "Brazil",
+      "name_es": "Brasil",
+      "region": "Sudamérica",
+      "lada": "+55",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "BR-AC",
+          "name": "Acre",
+          "type": "State",
+          "streets": [
+            "Rua XV de Novembro",
+            "Rua Tiradentes",
+            "Avenida Getúlio Vargas",
+            "Rua São Paulo"
+          ]
+        },
+        {
+          "code": "BR-AL",
+          "name": "Alagoas",
+          "type": "State",
+          "streets": [
+            "Rua da Paz",
+            "Avenida Brasil",
+            "Avenida Getúlio Vargas",
+            "Rua Sete de Setembro"
+          ]
+        },
+        {
+          "code": "BR-AP",
+          "name": "Amapá",
+          "type": "State",
+          "streets": [
+            "Rua Sete de Setembro",
+            "Rua XV de Novembro",
+            "Rua Barão do Rio Branco",
+            "Rua São Paulo"
+          ]
+        },
+        {
+          "code": "BR-AM",
+          "name": "Amazonas",
+          "type": "State",
+          "streets": [
+            "Avenida Presidente Vargas",
+            "Rua Tiradentes",
+            "Rua da Paz",
+            "Avenida Paulista"
+          ]
+        },
+        {
+          "code": "BR-BA",
+          "name": "Bahia",
+          "type": "State",
+          "streets": [
+            "Rua Sete de Setembro",
+            "Avenida Getúlio Vargas",
+            "Rua Tiradentes",
+            "Rua da Paz"
+          ]
+        },
+        {
+          "code": "BR-CE",
+          "name": "Ceará",
+          "type": "State",
+          "streets": [
+            "Rua Tiradentes",
+            "Rua Sete de Setembro",
+            "Avenida Atlântica",
+            "Avenida Paulista"
+          ]
+        },
+        {
+          "code": "BR-DF",
+          "name": "Distrito Federal",
+          "type": "Federal district",
+          "streets": [
+            "Avenida Atlântica",
+            "Rua Tiradentes",
+            "Rua da Paz",
+            "Rua das Flores"
+          ]
+        },
+        {
+          "code": "BR-ES",
+          "name": "Espírito Santo",
+          "type": "State",
+          "streets": [
+            "Avenida Getúlio Vargas",
+            "Rua Barão do Rio Branco",
+            "Avenida Paulista",
+            "Avenida Presidente Vargas"
+          ]
+        },
+        {
+          "code": "BR-GO",
+          "name": "Goiás",
+          "type": "State",
+          "streets": [
+            "Rua da Paz",
+            "Rua XV de Novembro",
+            "Rua Barão do Rio Branco",
+            "Avenida Presidente Vargas"
+          ]
+        },
+        {
+          "code": "BR-MA",
+          "name": "Maranhão",
+          "type": "State",
+          "streets": [
+            "Rua São Paulo",
+            "Rua XV de Novembro",
+            "Rua Tiradentes",
+            "Avenida Paulista"
+          ]
+        },
+        {
+          "code": "BR-MT",
+          "name": "Mato Grosso",
+          "type": "State",
+          "streets": [
+            "Avenida Presidente Vargas",
+            "Rua XV de Novembro",
+            "Rua das Flores",
+            "Rua da Paz"
+          ]
+        },
+        {
+          "code": "BR-MS",
+          "name": "Mato Grosso do Sul",
+          "type": "State",
+          "streets": [
+            "Rua das Flores",
+            "Avenida Brasil",
+            "Rua Tiradentes",
+            "Rua da Paz"
+          ]
+        },
+        {
+          "code": "BR-MG",
+          "name": "Minas Gerais",
+          "type": "State",
+          "streets": [
+            "Avenida Getúlio Vargas",
+            "Avenida Paulista",
+            "Rua XV de Novembro",
+            "Rua São Paulo"
+          ]
+        },
+        {
+          "code": "BR-PR",
+          "name": "Paraná",
+          "type": "State",
+          "streets": [
+            "Avenida Paulista",
+            "Rua das Flores",
+            "Avenida Getúlio Vargas",
+            "Rua São Paulo"
+          ]
+        },
+        {
+          "code": "BR-PB",
+          "name": "Paraíba",
+          "type": "State",
+          "streets": [
+            "Rua das Flores",
+            "Rua XV de Novembro",
+            "Rua da Paz",
+            "Rua São Paulo"
+          ]
+        },
+        {
+          "code": "BR-PA",
+          "name": "Pará",
+          "type": "State",
+          "streets": [
+            "Rua Tiradentes",
+            "Rua Barão do Rio Branco",
+            "Avenida Brasil",
+            "Avenida Paulista"
+          ]
+        },
+        {
+          "code": "BR-PE",
+          "name": "Pernambuco",
+          "type": "State",
+          "streets": [
+            "Avenida Atlântica",
+            "Avenida Paulista",
+            "Rua Barão do Rio Branco",
+            "Rua Sete de Setembro"
+          ]
+        },
+        {
+          "code": "BR-PI",
+          "name": "Piauí",
+          "type": "State",
+          "streets": [
+            "Rua XV de Novembro",
+            "Avenida Presidente Vargas",
+            "Rua São Paulo",
+            "Avenida Atlântica"
+          ]
+        },
+        {
+          "code": "BR-RN",
+          "name": "Rio Grande do Norte",
+          "type": "State",
+          "streets": [
+            "Rua Sete de Setembro",
+            "Avenida Brasil",
+            "Rua das Flores",
+            "Avenida Presidente Vargas"
+          ]
+        },
+        {
+          "code": "BR-RS",
+          "name": "Rio Grande do Sul",
+          "type": "State",
+          "streets": [
+            "Rua XV de Novembro",
+            "Avenida Presidente Vargas",
+            "Avenida Getúlio Vargas",
+            "Rua São Paulo"
+          ]
+        },
+        {
+          "code": "BR-RJ",
+          "name": "Rio de Janeiro",
+          "type": "State",
+          "streets": [
+            "Rua Barão do Rio Branco",
+            "Rua Tiradentes",
+            "Rua XV de Novembro",
+            "Avenida Presidente Vargas"
+          ]
+        },
+        {
+          "code": "BR-RO",
+          "name": "Rondônia",
+          "type": "State",
+          "streets": [
+            "Avenida Presidente Vargas",
+            "Rua da Paz",
+            "Avenida Paulista",
+            "Rua Tiradentes"
+          ]
+        },
+        {
+          "code": "BR-RR",
+          "name": "Roraima",
+          "type": "State",
+          "streets": [
+            "Avenida Paulista",
+            "Rua Sete de Setembro",
+            "Rua XV de Novembro",
+            "Rua da Paz"
+          ]
+        },
+        {
+          "code": "BR-SC",
+          "name": "Santa Catarina",
+          "type": "State",
+          "streets": [
+            "Rua Sete de Setembro",
+            "Rua da Paz",
+            "Avenida Atlântica",
+            "Rua das Flores"
+          ]
+        },
+        {
+          "code": "BR-SE",
+          "name": "Sergipe",
+          "type": "State",
+          "streets": [
+            "Rua da Paz",
+            "Rua das Flores",
+            "Avenida Presidente Vargas",
+            "Rua São Paulo"
+          ]
+        },
+        {
+          "code": "BR-SP",
+          "name": "São Paulo",
+          "type": "State",
+          "streets": [
+            "Avenida Presidente Vargas",
+            "Avenida Getúlio Vargas",
+            "Rua da Paz",
+            "Rua Tiradentes"
+          ]
+        },
+        {
+          "code": "BR-TO",
+          "name": "Tocantins",
+          "type": "State",
+          "streets": [
+            "Rua São Paulo",
+            "Avenida Brasil",
+            "Rua da Paz",
+            "Rua das Flores"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "CL",
+      "iso3": "CHL",
+      "name_en": "Chile",
+      "name_es": "Chile",
+      "region": "Sudamérica",
+      "lada": "+56",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "CL-AI",
+          "name": "Aisén del General Carlos Ibañez del Campo",
+          "type": "Region",
+          "streets": [
+            "Av. Providencia",
+            "Calle Estado",
+            "Av. Apoquindo",
+            "Calle Bandera"
+          ]
+        },
+        {
+          "code": "CL-AN",
+          "name": "Antofagasta",
+          "type": "Region",
+          "streets": [
+            "Calle Estado",
+            "Av. Apoquindo",
+            "Av. Pedro de Valdivia",
+            "Calle Arturo Prat"
+          ]
+        },
+        {
+          "code": "CL-AP",
+          "name": "Arica y Parinacota",
+          "type": "Region",
+          "streets": [
+            "Calle Estado",
+            "Av. Libertador Bernardo O'Higgins",
+            "Calle Esmeralda",
+            "Av. Grecia"
+          ]
+        },
+        {
+          "code": "CL-AT",
+          "name": "Atacama",
+          "type": "Region",
+          "streets": [
+            "Calle Manuel Montt",
+            "Av. Providencia",
+            "Av. Apoquindo",
+            "Calle Condell"
+          ]
+        },
+        {
+          "code": "CL-BI",
+          "name": "Biobío",
+          "type": "Region",
+          "streets": [
+            "Calle Estado",
+            "Av. Grecia",
+            "Calle Condell",
+            "Calle Esmeralda"
+          ]
+        },
+        {
+          "code": "CL-CO",
+          "name": "Coquimbo",
+          "type": "Region",
+          "streets": [
+            "Calle Condell",
+            "Av. Pedro de Valdivia",
+            "Calle Arturo Prat",
+            "Calle Bandera"
+          ]
+        },
+        {
+          "code": "CL-AR",
+          "name": "La Araucanía",
+          "type": "Region",
+          "streets": [
+            "Av. Apoquindo",
+            "Calle Bandera",
+            "Calle Estado",
+            "Av. Pedro de Valdivia"
+          ]
+        },
+        {
+          "code": "CL-LI",
+          "name": "Libertador General Bernardo O'Higgins",
+          "type": "Region",
+          "streets": [
+            "Calle Bandera",
+            "Calle Estado",
+            "Calle Condell",
+            "Av. Libertador Bernardo O'Higgins"
+          ]
+        },
+        {
+          "code": "CL-LL",
+          "name": "Los Lagos",
+          "type": "Region",
+          "streets": [
+            "Av. Libertador Bernardo O'Higgins",
+            "Av. Vicuña Mackenna",
+            "Calle Condell",
+            "Calle Manuel Montt"
+          ]
+        },
+        {
+          "code": "CL-LR",
+          "name": "Los Ríos",
+          "type": "Region",
+          "streets": [
+            "Av. Vicuña Mackenna",
+            "Av. Libertador Bernardo O'Higgins",
+            "Calle Arturo Prat",
+            "Av. Providencia"
+          ]
+        },
+        {
+          "code": "CL-MA",
+          "name": "Magallanes",
+          "type": "Region",
+          "streets": [
+            "Calle Estado",
+            "Calle Manuel Montt",
+            "Av. Libertador Bernardo O'Higgins",
+            "Av. Grecia"
+          ]
+        },
+        {
+          "code": "CL-ML",
+          "name": "Maule",
+          "type": "Region",
+          "streets": [
+            "Calle Arturo Prat",
+            "Calle Manuel Montt",
+            "Av. Providencia",
+            "Calle Estado"
+          ]
+        },
+        {
+          "code": "CL-RM",
+          "name": "Región Metropolitana de Santiago",
+          "type": "Region",
+          "streets": [
+            "Av. Pedro de Valdivia",
+            "Av. Grecia",
+            "Av. Libertador Bernardo O'Higgins",
+            "Av. Apoquindo"
+          ]
+        },
+        {
+          "code": "CL-TA",
+          "name": "Tarapacá",
+          "type": "Region",
+          "streets": [
+            "Av. Apoquindo",
+            "Calle Condell",
+            "Calle Arturo Prat",
+            "Av. Pedro de Valdivia"
+          ]
+        },
+        {
+          "code": "CL-VS",
+          "name": "Valparaíso",
+          "type": "Region",
+          "streets": [
+            "Av. Apoquindo",
+            "Av. Libertador Bernardo O'Higgins",
+            "Calle Arturo Prat",
+            "Av. Providencia"
+          ]
+        },
+        {
+          "code": "CL-NB",
+          "name": "Ñuble",
+          "type": "Region",
+          "streets": [
+            "Calle Esmeralda",
+            "Calle Condell",
+            "Calle Bandera",
+            "Av. Apoquindo"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "CO",
+      "iso3": "COL",
+      "name_en": "Colombia",
+      "name_es": "Colombia",
+      "region": "Sudamérica",
+      "lada": "+57",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "CO-AMA",
+          "name": "Amazonas",
+          "type": "Department",
+          "streets": [
+            "Calle 72",
+            "Carrera 15",
+            "Avenida Las Américas",
+            "Avenida El Dorado"
+          ]
+        },
+        {
+          "code": "CO-ANT",
+          "name": "Antioquia",
+          "type": "Department",
+          "streets": [
+            "Calle 72",
+            "Calle 100",
+            "Carrera 7",
+            "Carrera 50"
+          ]
+        },
+        {
+          "code": "CO-ARA",
+          "name": "Arauca",
+          "type": "Department",
+          "streets": [
+            "Carrera 30",
+            "Carrera 15",
+            "Calle 100",
+            "Calle 10"
+          ]
+        },
+        {
+          "code": "CO-ATL",
+          "name": "Atlántico",
+          "type": "Department",
+          "streets": [
+            "Carrera 30",
+            "Carrera 50",
+            "Avenida Caracas",
+            "Avenida Las Américas"
+          ]
+        },
+        {
+          "code": "CO-BOL",
+          "name": "Bolívar",
+          "type": "Department",
+          "streets": [
+            "Avenida Las Américas",
+            "Avenida Boyacá",
+            "Carrera 15",
+            "Carrera 7"
+          ]
+        },
+        {
+          "code": "CO-BOY",
+          "name": "Boyacá",
+          "type": "Department",
+          "streets": [
+            "Carrera 15",
+            "Avenida Boyacá",
+            "Carrera 7",
+            "Carrera 30"
+          ]
+        },
+        {
+          "code": "CO-CAL",
+          "name": "Caldas",
+          "type": "Department",
+          "streets": [
+            "Carrera 15",
+            "Calle 100",
+            "Avenida Las Américas",
+            "Avenida El Dorado"
+          ]
+        },
+        {
+          "code": "CO-CAQ",
+          "name": "Caquetá",
+          "type": "Department",
+          "streets": [
+            "Calle 100",
+            "Avenida Boyacá",
+            "Calle 10",
+            "Carrera 50"
+          ]
+        },
+        {
+          "code": "CO-CAS",
+          "name": "Casanare",
+          "type": "Department",
+          "streets": [
+            "Calle 100",
+            "Calle 72",
+            "Carrera 7",
+            "Carrera 30"
+          ]
+        },
+        {
+          "code": "CO-CAU",
+          "name": "Cauca",
+          "type": "Department",
+          "streets": [
+            "Avenida El Dorado",
+            "Calle 72",
+            "Carrera 50",
+            "Carrera 7"
+          ]
+        },
+        {
+          "code": "CO-CES",
+          "name": "Cesar",
+          "type": "Department",
+          "streets": [
+            "Avenida El Dorado",
+            "Avenida Las Américas",
+            "Avenida Caracas",
+            "Calle 72"
+          ]
+        },
+        {
+          "code": "CO-CHO",
+          "name": "Chocó",
+          "type": "Department",
+          "streets": [
+            "Avenida Las Américas",
+            "Calle 100",
+            "Calle 72",
+            "Carrera 7"
+          ]
+        },
+        {
+          "code": "CO-CUN",
+          "name": "Cundinamarca",
+          "type": "Department",
+          "streets": [
+            "Avenida Boyacá",
+            "Avenida El Dorado",
+            "Carrera 30",
+            "Calle 100"
+          ]
+        },
+        {
+          "code": "CO-COR",
+          "name": "Córdoba",
+          "type": "Department",
+          "streets": [
+            "Calle 26",
+            "Avenida Las Américas",
+            "Avenida Boyacá",
+            "Calle 72"
+          ]
+        },
+        {
+          "code": "CO-DC",
+          "name": "Distrito Capital de Bogotá",
+          "type": "Capital district",
+          "streets": [
+            "Calle 10",
+            "Carrera 30",
+            "Calle 72",
+            "Avenida El Dorado"
+          ]
+        },
+        {
+          "code": "CO-GUA",
+          "name": "Guainía",
+          "type": "Department",
+          "streets": [
+            "Carrera 30",
+            "Avenida Caracas",
+            "Avenida Las Américas",
+            "Calle 26"
+          ]
+        },
+        {
+          "code": "CO-GUV",
+          "name": "Guaviare",
+          "type": "Department",
+          "streets": [
+            "Calle 26",
+            "Carrera 7",
+            "Calle 100",
+            "Avenida Las Américas"
+          ]
+        },
+        {
+          "code": "CO-HUI",
+          "name": "Huila",
+          "type": "Department",
+          "streets": [
+            "Carrera 30",
+            "Avenida Caracas",
+            "Calle 10",
+            "Avenida Las Américas"
+          ]
+        },
+        {
+          "code": "CO-LAG",
+          "name": "La Guajira",
+          "type": "Department",
+          "streets": [
+            "Carrera 30",
+            "Carrera 50",
+            "Calle 72",
+            "Avenida Boyacá"
+          ]
+        },
+        {
+          "code": "CO-MAG",
+          "name": "Magdalena",
+          "type": "Department",
+          "streets": [
+            "Avenida Boyacá",
+            "Carrera 7",
+            "Calle 100",
+            "Carrera 50"
+          ]
+        },
+        {
+          "code": "CO-MET",
+          "name": "Meta",
+          "type": "Department",
+          "streets": [
+            "Calle 26",
+            "Calle 100",
+            "Avenida Boyacá",
+            "Carrera 15"
+          ]
+        },
+        {
+          "code": "CO-NAR",
+          "name": "Nariño",
+          "type": "Department",
+          "streets": [
+            "Calle 10",
+            "Carrera 50",
+            "Carrera 30",
+            "Avenida Las Américas"
+          ]
+        },
+        {
+          "code": "CO-NSA",
+          "name": "Norte de Santander",
+          "type": "Department",
+          "streets": [
+            "Calle 72",
+            "Avenida Caracas",
+            "Carrera 30",
+            "Carrera 7"
+          ]
+        },
+        {
+          "code": "CO-PUT",
+          "name": "Putumayo",
+          "type": "Department",
+          "streets": [
+            "Calle 100",
+            "Carrera 15",
+            "Carrera 7",
+            "Avenida El Dorado"
+          ]
+        },
+        {
+          "code": "CO-QUI",
+          "name": "Quindío",
+          "type": "Department",
+          "streets": [
+            "Calle 100",
+            "Calle 72",
+            "Calle 10",
+            "Carrera 50"
+          ]
+        },
+        {
+          "code": "CO-RIS",
+          "name": "Risaralda",
+          "type": "Department",
+          "streets": [
+            "Avenida Boyacá",
+            "Calle 26",
+            "Calle 10",
+            "Avenida El Dorado"
+          ]
+        },
+        {
+          "code": "CO-SAP",
+          "name": "San Andrés, Providencia y Santa Catalina",
+          "type": "Department",
+          "streets": [
+            "Avenida Las Américas",
+            "Carrera 50",
+            "Carrera 30",
+            "Carrera 7"
+          ]
+        },
+        {
+          "code": "CO-SAN",
+          "name": "Santander",
+          "type": "Department",
+          "streets": [
+            "Avenida Caracas",
+            "Carrera 50",
+            "Calle 26",
+            "Calle 100"
+          ]
+        },
+        {
+          "code": "CO-SUC",
+          "name": "Sucre",
+          "type": "Department",
+          "streets": [
+            "Avenida El Dorado",
+            "Carrera 7",
+            "Calle 26",
+            "Avenida Caracas"
+          ]
+        },
+        {
+          "code": "CO-TOL",
+          "name": "Tolima",
+          "type": "Department",
+          "streets": [
+            "Calle 10",
+            "Calle 72",
+            "Carrera 7",
+            "Calle 26"
+          ]
+        },
+        {
+          "code": "CO-VAC",
+          "name": "Valle del Cauca",
+          "type": "Department",
+          "streets": [
+            "Calle 26",
+            "Carrera 30",
+            "Carrera 50",
+            "Avenida El Dorado"
+          ]
+        },
+        {
+          "code": "CO-VAU",
+          "name": "Vaupés",
+          "type": "Department",
+          "streets": [
+            "Calle 26",
+            "Carrera 50",
+            "Carrera 30",
+            "Avenida Las Américas"
+          ]
+        },
+        {
+          "code": "CO-VID",
+          "name": "Vichada",
+          "type": "Department",
+          "streets": [
+            "Avenida El Dorado",
+            "Carrera 15",
+            "Carrera 7",
+            "Avenida Caracas"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "EC",
+      "iso3": "ECU",
+      "name_en": "Ecuador",
+      "name_es": "Ecuador",
+      "region": "Sudamérica",
+      "lada": "+593",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "EC-A",
+          "name": "Azuay",
+          "type": "Province",
+          "streets": [
+            "Calle Sucre",
+            "Av. 9 de Octubre",
+            "Calle Olmedo",
+            "Av. 10 de Agosto"
+          ]
+        },
+        {
+          "code": "EC-B",
+          "name": "Bolívar",
+          "type": "Province",
+          "streets": [
+            "Av. de los Shyris",
+            "Av. Quito",
+            "Av. 10 de Agosto",
+            "Calle Olmedo"
+          ]
+        },
+        {
+          "code": "EC-C",
+          "name": "Carchi",
+          "type": "Province",
+          "streets": [
+            "Calle Rocafuerte",
+            "Calle Sucre",
+            "Av. 6 de Diciembre",
+            "Av. Colón"
+          ]
+        },
+        {
+          "code": "EC-F",
+          "name": "Cañar",
+          "type": "Province",
+          "streets": [
+            "Av. de los Shyris",
+            "Av. 9 de Octubre",
+            "Calle Sucre",
+            "Av. Amazonas"
+          ]
+        },
+        {
+          "code": "EC-H",
+          "name": "Chimborazo",
+          "type": "Province",
+          "streets": [
+            "Av. Amazonas",
+            "Calle Sucre",
+            "Calle García Moreno",
+            "Calle Bolívar"
+          ]
+        },
+        {
+          "code": "EC-X",
+          "name": "Cotopaxi",
+          "type": "Province",
+          "streets": [
+            "Calle Rocafuerte",
+            "Av. Quito",
+            "Av. 6 de Diciembre",
+            "Calle Bolívar"
+          ]
+        },
+        {
+          "code": "EC-O",
+          "name": "El Oro",
+          "type": "Province",
+          "streets": [
+            "Calle Rocafuerte",
+            "Av. Amazonas",
+            "Av. Quito",
+            "Av. de los Shyris"
+          ]
+        },
+        {
+          "code": "EC-E",
+          "name": "Esmeraldas",
+          "type": "Province",
+          "streets": [
+            "Calle Sucre",
+            "Calle Rocafuerte",
+            "Av. Quito",
+            "Calle García Moreno"
+          ]
+        },
+        {
+          "code": "EC-W",
+          "name": "Galápagos",
+          "type": "Province",
+          "streets": [
+            "Av. de los Shyris",
+            "Calle García Moreno",
+            "Av. 10 de Agosto",
+            "Av. Amazonas"
+          ]
+        },
+        {
+          "code": "EC-G",
+          "name": "Guayas",
+          "type": "Province",
+          "streets": [
+            "Av. Amazonas",
+            "Av. Colón",
+            "Av. 10 de Agosto",
+            "Av. Quito"
+          ]
+        },
+        {
+          "code": "EC-I",
+          "name": "Imbabura",
+          "type": "Province",
+          "streets": [
+            "Av. 6 de Diciembre",
+            "Calle Bolívar",
+            "Calle García Moreno",
+            "Av. de los Shyris"
+          ]
+        },
+        {
+          "code": "EC-L",
+          "name": "Loja",
+          "type": "Province",
+          "streets": [
+            "Av. Quito",
+            "Av. de los Shyris",
+            "Av. 6 de Diciembre",
+            "Av. 10 de Agosto"
+          ]
+        },
+        {
+          "code": "EC-R",
+          "name": "Los Ríos",
+          "type": "Province",
+          "streets": [
+            "Calle Olmedo",
+            "Av. 9 de Octubre",
+            "Av. 10 de Agosto",
+            "Calle Bolívar"
+          ]
+        },
+        {
+          "code": "EC-M",
+          "name": "Manabí",
+          "type": "Province",
+          "streets": [
+            "Av. 6 de Diciembre",
+            "Calle Rocafuerte",
+            "Av. Amazonas",
+            "Av. Quito"
+          ]
+        },
+        {
+          "code": "EC-S",
+          "name": "Morona Santiago",
+          "type": "Province",
+          "streets": [
+            "Av. 6 de Diciembre",
+            "Calle Rocafuerte",
+            "Av. Amazonas",
+            "Calle Olmedo"
+          ]
+        },
+        {
+          "code": "EC-N",
+          "name": "Napo",
+          "type": "Province",
+          "streets": [
+            "Av. 9 de Octubre",
+            "Calle Bolívar",
+            "Av. 10 de Agosto",
+            "Av. 6 de Diciembre"
+          ]
+        },
+        {
+          "code": "EC-D",
+          "name": "Orellana",
+          "type": "Province",
+          "streets": [
+            "Av. Quito",
+            "Calle Sucre",
+            "Av. 6 de Diciembre",
+            "Av. Colón"
+          ]
+        },
+        {
+          "code": "EC-Y",
+          "name": "Pastaza",
+          "type": "Province",
+          "streets": [
+            "Av. 10 de Agosto",
+            "Av. Colón",
+            "Calle Rocafuerte",
+            "Calle Olmedo"
+          ]
+        },
+        {
+          "code": "EC-P",
+          "name": "Pichincha",
+          "type": "Province",
+          "streets": [
+            "Calle García Moreno",
+            "Av. 6 de Diciembre",
+            "Calle Rocafuerte",
+            "Calle Sucre"
+          ]
+        },
+        {
+          "code": "EC-SE",
+          "name": "Santa Elena",
+          "type": "Province",
+          "streets": [
+            "Calle García Moreno",
+            "Calle Olmedo",
+            "Av. Amazonas",
+            "Av. Colón"
+          ]
+        },
+        {
+          "code": "EC-SD",
+          "name": "Santo Domingo de los Tsáchilas",
+          "type": "Province",
+          "streets": [
+            "Av. 6 de Diciembre",
+            "Calle Bolívar",
+            "Av. de los Shyris",
+            "Av. Amazonas"
+          ]
+        },
+        {
+          "code": "EC-U",
+          "name": "Sucumbíos",
+          "type": "Province",
+          "streets": [
+            "Av. 6 de Diciembre",
+            "Calle Bolívar",
+            "Av. Quito",
+            "Av. Colón"
+          ]
+        },
+        {
+          "code": "EC-T",
+          "name": "Tungurahua",
+          "type": "Province",
+          "streets": [
+            "Av. Quito",
+            "Av. 10 de Agosto",
+            "Calle Bolívar",
+            "Calle Rocafuerte"
+          ]
+        },
+        {
+          "code": "EC-Z",
+          "name": "Zamora Chinchipe",
+          "type": "Province",
+          "streets": [
+            "Calle García Moreno",
+            "Calle Sucre",
+            "Calle Olmedo",
+            "Av. Amazonas"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "GF",
+      "iso3": "GUF",
+      "name_en": "French Guiana",
+      "name_es": "Guayana Francesa",
+      "region": "Sudamérica",
+      "lada": "+594",
+      "area_codes": [],
+      "states": [
+        {
+          "code": null,
+          "name": "French Guiana",
+          "type": "Territory",
+          "streets": [
+            "Rue des Écoles",
+            "Rue du Commerce",
+            "Rue Victor Schoelcher",
+            "Rue de la Liberté"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "GY",
+      "iso3": "GUY",
+      "name_en": "Guyana",
+      "name_es": "Guyana",
+      "region": "Sudamérica",
+      "lada": "+592",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "GY-BA",
+          "name": "Barima-Waini",
+          "type": "Region",
+          "streets": [
+            "Market Street",
+            "High Street",
+            "Main Street",
+            "Harbour Road"
+          ]
+        },
+        {
+          "code": "GY-CU",
+          "name": "Cuyuni-Mazaruni",
+          "type": "Region",
+          "streets": [
+            "Bay Street",
+            "Church Street",
+            "Queen Street",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "GY-DE",
+          "name": "Demerara-Mahaica",
+          "type": "Region",
+          "streets": [
+            "King Street",
+            "Bay Street",
+            "Harbour Road",
+            "High Street"
+          ]
+        },
+        {
+          "code": "GY-EB",
+          "name": "East Berbice-Corentyne",
+          "type": "Region",
+          "streets": [
+            "Bay Street",
+            "Church Street",
+            "Harbour Road",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "GY-ES",
+          "name": "Essequibo Islands-West Demerara",
+          "type": "Region",
+          "streets": [
+            "Main Street",
+            "High Street",
+            "Harbour Road",
+            "King Street"
+          ]
+        },
+        {
+          "code": "GY-MA",
+          "name": "Mahaica-Berbice",
+          "type": "Region",
+          "streets": [
+            "Bay Street",
+            "Queen Street",
+            "Market Street",
+            "Church Street"
+          ]
+        },
+        {
+          "code": "GY-PM",
+          "name": "Pomeroon-Supenaam",
+          "type": "Region",
+          "streets": [
+            "Market Street",
+            "Bay Street",
+            "King Street",
+            "Main Street"
+          ]
+        },
+        {
+          "code": "GY-PT",
+          "name": "Potaro-Siparuni",
+          "type": "Region",
+          "streets": [
+            "Church Street",
+            "Market Street",
+            "Main Street",
+            "Bay Street"
+          ]
+        },
+        {
+          "code": "GY-UD",
+          "name": "Upper Demerara-Berbice",
+          "type": "Region",
+          "streets": [
+            "Queen Street",
+            "Bay Street",
+            "King Street",
+            "Church Street"
+          ]
+        },
+        {
+          "code": "GY-UT",
+          "name": "Upper Takutu-Upper Essequibo",
+          "type": "Region",
+          "streets": [
+            "Queen Street",
+            "Church Street",
+            "Main Street",
+            "King Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "FK",
+      "iso3": "FLK",
+      "name_en": "Falkland Islands (Malvinas)",
+      "name_es": "Islas Falkland (Malvinas)",
+      "region": "Sudamérica",
+      "lada": "+500",
+      "area_codes": [],
+      "states": [
+        {
+          "code": null,
+          "name": "Falkland Islands (Malvinas)",
+          "type": "Territory",
+          "streets": [
+            "King Street",
+            "Church Street",
+            "Main Street",
+            "Queen Street"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "PY",
+      "iso3": "PRY",
+      "name_en": "Paraguay",
+      "name_es": "Paraguay",
+      "region": "Sudamérica",
+      "lada": "+595",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "PY-16",
+          "name": "Alto Paraguay",
+          "type": "Department",
+          "streets": [
+            "Calle 14 de Mayo",
+            "Calle Estrella",
+            "Av. San Martín",
+            "Calle Independencia Nacional"
+          ]
+        },
+        {
+          "code": "PY-10",
+          "name": "Alto Paraná",
+          "type": "Department",
+          "streets": [
+            "Av. España",
+            "Av. San Martín",
+            "Calle Oliva",
+            "Av. Aviadores del Chaco"
+          ]
+        },
+        {
+          "code": "PY-13",
+          "name": "Amambay",
+          "type": "Department",
+          "streets": [
+            "Av. Mariscal López",
+            "Calle 14 de Mayo",
+            "Calle Independencia Nacional",
+            "Calle Chile"
+          ]
+        },
+        {
+          "code": "PY-ASU",
+          "name": "Asunción",
+          "type": "Capital",
+          "streets": [
+            "Av. San Martín",
+            "Calle 14 de Mayo",
+            "Av. Aviadores del Chaco",
+            "Calle Independencia Nacional"
+          ]
+        },
+        {
+          "code": "PY-19",
+          "name": "Boquerón",
+          "type": "Department",
+          "streets": [
+            "Calle Independencia Nacional",
+            "Calle Chile",
+            "Av. San Martín",
+            "Calle Oliva"
+          ]
+        },
+        {
+          "code": "PY-5",
+          "name": "Caaguazú",
+          "type": "Department",
+          "streets": [
+            "Calle Estrella",
+            "Av. San Martín",
+            "Av. Eusebio Ayala",
+            "Av. Mariscal López"
+          ]
+        },
+        {
+          "code": "PY-6",
+          "name": "Caazapá",
+          "type": "Department",
+          "streets": [
+            "Calle 14 de Mayo",
+            "Calle Independencia Nacional",
+            "Av. España",
+            "Av. Mariscal López"
+          ]
+        },
+        {
+          "code": "PY-14",
+          "name": "Canindeyú",
+          "type": "Department",
+          "streets": [
+            "Av. Mariscal López",
+            "Calle Independencia Nacional",
+            "Av. Eusebio Ayala",
+            "Calle Estrella"
+          ]
+        },
+        {
+          "code": "PY-11",
+          "name": "Central",
+          "type": "Department",
+          "streets": [
+            "Av. San Martín",
+            "Av. España",
+            "Calle Independencia Nacional",
+            "Calle Estrella"
+          ]
+        },
+        {
+          "code": "PY-1",
+          "name": "Concepción",
+          "type": "Department",
+          "streets": [
+            "Av. Aviadores del Chaco",
+            "Av. España",
+            "Calle 14 de Mayo",
+            "Calle Palma"
+          ]
+        },
+        {
+          "code": "PY-3",
+          "name": "Cordillera",
+          "type": "Department",
+          "streets": [
+            "Calle 14 de Mayo",
+            "Calle Palma",
+            "Calle Chile",
+            "Av. España"
+          ]
+        },
+        {
+          "code": "PY-4",
+          "name": "Guairá",
+          "type": "Department",
+          "streets": [
+            "Av. Aviadores del Chaco",
+            "Av. Artigas",
+            "Calle Chile",
+            "Av. España"
+          ]
+        },
+        {
+          "code": "PY-7",
+          "name": "Itapúa",
+          "type": "Department",
+          "streets": [
+            "Calle Independencia Nacional",
+            "Av. Artigas",
+            "Calle 14 de Mayo",
+            "Av. España"
+          ]
+        },
+        {
+          "code": "PY-8",
+          "name": "Misiones",
+          "type": "Department",
+          "streets": [
+            "Av. Artigas",
+            "Calle Oliva",
+            "Calle Chile",
+            "Calle Estrella"
+          ]
+        },
+        {
+          "code": "PY-9",
+          "name": "Paraguarí",
+          "type": "Department",
+          "streets": [
+            "Av. Artigas",
+            "Av. Mariscal López",
+            "Av. Eusebio Ayala",
+            "Av. San Martín"
+          ]
+        },
+        {
+          "code": "PY-15",
+          "name": "Presidente Hayes",
+          "type": "Department",
+          "streets": [
+            "Av. Artigas",
+            "Av. Aviadores del Chaco",
+            "Calle Estrella",
+            "Calle Palma"
+          ]
+        },
+        {
+          "code": "PY-2",
+          "name": "San Pedro",
+          "type": "Department",
+          "streets": [
+            "Calle Oliva",
+            "Av. Artigas",
+            "Av. Mariscal López",
+            "Calle Palma"
+          ]
+        },
+        {
+          "code": "PY-12",
+          "name": "Ñeembucú",
+          "type": "Department",
+          "streets": [
+            "Calle Chile",
+            "Av. San Martín",
+            "Calle Palma",
+            "Av. Mariscal López"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "PE",
+      "iso3": "PER",
+      "name_en": "Peru",
+      "name_es": "Perú",
+      "region": "Sudamérica",
+      "lada": "+51",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "PE-AMA",
+          "name": "Amazonas",
+          "type": "Region",
+          "streets": [
+            "Av. La Marina",
+            "Av. Arequipa",
+            "Calle Bolívar",
+            "Av. Larco"
+          ]
+        },
+        {
+          "code": "PE-ANC",
+          "name": "Ancash",
+          "type": "Region",
+          "streets": [
+            "Av. Arequipa",
+            "Av. Grau",
+            "Av. Larco",
+            "Av. Brasil"
+          ]
+        },
+        {
+          "code": "PE-APU",
+          "name": "Apurímac",
+          "type": "Region",
+          "streets": [
+            "Av. Arequipa",
+            "Jirón de la Unión",
+            "Av. Grau",
+            "Jirón Ayacucho"
+          ]
+        },
+        {
+          "code": "PE-ARE",
+          "name": "Arequipa",
+          "type": "Region",
+          "streets": [
+            "Calle Bolívar",
+            "Av. Arequipa",
+            "Av. Tacna",
+            "Jirón Ayacucho"
+          ]
+        },
+        {
+          "code": "PE-AYA",
+          "name": "Ayacucho",
+          "type": "Region",
+          "streets": [
+            "Av. Larco",
+            "Av. La Marina",
+            "Av. Javier Prado",
+            "Jirón Ayacucho"
+          ]
+        },
+        {
+          "code": "PE-CAJ",
+          "name": "Cajamarca",
+          "type": "Region",
+          "streets": [
+            "Jirón Ayacucho",
+            "Jirón Junín",
+            "Av. La Marina",
+            "Av. Grau"
+          ]
+        },
+        {
+          "code": "PE-CUS",
+          "name": "Cusco",
+          "type": "Region",
+          "streets": [
+            "Calle Bolívar",
+            "Av. Larco",
+            "Calle San Martín",
+            "Av. La Marina"
+          ]
+        },
+        {
+          "code": "PE-CAL",
+          "name": "El Callao",
+          "type": "Region",
+          "streets": [
+            "Av. Brasil",
+            "Jirón Junín",
+            "Calle San Martín",
+            "Av. Larco"
+          ]
+        },
+        {
+          "code": "PE-HUV",
+          "name": "Huancavelica",
+          "type": "Region",
+          "streets": [
+            "Av. Grau",
+            "Jirón Ayacucho",
+            "Av. Tacna",
+            "Av. Arequipa"
+          ]
+        },
+        {
+          "code": "PE-HUC",
+          "name": "Huánuco",
+          "type": "Region",
+          "streets": [
+            "Jirón Ayacucho",
+            "Av. Tacna",
+            "Calle Bolívar",
+            "Av. Grau"
+          ]
+        },
+        {
+          "code": "PE-ICA",
+          "name": "Ica",
+          "type": "Region",
+          "streets": [
+            "Jirón de la Unión",
+            "Calle San Martín",
+            "Av. Larco",
+            "Av. Brasil"
+          ]
+        },
+        {
+          "code": "PE-JUN",
+          "name": "Junín",
+          "type": "Region",
+          "streets": [
+            "Jirón de la Unión",
+            "Av. Tacna",
+            "Av. Larco",
+            "Jirón Junín"
+          ]
+        },
+        {
+          "code": "PE-LAL",
+          "name": "La Libertad",
+          "type": "Region",
+          "streets": [
+            "Av. Brasil",
+            "Av. Grau",
+            "Av. La Marina",
+            "Jirón Junín"
+          ]
+        },
+        {
+          "code": "PE-LAM",
+          "name": "Lambayeque",
+          "type": "Region",
+          "streets": [
+            "Jirón de la Unión",
+            "Av. Larco",
+            "Calle San Martín",
+            "Av. Arequipa"
+          ]
+        },
+        {
+          "code": "PE-LIM",
+          "name": "Lima",
+          "type": "Region",
+          "streets": [
+            "Jirón Ayacucho",
+            "Av. La Marina",
+            "Av. Larco",
+            "Av. Arequipa"
+          ]
+        },
+        {
+          "code": "PE-LOR",
+          "name": "Loreto",
+          "type": "Region",
+          "streets": [
+            "Av. La Marina",
+            "Av. Larco",
+            "Jirón Ayacucho",
+            "Av. Arequipa"
+          ]
+        },
+        {
+          "code": "PE-MDD",
+          "name": "Madre de Dios",
+          "type": "Region",
+          "streets": [
+            "Av. La Marina",
+            "Jirón Junín",
+            "Av. Arequipa",
+            "Av. Grau"
+          ]
+        },
+        {
+          "code": "PE-MOQ",
+          "name": "Moquegua",
+          "type": "Region",
+          "streets": [
+            "Av. La Marina",
+            "Av. Brasil",
+            "Av. Javier Prado",
+            "Jirón de la Unión"
+          ]
+        },
+        {
+          "code": "PE-LMA",
+          "name": "Municipalidad Metropolitana de Lima",
+          "type": "Municipality",
+          "streets": [
+            "Av. Grau",
+            "Jirón Ayacucho",
+            "Av. Larco",
+            "Av. Javier Prado"
+          ]
+        },
+        {
+          "code": "PE-PAS",
+          "name": "Pasco",
+          "type": "Region",
+          "streets": [
+            "Av. Javier Prado",
+            "Jirón Junín",
+            "Av. Grau",
+            "Calle Bolívar"
+          ]
+        },
+        {
+          "code": "PE-PIU",
+          "name": "Piura",
+          "type": "Region",
+          "streets": [
+            "Calle San Martín",
+            "Calle Bolívar",
+            "Av. Grau",
+            "Av. Arequipa"
+          ]
+        },
+        {
+          "code": "PE-PUN",
+          "name": "Puno",
+          "type": "Region",
+          "streets": [
+            "Jirón de la Unión",
+            "Jirón Junín",
+            "Av. Larco",
+            "Av. Grau"
+          ]
+        },
+        {
+          "code": "PE-SAM",
+          "name": "San Martín",
+          "type": "Region",
+          "streets": [
+            "Calle Bolívar",
+            "Jirón de la Unión",
+            "Av. Tacna",
+            "Av. Grau"
+          ]
+        },
+        {
+          "code": "PE-TAC",
+          "name": "Tacna",
+          "type": "Region",
+          "streets": [
+            "Jirón Ayacucho",
+            "Jirón de la Unión",
+            "Av. Grau",
+            "Av. Arequipa"
+          ]
+        },
+        {
+          "code": "PE-TUM",
+          "name": "Tumbes",
+          "type": "Region",
+          "streets": [
+            "Av. Tacna",
+            "Av. Larco",
+            "Jirón de la Unión",
+            "Jirón Ayacucho"
+          ]
+        },
+        {
+          "code": "PE-UCA",
+          "name": "Ucayali",
+          "type": "Region",
+          "streets": [
+            "Av. Grau",
+            "Av. Tacna",
+            "Av. Brasil",
+            "Av. Larco"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "SR",
+      "iso3": "SUR",
+      "name_en": "Suriname",
+      "name_es": "Surinám",
+      "region": "Sudamérica",
+      "lada": "+597",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "SR-BR",
+          "name": "Brokopondo",
+          "type": "District",
+          "streets": [
+            "Hoofdstraat",
+            "Havenstraat",
+            "Marktstraat",
+            "Dorpsstraat"
+          ]
+        },
+        {
+          "code": "SR-CM",
+          "name": "Commewijne",
+          "type": "District",
+          "streets": [
+            "Marktstraat",
+            "Hoofdstraat",
+            "Kerkstraat",
+            "Wilhelminastraat"
+          ]
+        },
+        {
+          "code": "SR-CR",
+          "name": "Coronie",
+          "type": "District",
+          "streets": [
+            "Kerkstraat",
+            "Wilhelminastraat",
+            "Julianastraat",
+            "Dorpsstraat"
+          ]
+        },
+        {
+          "code": "SR-MA",
+          "name": "Marowijne",
+          "type": "District",
+          "streets": [
+            "Hoofdstraat",
+            "Kerkstraat",
+            "Schoolstraat",
+            "Wilhelminastraat"
+          ]
+        },
+        {
+          "code": "SR-NI",
+          "name": "Nickerie",
+          "type": "District",
+          "streets": [
+            "Havenstraat",
+            "Julianastraat",
+            "Dorpsstraat",
+            "Kerkstraat"
+          ]
+        },
+        {
+          "code": "SR-PR",
+          "name": "Para",
+          "type": "District",
+          "streets": [
+            "Havenstraat",
+            "Marktstraat",
+            "Wilhelminastraat",
+            "Schoolstraat"
+          ]
+        },
+        {
+          "code": "SR-PM",
+          "name": "Paramaribo",
+          "type": "District",
+          "streets": [
+            "Marktstraat",
+            "Dorpsstraat",
+            "Kerkstraat",
+            "Wilhelminastraat"
+          ]
+        },
+        {
+          "code": "SR-SA",
+          "name": "Saramacca",
+          "type": "District",
+          "streets": [
+            "Marktstraat",
+            "Dorpsstraat",
+            "Kerkstraat",
+            "Wilhelminastraat"
+          ]
+        },
+        {
+          "code": "SR-SI",
+          "name": "Sipaliwini",
+          "type": "District",
+          "streets": [
+            "Julianastraat",
+            "Wilhelminastraat",
+            "Hoofdstraat",
+            "Kerkstraat"
+          ]
+        },
+        {
+          "code": "SR-WA",
+          "name": "Wanica",
+          "type": "District",
+          "streets": [
+            "Marktstraat",
+            "Julianastraat",
+            "Kerkstraat",
+            "Schoolstraat"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "UY",
+      "iso3": "URY",
+      "name_en": "Uruguay",
+      "name_es": "Uruguay",
+      "region": "Sudamérica",
+      "lada": "+598",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "UY-AR",
+          "name": "Artigas",
+          "type": "Department",
+          "streets": [
+            "Av. Artigas",
+            "Calle Rincón",
+            "Av. Rivera",
+            "Bulevar España"
+          ]
+        },
+        {
+          "code": "UY-CA",
+          "name": "Canelones",
+          "type": "Department",
+          "streets": [
+            "Av. Agraciada",
+            "Bulevar España",
+            "Av. Italia",
+            "Calle Treinta y Tres"
+          ]
+        },
+        {
+          "code": "UY-CL",
+          "name": "Cerro Largo",
+          "type": "Department",
+          "streets": [
+            "Bulevar España",
+            "Av. Rivera",
+            "Av. Italia",
+            "Av. Agraciada"
+          ]
+        },
+        {
+          "code": "UY-CO",
+          "name": "Colonia",
+          "type": "Department",
+          "streets": [
+            "Calle Colonia",
+            "Av. Rivera",
+            "Calle Sarandí",
+            "Av. 18 de Julio"
+          ]
+        },
+        {
+          "code": "UY-DU",
+          "name": "Durazno",
+          "type": "Department",
+          "streets": [
+            "Calle Rincón",
+            "Calle Ituzaingó",
+            "Av. Brasil",
+            "Av. Agraciada"
+          ]
+        },
+        {
+          "code": "UY-FS",
+          "name": "Flores",
+          "type": "Department",
+          "streets": [
+            "Av. Italia",
+            "Av. 18 de Julio",
+            "Calle Colonia",
+            "Calle Rincón"
+          ]
+        },
+        {
+          "code": "UY-FD",
+          "name": "Florida",
+          "type": "Department",
+          "streets": [
+            "Bulevar España",
+            "Av. 18 de Julio",
+            "Calle Colonia",
+            "Calle Rincón"
+          ]
+        },
+        {
+          "code": "UY-LA",
+          "name": "Lavalleja",
+          "type": "Department",
+          "streets": [
+            "Av. Agraciada",
+            "Av. 18 de Julio",
+            "Calle Sarandí",
+            "Calle Rincón"
+          ]
+        },
+        {
+          "code": "UY-MA",
+          "name": "Maldonado",
+          "type": "Department",
+          "streets": [
+            "Av. Brasil",
+            "Calle Rincón",
+            "Calle Ituzaingó",
+            "Calle Treinta y Tres"
+          ]
+        },
+        {
+          "code": "UY-MO",
+          "name": "Montevideo",
+          "type": "Department",
+          "streets": [
+            "Calle Colonia",
+            "Av. Agraciada",
+            "Av. Rivera",
+            "Calle Sarandí"
+          ]
+        },
+        {
+          "code": "UY-PA",
+          "name": "Paysandú",
+          "type": "Department",
+          "streets": [
+            "Av. Rivera",
+            "Av. Artigas",
+            "Calle Ituzaingó",
+            "Av. Brasil"
+          ]
+        },
+        {
+          "code": "UY-RV",
+          "name": "Rivera",
+          "type": "Department",
+          "streets": [
+            "Calle Ituzaingó",
+            "Av. Italia",
+            "Bulevar España",
+            "Calle Treinta y Tres"
+          ]
+        },
+        {
+          "code": "UY-RO",
+          "name": "Rocha",
+          "type": "Department",
+          "streets": [
+            "Calle Treinta y Tres",
+            "Calle Rincón",
+            "Calle Ituzaingó",
+            "Av. Artigas"
+          ]
+        },
+        {
+          "code": "UY-RN",
+          "name": "Río Negro",
+          "type": "Department",
+          "streets": [
+            "Av. Italia",
+            "Av. Brasil",
+            "Calle Ituzaingó",
+            "Calle Sarandí"
+          ]
+        },
+        {
+          "code": "UY-SA",
+          "name": "Salto",
+          "type": "Department",
+          "streets": [
+            "Calle Sarandí",
+            "Calle Rincón",
+            "Calle Colonia",
+            "Calle Ituzaingó"
+          ]
+        },
+        {
+          "code": "UY-SJ",
+          "name": "San José",
+          "type": "Department",
+          "streets": [
+            "Calle Sarandí",
+            "Calle Rincón",
+            "Av. 18 de Julio",
+            "Av. Artigas"
+          ]
+        },
+        {
+          "code": "UY-SO",
+          "name": "Soriano",
+          "type": "Department",
+          "streets": [
+            "Av. Rivera",
+            "Calle Treinta y Tres",
+            "Av. Brasil",
+            "Calle Colonia"
+          ]
+        },
+        {
+          "code": "UY-TA",
+          "name": "Tacuarembó",
+          "type": "Department",
+          "streets": [
+            "Calle Sarandí",
+            "Av. Agraciada",
+            "Calle Rincón",
+            "Calle Colonia"
+          ]
+        },
+        {
+          "code": "UY-TT",
+          "name": "Treinta y Tres",
+          "type": "Department",
+          "streets": [
+            "Calle Sarandí",
+            "Bulevar España",
+            "Av. Artigas",
+            "Av. Italia"
+          ]
+        }
+      ]
+    },
+    {
+      "iso2": "VE",
+      "iso3": "VEN",
+      "name_en": "Venezuela, Bolivarian Republic of",
+      "name_es": "Venezuela, República Bolivariana de",
+      "region": "Sudamérica",
+      "lada": "+58",
+      "area_codes": [],
+      "states": [
+        {
+          "code": "VE-Z",
+          "name": "Amazonas",
+          "type": "State",
+          "streets": [
+            "Av. Francisco de Miranda",
+            "Av. Páez",
+            "Calle Sucre",
+            "Av. Las Delicias"
+          ]
+        },
+        {
+          "code": "VE-B",
+          "name": "Anzoátegui",
+          "type": "State",
+          "streets": [
+            "Av. Los Próceres",
+            "Calle Carabobo",
+            "Av. Las Delicias",
+            "Av. Urdaneta"
+          ]
+        },
+        {
+          "code": "VE-C",
+          "name": "Apure",
+          "type": "State",
+          "streets": [
+            "Calle Real",
+            "Calle Ricaurte",
+            "Calle Carabobo",
+            "Av. Francisco de Miranda"
+          ]
+        },
+        {
+          "code": "VE-D",
+          "name": "Aragua",
+          "type": "State",
+          "streets": [
+            "Av. Las Delicias",
+            "Av. Urdaneta",
+            "Calle Sucre",
+            "Av. Universidad"
+          ]
+        },
+        {
+          "code": "VE-E",
+          "name": "Barinas",
+          "type": "State",
+          "streets": [
+            "Av. Francisco de Miranda",
+            "Av. Los Próceres",
+            "Av. Páez",
+            "Calle Sucre"
+          ]
+        },
+        {
+          "code": "VE-F",
+          "name": "Bolívar",
+          "type": "State",
+          "streets": [
+            "Av. Francisco de Miranda",
+            "Calle Sucre",
+            "Av. Bolívar",
+            "Av. Páez"
+          ]
+        },
+        {
+          "code": "VE-G",
+          "name": "Carabobo",
+          "type": "State",
+          "streets": [
+            "Av. Páez",
+            "Av. Las Delicias",
+            "Av. Universidad",
+            "Av. Los Próceres"
+          ]
+        },
+        {
+          "code": "VE-H",
+          "name": "Cojedes",
+          "type": "State",
+          "streets": [
+            "Calle Real",
+            "Av. Los Próceres",
+            "Calle Carabobo",
+            "Av. Libertador"
+          ]
+        },
+        {
+          "code": "VE-Y",
+          "name": "Delta Amacuro",
+          "type": "State",
+          "streets": [
+            "Calle Carabobo",
+            "Calle Real",
+            "Calle Ricaurte",
+            "Av. Universidad"
+          ]
+        },
+        {
+          "code": "VE-W",
+          "name": "Dependencias Federales",
+          "type": "Federal dependency",
+          "streets": [
+            "Calle Ricaurte",
+            "Av. Bolívar",
+            "Av. Urdaneta",
+            "Calle Sucre"
+          ]
+        },
+        {
+          "code": "VE-A",
+          "name": "Distrito Capital",
+          "type": "Capital district",
+          "streets": [
+            "Av. Páez",
+            "Av. Urdaneta",
+            "Av. Libertador",
+            "Av. Francisco de Miranda"
+          ]
+        },
+        {
+          "code": "VE-I",
+          "name": "Falcón",
+          "type": "State",
+          "streets": [
+            "Av. Libertador",
+            "Av. Urdaneta",
+            "Calle Real",
+            "Av. Páez"
+          ]
+        },
+        {
+          "code": "VE-J",
+          "name": "Guárico",
+          "type": "State",
+          "streets": [
+            "Av. Urdaneta",
+            "Av. Universidad",
+            "Calle Real",
+            "Av. Francisco de Miranda"
+          ]
+        },
+        {
+          "code": "VE-X",
+          "name": "La Guaira",
+          "type": "State",
+          "streets": [
+            "Av. Universidad",
+            "Av. Las Delicias",
+            "Av. Libertador",
+            "Av. Urdaneta"
+          ]
+        },
+        {
+          "code": "VE-K",
+          "name": "Lara",
+          "type": "State",
+          "streets": [
+            "Av. Urdaneta",
+            "Calle Real",
+            "Calle Sucre",
+            "Av. Universidad"
+          ]
+        },
+        {
+          "code": "VE-M",
+          "name": "Miranda",
+          "type": "State",
+          "streets": [
+            "Av. Bolívar",
+            "Av. Las Delicias",
+            "Av. Los Próceres",
+            "Av. Libertador"
+          ]
+        },
+        {
+          "code": "VE-N",
+          "name": "Monagas",
+          "type": "State",
+          "streets": [
+            "Calle Ricaurte",
+            "Calle Sucre",
+            "Av. Francisco de Miranda",
+            "Av. Libertador"
+          ]
+        },
+        {
+          "code": "VE-L",
+          "name": "Mérida",
+          "type": "State",
+          "streets": [
+            "Av. Francisco de Miranda",
+            "Av. Urdaneta",
+            "Av. Libertador",
+            "Calle Sucre"
+          ]
+        },
+        {
+          "code": "VE-O",
+          "name": "Nueva Esparta",
+          "type": "State",
+          "streets": [
+            "Av. Urdaneta",
+            "Av. Los Próceres",
+            "Calle Sucre",
+            "Av. Páez"
+          ]
+        },
+        {
+          "code": "VE-P",
+          "name": "Portuguesa",
+          "type": "State",
+          "streets": [
+            "Calle Ricaurte",
+            "Calle Carabobo",
+            "Av. Universidad",
+            "Av. Páez"
+          ]
+        },
+        {
+          "code": "VE-R",
+          "name": "Sucre",
+          "type": "State",
+          "streets": [
+            "Av. Páez",
+            "Calle Ricaurte",
+            "Av. Francisco de Miranda",
+            "Av. Bolívar"
+          ]
+        },
+        {
+          "code": "VE-T",
+          "name": "Trujillo",
+          "type": "State",
+          "streets": [
+            "Calle Carabobo",
+            "Av. Libertador",
+            "Av. Las Delicias",
+            "Calle Real"
+          ]
+        },
+        {
+          "code": "VE-S",
+          "name": "Táchira",
+          "type": "State",
+          "streets": [
+            "Av. Las Delicias",
+            "Av. Páez",
+            "Av. Bolívar",
+            "Av. Universidad"
+          ]
+        },
+        {
+          "code": "VE-U",
+          "name": "Yaracuy",
+          "type": "State",
+          "streets": [
+            "Calle Carabobo",
+            "Calle Real",
+            "Av. Francisco de Miranda",
+            "Av. Urdaneta"
+          ]
+        },
+        {
+          "code": "VE-V",
+          "name": "Zulia",
+          "type": "State",
+          "streets": [
+            "Av. Universidad",
+            "Av. Libertador",
+            "Av. Urdaneta",
+            "Av. Las Delicias"
+          ]
+        }
+      ]
+    }
+  ]
+}
