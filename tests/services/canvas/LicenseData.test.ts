@@ -16,8 +16,19 @@ import {
   formatLicenseDate,
   resolveLocale,
 } from '@/services/canvas/LicenseData.js';
+import {
+  findCountryByPhone,
+  getStates,
+  normalizeDialPhone,
+} from '@/services/canvas/CountryCatalog.js';
 
 const ISSUED_AT = new Date(2026, 11, 9).getTime();
+
+const upper = (value: string): string =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase();
 
 function parseLicenseDate(value: string): Date {
   const [day, month, year] = value.split('/').map(Number);
@@ -39,25 +50,39 @@ describe('deriveUuid', () => {
 });
 
 describe('resolveLocale', () => {
-  it('maps a Mexican prefix to Mexico City', () => {
-    expect(resolveLocale('5215512345678')).toMatchObject({
-      city: 'CDMX',
-      region: 'CDMX',
-      county: 'CMX',
-    });
+  it('takes the country, state and street from the Americas catalog', () => {
+    const phone = '5215512345678';
+    const country = findCountryByPhone(phone);
+
+    expect(country?.iso2).toBe('MX');
+    const locale = resolveLocale(phone, 'user-1');
+    const stateNames = getStates(country!.id).map(state => upper(state.name));
+
+    expect(stateNames).toContain(locale.city);
+    expect(locale.region).toMatch(/^[A-Z]{2,4}$/);
+    expect(locale.streets).toHaveLength(1);
+    expect(locale.streets[0]).toBe(locale.streets[0].toUpperCase());
   });
 
-  it('maps a US/Canada prefix to the Hawaii template locale', () => {
-    expect(resolveLocale('18085550100')).toMatchObject({
-      city: 'HONOLULU',
-      region: 'HI',
-    });
+  it('is stable for the same seed', () => {
+    expect(resolveLocale('5215512345678', 'user-1')).toEqual(
+      resolveLocale('5215512345678', 'user-1'),
+    );
   });
 
-  it('maps other prefixes to their own city', () => {
-    expect(resolveLocale('5491123456789').city).toBe('BUENOS AIRES');
-    expect(resolveLocale('5511999999999').city).toBe('SAO PAULO');
-    expect(resolveLocale('447700900123').city).toBe('LONDON');
+  it('uses the area code to tell +1 countries apart', () => {
+    expect(findCountryByPhone('12425550100')?.iso2).toBe('BS');
+    expect(resolveLocale('12425550100', 'user-1').region).toMatch(/^[A-Z]{2,4}$/);
+    expect(findCountryByPhone('17875550100')?.iso2).toBe('PR');
+  });
+
+  it('drops the legacy Mexican mobile prefix before matching', () => {
+    expect(normalizeDialPhone('5219516526675')).toBe('529516526675');
+    expect(findCountryByPhone('5219516526675')?.iso2).toBe('MX');
+  });
+
+  it('falls back to the static table outside the Americas', () => {
+    expect(resolveLocale('447700900123', 'user-1').city).toBe('LONDON');
   });
 
   it('falls back to Hawaii when the phone is missing or unknown', () => {
@@ -104,12 +129,12 @@ describe('buildLicenseData', () => {
 
   it('derives the address and city/state from the phone locale', () => {
     const data = buildLicenseData({ seed: 'user-1', phone: '5215512345678', issuedAt: ISSUED_AT });
-    const locale = resolveLocale('5215512345678');
+    const locale = resolveLocale('5215512345678', 'user-1');
 
     expect(data.address).toMatch(/^\d{3,4} .+/);
-    expect(locale.streets.some(street => data.address.endsWith(street))).toBe(true);
-    expect(data.cityState).toBe('CDMX, CDMX 06600');
-    expect(data.cty).toBe('CMX');
+    expect(data.address.endsWith(locale.streets[0])).toBe(true);
+    expect(data.cityState).toBe(`${locale.city}, ${locale.region} ${locale.postal}`);
+    expect(data.cty).toBe(locale.county);
   });
 
   it('fills physical attributes within plausible license values', () => {

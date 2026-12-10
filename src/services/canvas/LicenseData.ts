@@ -3,9 +3,10 @@
  *
  * Builds the filler data printed on the `!profile` driver's license: a stable
  * UUID, a coherent birth/issue/expiry date set and deterministic physical
- * attributes. The location is inferred from the phone number's calling code so
- * a `+52` user gets a Mexico City address and a `+1` user gets Hawaii, matching
- * the license template.
+ * attributes. The location is inferred from the phone number's calling code:
+ * `data/americas.sqlite` supplies the country, state and street for American
+ * numbers, and a static table covers the rest of the world (with Hawaii as the
+ * neutral fallback).
  *
  * Every value derived from a seed is stable for the same user: the same JID
  * always produces the same UUID, dates and attributes, so the card does not
@@ -15,6 +16,7 @@
  */
 
 import { createHash } from 'crypto';
+import { findCountryByPhone, getStates } from './CountryCatalog.js';
 
 /** Generic address block for one calling code. */
 export interface LicenseLocale {
@@ -62,7 +64,11 @@ export const DEFAULT_LOCALE: LicenseLocale = {
   streets: ['KALAKAUA AVE', 'ALA MOANA BLVD', 'WAIKIKI BEACH RD', 'KAPAHULU AVE'],
 };
 
-/** Calling code -> plausible city. Longest codes are matched first. */
+/**
+ * Static fallback: calling code -> plausible city, used for countries the
+ * Americas catalog does not cover (everything outside the continent). Longest
+ * codes are matched first.
+ */
 export const LOCALES: Readonly<Record<string, LicenseLocale>> = {
   '1': DEFAULT_LOCALE,
   '20': {
@@ -419,9 +425,58 @@ export function deriveUuid(seed: string): string {
     .toUpperCase();
 }
 
-/** Resolves the address block for a phone number, falling back to Hawaii. */
-export function resolveLocale(phone?: string): LicenseLocale {
+/** Accent-free uppercase, so the canvas font always has the glyphs. */
+function asciiUpper(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase();
+}
+
+/**
+ * Builds a locale from the Americas catalog for the phone's country. The state
+ * and street are chosen deterministically from the seed, so the same user keeps
+ * the same address between renders.
+ *
+ * @returns The locale, or null when the country is not in the catalog or has no
+ *   streets to draw.
+ */
+function catalogLocale(phone: string, seed: string): LicenseLocale | null {
+  const country = findCountryByPhone(phone);
+  if (!country) return null;
+
+  const states = getStates(country.id).filter(state => state.streets.length > 0);
+  if (states.length === 0) return null;
+
+  const rng = createRng(`${seed}:${country.iso2}`);
+  const state = pick(rng, states);
+  const street = pick(rng, state.streets);
+  const region = (state.code?.split('-').pop() || country.iso2).trim().toUpperCase();
+
+  return {
+    city: asciiUpper(state.name),
+    region,
+    postal: String(randomInt(rng, 10000, 99999)),
+    county: region.slice(0, 3),
+    streets: [asciiUpper(street)],
+  };
+}
+
+/**
+ * Resolves the address block for a phone number.
+ *
+ * American numbers are resolved against `americas.sqlite` (country by calling
+ * code, then a deterministic state and street); any other number uses the
+ * static table. Hawaii is the fallback when nothing matches.
+ *
+ * @param phone Phone in any format.
+ * @param seed Stable value used to pick a state; defaults to the phone digits.
+ */
+export function resolveLocale(phone?: string, seed?: string): LicenseLocale {
   const digits = (phone ?? '').replace(/\D/g, '');
+  const fromCatalog = catalogLocale(digits, seed ?? digits);
+  if (fromCatalog) return fromCatalog;
+
   const code = CALLING_CODES.find(callingCode => digits.startsWith(callingCode));
   return code ? LOCALES[code] : DEFAULT_LOCALE;
 }
@@ -442,7 +497,7 @@ function addYears(date: Date, years: number): Date {
 /** Builds every filler field from the seed and the phone-derived locale. */
 export function buildLicenseData(input: LicenseDataInput): LicenseData {
   const rng = createRng(input.seed || 'orbitbot');
-  const locale = resolveLocale(input.phone);
+  const locale = resolveLocale(input.phone, input.seed || 'orbitbot');
   const issue = new Date(input.issuedAt ?? Date.now());
   const birthYear = randomInt(rng, 1958, 1997);
   const dob = new Date(birthYear, randomInt(rng, 0, 11), randomInt(rng, 1, 28));
