@@ -17,6 +17,7 @@ import type { User } from '@/services/database/UserService.js';
 import { findAssetFile } from '@/utils/assetHelper.js';
 import { ImageHelper } from '@/utils/ImageHelper.js';
 import { contactsCache } from '@/utils/ContactsCache.js';
+import { LidResolver } from '@/services/permission/LidResolver.js';
 import { ProfileCardService } from '@services/canvas/ProfileCardService.js';
 
 interface LevelProgress {
@@ -80,7 +81,7 @@ export class ProfileCommand extends Command {
         serviceManager.userService.getUser(userJid),
         serviceManager.levelService.getLevelProgress(userJid),
       ]);
-      const identity = this.resolveIdentity(targetJid, userJid);
+      const identity = await this.resolveIdentity(ctx, targetJid, userJid);
       const resolvedName = await this.resolveDisplayName(
         ctx,
         targetJid,
@@ -256,11 +257,30 @@ export class ProfileCommand extends Command {
     return userData;
   }
 
-  /** WhatsApp username/phone for the target; both are optional. */
-  private resolveIdentity(jid: string, userJid: string): ProfileIdentity {
+  /**
+   * WhatsApp username/phone for the target; both are optional.
+   *
+   * The phone drives the license country, so a LID that the contact cache does
+   * not know yet is resolved through Baileys' LID store instead of leaving the
+   * address to the Hawaii fallback.
+   */
+  private async resolveIdentity(
+    ctx: MessageContext,
+    jid: string,
+    userJid: string,
+  ): Promise<ProfileIdentity> {
+    const phone =
+      contactsCache.getPhone(jid) ??
+      contactsCache.getPhone(userJid) ??
+      this.phoneFromJid(userJid) ??
+      this.phoneFromJid(jid) ??
+      (jid.includes('@lid')
+        ? ((await LidResolver.resolve(ctx.sock, jid)) ?? undefined)
+        : undefined);
+
     return {
       handle: contactsCache.getUsername(jid) ?? contactsCache.getUsername(userJid),
-      phone: contactsCache.getPhone(jid) ?? this.phoneFromJid(userJid),
+      phone,
     };
   }
 

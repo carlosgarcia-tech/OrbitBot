@@ -12,8 +12,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MessageContext } from '@/types/index.js';
 import type { User } from '@/services/database/UserService.js';
 
-const { generate, userService, levelService, contactCache } = vi.hoisted(() => ({
+const { generate, userService, levelService, contactCache, resolveLid } = vi.hoisted(() => ({
   generate: vi.fn(),
+  resolveLid: vi.fn(),
   userService: {
     getUser: vi.fn(),
     canClaimDaily: vi.fn(),
@@ -48,6 +49,10 @@ vi.mock('@/utils/ImageHelper.js', () => ({
 vi.mock('@/utils/assetHelper.js', () => ({ findAssetFile: vi.fn().mockReturnValue(null) }));
 
 vi.mock('@/utils/ContactsCache.js', () => ({ contactsCache: contactCache }));
+
+vi.mock('@/services/permission/LidResolver.js', () => ({
+  LidResolver: { resolve: resolveLid },
+}));
 
 import { ProfileCommand } from '@/commands/utility/user/ProfileCommand.js';
 
@@ -136,6 +141,7 @@ describe('ProfileCommand', () => {
     vi.mocked(contactCache.get).mockReturnValue(undefined);
     vi.mocked(contactCache.resolveUserJid).mockImplementation(jid => jid);
     vi.mocked(contactCache.getContactName).mockResolvedValue('Usuario');
+    resolveLid.mockResolvedValue(null);
   });
 
   it('renders the phone card with username, phone and role', async () => {
@@ -209,5 +215,23 @@ describe('ProfileCommand', () => {
     expect(generate).toHaveBeenCalledWith(
       expect.objectContaining({ userId: phoneJid, phone: '5215512345678' }),
     );
+  });
+
+  it('resolves the phone of a LID the contact cache does not know', async () => {
+    const lid = '50588888888@lid';
+    vi.mocked(contactCache.getPhone).mockReturnValue(undefined);
+    vi.mocked(contactCache.resolveUserJid).mockReturnValue(lid);
+    resolveLid.mockResolvedValue('50588888888');
+    const ctx = createContext(lid);
+
+    await new ProfileCommand().execute(ctx);
+
+    expect(resolveLid).toHaveBeenCalledWith(ctx.sock, lid);
+    // The country comes from the phone: a +505 sender must not fall back to Hawaii.
+    expect(generate).toHaveBeenCalledWith(
+      expect.objectContaining({ phone: '50588888888' }),
+    );
+    const [, content] = vi.mocked(ctx.sock.sendMessage).mock.calls[0];
+    expect((content as { caption: string }).caption).toContain('+50588888888');
   });
 });

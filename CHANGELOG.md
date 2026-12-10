@@ -11,10 +11,16 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `!profile` reads the country, state and street catalog from the bundled `data/americas.json`. The file is tracked again (it was hidden by the `data/*.json` ignore rule) and ships in the image, so the catalog always loads: a `+505` number now gets a Nicaraguan address instead of Hawaii, and `+52` picks from all 32 states instead of falling back to CDMX.
+- A sender addressed by LID whose phone is not in the contact cache is resolved through Baileys' LID store before building the card, so the phone (and therefore the country) is not lost.
 - `!profile` / `!me` no longer drops a valid avatar after two seconds: the picture lookup waits for WhatsApp's real answer (bounded), and `!profile` renders the card once instead of querying the picture in the background. When the sender is addressed by LID, the paired phone form is queried in parallel, so a picture that only resolves for one identifier still appears.
 - Picture lookups are cached (ten minutes for a hit, three for a miss) and never hang: each attempt is bounded at four seconds, so a user without a privacy token falls back to the packaged avatar quickly instead of stalling the command.
 - The avatar download is bounded at six seconds and falls back to the packaged image, so a slow or expired WhatsApp CDN link no longer blocks the render.
 - `ImageHelper` treats WhatsApp's `not-authorized` / `item-not-found` replies as an expected privacy outcome and logs them at debug level instead of reporting them as errors.
+
+### Removed
+
+- `data/americas.sqlite` was replaced by `data/americas.json`; the SQLite reader (and its `node:sqlite` dependency) is gone. `AMERICAS_DB_PATH` is now `AMERICAS_JSON_PATH`.
 
 ## [10.17.2] - 2026-12-10
 
