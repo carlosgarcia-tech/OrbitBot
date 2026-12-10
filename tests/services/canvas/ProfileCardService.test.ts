@@ -71,6 +71,37 @@ describe('ProfileCardService', () => {
     expect(image.height).toBe(830);
   });
 
+  it('uses the packaged avatar when the real one cannot be downloaded', async () => {
+    const base = {
+      userId: 'user-fallback',
+      username: 'Ana',
+      handle: 'ana.orbit',
+      phone: '5215512345678',
+      discriminator: '5678',
+      money: 1_000,
+      xp: 100,
+      requiredXp: 200,
+      level: 3,
+      levelProgress: 50,
+      role: 'novice',
+      issuedAt: ISSUED_AT,
+    };
+
+    // A dead/expired picture URL must not leave the photo slot empty.
+    const withDeadUrl = await ProfileCardService.generate({
+      ...base,
+      avatarUrl: 'not-a-valid-url',
+      fallbackAvatarUrl: avatarDataUrl(),
+    });
+    const withWorkingUrl = await ProfileCardService.generate({
+      ...base,
+      avatarUrl: avatarDataUrl(),
+    });
+
+    expect(withDeadUrl.subarray(0, 8)).toEqual(PNG_SIGNATURE);
+    expect(withDeadUrl.equals(withWorkingUrl)).toBe(true);
+  });
+
   it('renders the same user identically on every call', async () => {
     const options = {
       avatarUrl: '',

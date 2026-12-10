@@ -39,6 +39,8 @@ export interface ProfileCardOptions {
   accentColor?: string;
   /** Stable identity used to seed the license filler, usually the JID. */
   userId?: string;
+  /** Shown when the real avatar cannot be downloaded (expired or blocked URL). */
+  fallbackAvatarUrl?: string;
   /** Override the issue date, mostly for tests. Defaults to now. */
   issuedAt?: number;
 }
@@ -130,6 +132,9 @@ function fitText(ctx: SKRSContext2D, text: string, maxWidth: number): string {
   return `${trimmed}…`;
 }
 
+/** WhatsApp CDN URLs can be slow or blocked; never let the card hang on one. */
+const REMOTE_IMAGE_TIMEOUT_MS = 6_000;
+
 async function safeLoadImage(src: string) {
   try {
     if (!src) return null;
@@ -137,7 +142,11 @@ async function safeLoadImage(src: string) {
       const buffer = Buffer.from(src.split(',')[1], 'base64');
       return await loadImage(buffer);
     }
-    return await loadImage(src);
+    // Download through fetch so a dead CDN link fails fast instead of
+    // blocking the command until the socket times out.
+    const response = await fetch(src, { signal: AbortSignal.timeout(REMOTE_IMAGE_TIMEOUT_MS) });
+    if (!response.ok) return null;
+    return await loadImage(Buffer.from(await response.arrayBuffer()));
   } catch {
     return null;
   }
@@ -200,7 +209,12 @@ function drawDate(ctx: SKRSContext2D, value: string, segments: Segment[], baseli
   });
 }
 
-async function drawPhoto(ctx: SKRSContext2D, avatarUrl: string, username: string): Promise<void> {
+async function drawPhoto(
+  ctx: SKRSContext2D,
+  avatarUrl: string,
+  username: string,
+  fallbackAvatarUrl?: string,
+): Promise<void> {
   const { x, y, w, h, radius } = PHOTO;
   ctx.save();
   roundRect(ctx, x, y, w, h, radius);
@@ -209,7 +223,12 @@ async function drawPhoto(ctx: SKRSContext2D, avatarUrl: string, username: string
   ctx.fillStyle = '#1b2942';
   ctx.fillRect(x, y, w, h);
 
-  const avatar = await safeLoadImage(avatarUrl);
+  // The URL is fetched when drawing: a picture can disappear between the
+  // profile query and the download, so retry with the packaged avatar.
+  let avatar = await safeLoadImage(avatarUrl);
+  if (!avatar && fallbackAvatarUrl) {
+    avatar = await safeLoadImage(fallbackAvatarUrl);
+  }
   if (avatar) {
     const scale = Math.max(w / avatar.width, h / avatar.height);
     const drawWidth = avatar.width * scale;
@@ -371,7 +390,7 @@ export class ProfileCardService {
       issuedAt: opts.issuedAt,
     });
 
-    await drawPhoto(ctx, opts.avatarUrl, opts.username);
+    await drawPhoto(ctx, opts.avatarUrl, opts.username, opts.fallbackAvatarUrl);
     drawLicenseFields(ctx, license);
     drawIdentity(ctx, license, opts.username, opts.handle);
     drawProfilePanel(ctx, opts, accent);

@@ -188,21 +188,20 @@ export class ProfileCommand extends Command {
     identity: ProfileIdentity,
   ): Promise<void> {
     try {
-      const avatarUrl = await Promise.race([
-        this.getProfilePictureUrl(ctx, targetJid),
-        new Promise<null>(resolve => setTimeout(() => resolve(null), 2000)),
-      ]);
+      // ImageHelper bounds the lookup (LID + phone candidates) and caches it, so
+      // the card waits at most a few seconds instead of racing a shorter timer
+      // that discarded slow but valid pictures.
+      const avatarUrl = await this.getProfilePictureUrl(ctx, targetJid);
 
-      let resolvedAvatarUrl: string;
-      if (avatarUrl) {
-        resolvedAvatarUrl = avatarUrl;
-      } else {
-        const fallback = this.getDefaultProfile();
-        resolvedAvatarUrl = fallback ? `data:image/png;base64,${fallback.toString('base64')}` : '';
-      }
+      const defaultAvatar = this.getDefaultProfile();
+      const defaultAvatarUrl = defaultAvatar
+        ? `data:image/png;base64,${defaultAvatar.toString('base64')}`
+        : '';
+      const resolvedAvatarUrl = avatarUrl || defaultAvatarUrl;
 
       const cardBuffer = await ProfileCardService.generate({
         avatarUrl: resolvedAvatarUrl,
+        fallbackAvatarUrl: defaultAvatarUrl || undefined,
         userId: userJid,
         username: displayData.name,
         handle: identity.handle,
