@@ -59,6 +59,13 @@ class ContactsCache {
   private phones = new Map<string, string>();
   /** Groups whose participant list has already been warmed. */
   private loadedGroups = new Set<string>();
+  /** In-flight group warmups, so concurrent callers share one request. */
+  private groupWarmups = new Map<string, Promise<void>>();
+  /** LIDs whose store lookup failed recently, to avoid a usync per message. */
+  private failedLidLookups = new Map<string, number>();
+
+  /** How long a failed LID lookup is remembered before retrying. */
+  private static readonly LID_RETRY_MS = 60_000;
 
   /**
    * Stores a display name. Placeholder values are ignored so a real name is
@@ -176,6 +183,59 @@ class ContactsCache {
     return phone ? `${phone}@s.whatsapp.net` : jid;
   }
 
+  /**
+   * Records a LID → phone relationship discovered outside contact sync (for
+   * example Baileys' own LID store or a `lid-mapping.update` event).
+   */
+  linkPhone(lidJid: string, phoneJid: string): void {
+    this.linkAlternateJids(lidJid, phoneJid);
+  }
+
+  /**
+   * Fills in a missing LID → phone mapping from Baileys' LID store. The store
+   * is populated from envelopes and history, so it covers senders whose message
+   * key did not carry `participantAlt`. A slow lookup is bounded by `timeoutMs`
+   * so it can run on the inbound hot path without stalling commands.
+   */
+  async hydrateLid(sock: WASocket, jid: string, timeoutMs: number = 1500): Promise<void> {
+    if (!jid.includes('@lid')) return;
+    const key = normalizeContactKey(jid);
+    if (!key || this.phones.has(key)) return;
+
+    const lastFailure = this.failedLidLookups.get(key);
+    if (lastFailure && Date.now() - lastFailure < ContactsCache.LID_RETRY_MS) return;
+
+    const lidJid = `${key}@lid`;
+    const repository = (
+      sock as unknown as {
+        signalRepository?: {
+          lidMapping?: { getPNForLID?: (lid: string) => Promise<string | null> };
+        };
+      }
+    ).signalRepository;
+    const getPNForLID = repository?.lidMapping?.getPNForLID;
+    if (!getPNForLID) return;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const timeout = new Promise<null>(resolve => {
+        timer = setTimeout(() => resolve(null), timeoutMs);
+      });
+      const phone = await Promise.race([getPNForLID.call(repository?.lidMapping, lidJid), timeout]);
+      if (phone) {
+        this.linkPhone(lidJid, phone);
+        this.failedLidLookups.delete(key);
+      } else {
+        this.failedLidLookups.set(key, Date.now());
+      }
+    } catch (error) {
+      this.failedLidLookups.set(key, Date.now());
+      logError('[ContactsCache] hydrateLid', error);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   /** Maps a LID or phone key to the canonical phone when one is known. */
   private resolvePrimary(jid: string): string {
     const key = normalizeContactKey(jid);
@@ -223,21 +283,34 @@ class ContactsCache {
 
   /**
    * Preloads every participant name for a group exactly once.
-   * The loaded-group guard is set before the fetch, so concurrent warmups of the
-   * same group collapse into a single metadata request.
+   *
+   * Concurrent warmups of the same group share a single metadata request, and
+   * a failed fetch is retried on the next message instead of being cached as
+   * done. Participants are ingested through `ingestContact`, which also learns
+   * the LID → phone mapping from `phoneNumber`.
    */
   async warmGroup(sock: WASocket, groupJid: string): Promise<void> {
     if (this.loadedGroups.has(groupJid)) return;
-    this.loadedGroups.add(groupJid);
 
-    try {
-      const meta = await sock.groupMetadata(groupJid);
-      for (const p of meta.participants) {
-        this.ingestContact(p);
+    const inflight = this.groupWarmups.get(groupJid);
+    if (inflight) return inflight;
+
+    const warmup = (async () => {
+      try {
+        const meta = await sock.groupMetadata(groupJid);
+        for (const p of meta.participants) {
+          this.ingestContact(p);
+        }
+        this.loadedGroups.add(groupJid);
+      } catch (error) {
+        logError('ContactsCache.loadParticipants', error);
+      } finally {
+        this.groupWarmups.delete(groupJid);
       }
-    } catch (error) {
-      logError('ContactsCache.loadParticipants', error);
-    }
+    })();
+
+    this.groupWarmups.set(groupJid, warmup);
+    return warmup;
   }
 }
 

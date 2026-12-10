@@ -300,6 +300,7 @@ export class SubBotInstance extends EventEmitter {
       };
       this.sock.ev.on('contacts.upsert', ingestContacts);
       this.sock.ev.on('contacts.update', ingestContacts);
+      this.sock.ev.on('lid-mapping.update', ({ lid, pn }) => contactsCache.linkPhone(lid, pn));
 
       subBotDatabase.update(this.config.id, { status: 'connecting' });
       this.emit('status', 'connecting');

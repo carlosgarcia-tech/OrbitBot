@@ -109,6 +109,13 @@ export class MainMessagePipeline {
       for (const msg of messages) {
         if (!this.gate.shouldProcess(msg)) continue;
         if (!this.gate.runSideEffects(msg)) continue;
+
+        // A LID sender has no phone in its JID. Resolve it in the background:
+        // the command path resolves ownership (and the canonical user record)
+        // in its middlewares, so this only warms the guards without adding
+        // latency to high-volume group chatter.
+        void this.gate.hydrateIdentity(msg);
+
         this.handleMessage(msg);
       }
     });

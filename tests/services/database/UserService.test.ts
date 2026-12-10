@@ -11,11 +11,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IDatabase } from '@/services/database/Database.js';
 import type { User } from '@/services/database/UserService.js';
+import { config } from '../../../src/config/index.js';
 
-const { resolveUserJid } = vi.hoisted(() => ({ resolveUserJid: vi.fn() }));
+const { resolveUserJid, getPhone } = vi.hoisted(() => ({
+  resolveUserJid: vi.fn(),
+  getPhone: vi.fn(),
+}));
 
 vi.mock('@/utils/ContactsCache.js', () => ({
-  contactsCache: { resolveUserJid },
+  contactsCache: { resolveUserJid, getPhone },
 }));
 
 import { UserService } from '@/services/database/UserService.js';
@@ -84,6 +88,7 @@ describe('UserService canonical identity', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resolveUserJid.mockReturnValue(PHONE_JID);
+    getPhone.mockReturnValue(undefined);
   });
 
   it('reads a LID sender through its phone-number record', async () => {
@@ -122,5 +127,27 @@ describe('UserService canonical identity', () => {
     await service.getUser(PHONE_JID);
 
     expect(db.get).toHaveBeenCalledWith('users', PHONE_JID);
+  });
+
+  it('recognises an owner declared without the Mexican mobile prefix', async () => {
+    const originalOwners = [...config.owners];
+    config.owners = ['529516526675'];
+    const phoneJid = '5219516526675@s.whatsapp.net';
+    resolveUserJid.mockReturnValue(phoneJid);
+    getPhone.mockReturnValue('5219516526675');
+
+    const db = createDatabase();
+    db.rows.set(phoneJid, createUser({ jid: phoneJid, isOwner: false, level: 3, money: 0, xp: 0 }));
+    const service = new UserService(db as unknown as IDatabase);
+
+    try {
+      const user = await service.getUser('11223344556677@lid');
+
+      expect(user.isOwner).toBe(true);
+      expect(user.level).toBe(999);
+      expect(user.money).toBe(999999999);
+    } finally {
+      config.owners = originalOwners;
+    }
   });
 });

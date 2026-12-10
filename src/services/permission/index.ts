@@ -13,6 +13,9 @@ export {
   getBotPhone,
   isLidJid,
   extractPhone,
+  normalizePhone,
+  phoneVariants,
+  isSamePhone,
 } from './JidService.js';
 export { GroupMetadataCache } from './GroupMetadataCache.js';
 export { LidResolver } from './LidResolver.js';

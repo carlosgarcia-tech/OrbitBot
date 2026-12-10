@@ -130,6 +130,31 @@ export class InboundMessageGate {
   }
 
   /**
+   * Ensures a LID sender has a phone mapping before its command runs.
+   *
+   * Message keys usually carry `participantAlt`, but not always. This fills the
+   * gap from Baileys' LID store so ownership and the canonical user record are
+   * correct on the very first LID-addressed message.
+   *
+   * @param message Inbound message.
+   */
+  async hydrateIdentity(message: WAMessage): Promise<void> {
+    const sender = message.key.participant ?? message.key.remoteJid ?? '';
+    if (!sender.endsWith('@lid')) return;
+
+    await contactsCache.hydrateLid(this.sock, sender);
+
+    // Group metadata often carries `phoneNumber` next to the LID participant,
+    // so wait for the (shared) warmup when the LID store had no mapping.
+    if (!contactsCache.getPhone(sender)) {
+      const chatJid = message.key.remoteJid ?? '';
+      if (chatJid.endsWith('@g.us')) {
+        await contactsCache.warmGroup(this.sock, chatJid);
+      }
+    }
+  }
+
+  /**
    * One-line summary of the message text (or its media type) for the logs.
    *
    * @param message Inbound message.

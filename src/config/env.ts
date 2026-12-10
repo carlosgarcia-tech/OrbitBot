@@ -131,18 +131,33 @@ const envSchema = z.object({
   OWNERS: z
     .string()
     .default('')
-    .transform(val => val.split(',').filter(Boolean)),
+    .transform(val =>
+      val
+        .split(',')
+        .map(owner => owner.trim())
+        .filter(Boolean),
+    ),
 
   /** Main owner JID - destination of `!report` and bug reports.
    *  Set via OWNER_JID in .env file. Empty means "first entry of OWNERS". */
-  OWNER_JID: z.string().default(''),
+  OWNER_JID: z
+    .string()
+    .default('')
+    .transform(val => val.trim()),
 
   /** Additional owner JIDs for specific permissions */
   OWNER_JIDS: z
     .string()
     .optional()
     .default('')
-    .transform(val => (val ? val.split(',').filter(Boolean) : [])),
+    .transform(val =>
+      val
+        ? val
+            .split(',')
+            .map(owner => owner.trim())
+            .filter(Boolean)
+        : [],
+    ),
 
   /** Session storage directory path */
   SESSION_PATH: z.string().default('./orbitsession'),

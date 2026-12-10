@@ -22,6 +22,7 @@
 import type { IDatabase } from './Database.js';
 import { config } from '@/config/index.js';
 import { contactsCache } from '@/utils/ContactsCache.js';
+import { normalizePhone, isSamePhone } from '@/services/permission/JidService.js';
 
 /** RPG character sheet stored per user. */
 export interface RPGStats {
@@ -138,26 +139,23 @@ export class UserService {
   }
 
   /**
-   * Owner check tolerant of JID form.
-   * Matches the full JID, the bare number, and LID-style identifiers, since
-   * config.owners may contain either form and WhatsApp may report the other.
+   * Owner check tolerant of JID form and country-specific phone shapes.
+   *
+   * `OWNERS` is often written as a plain national number (`52…`), while the
+   * JID WhatsApp reports keeps the legacy Mexican mobile prefix (`521…`). The
+   * contact cache supplies the phone behind a LID, and `isSamePhone` compares
+   * both forms instead of relying on a fragile substring match.
    */
   private isOwnerJid(jid: string): boolean {
-    if (config.owners.includes(jid)) {
-      return true;
-    }
+    if (config.owners.includes(jid)) return true;
 
-    const jidBase = jid.split('@')[0];
-    if (config.owners.includes(jidBase)) {
-      return true;
-    }
+    const phones = new Set<string>([normalizePhone(jid)]);
+    const mappedPhone = contactsCache.getPhone(jid);
+    if (mappedPhone) phones.add(normalizePhone(mappedPhone));
 
-    const isOwner = config.owners.some(owner => {
-      const cleanOwner = owner.split('@')[0];
-      return jid.includes(cleanOwner) || jidBase === cleanOwner;
-    });
-
-    return isOwner;
+    return config.owners.some(owner =>
+      [...phones].some(phone => isSamePhone(phone, normalizePhone(owner))),
+    );
   }
 
   /**

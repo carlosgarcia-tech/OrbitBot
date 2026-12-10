@@ -21,6 +21,7 @@ import { Middleware } from './Middleware.js';
 import type { MessageContext } from '@/types/index.js';
 import type { ICommand } from '@/types/index.js';
 import { serviceManager } from '@/services/system/Servicemanager.js';
+import { PermissionService } from '@/services/PermissionService.js';
 import { contactsCache } from '@/utils/ContactsCache.js';
 import { logError } from '@/utils/logger.js';
 
@@ -39,6 +40,13 @@ export class RegistrationMiddleware extends Middleware {
     }
 
     try {
+      // Owners never need registration, and this check also links a LID sender
+      // to its phone before the canonical user record is read.
+      if (await PermissionService.isOwnerAsync(ctx.sock, ctx.sender.jid)) {
+        await next();
+        return;
+      }
+
       const userJid = contactsCache.resolveUserJid(ctx.sender.jid);
       const user = await serviceManager.userService.getUser(userJid);
 

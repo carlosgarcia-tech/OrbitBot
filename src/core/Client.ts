@@ -229,6 +229,11 @@ export class WhatsAppClient {
     };
     sock.ev.on('contacts.upsert', ingestContacts);
     sock.ev.on('contacts.update', ingestContacts);
+
+    // Baileys stores LID <-> phone pairs from envelopes and history. Feeding
+    // them into the cache keeps owner checks and `!profile` canonical after the
+    // LID migration, even when a message key omits `participantAlt`.
+    sock.ev.on('lid-mapping.update', ({ lid, pn }) => contactsCache.linkPhone(lid, pn));
   }
 
   private startMaintenance(): void {

@@ -11,9 +11,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MessageContext } from '@/types/index.js';
 
-const { userService, contactCache } = vi.hoisted(() => ({
+const { userService, contactCache, isOwnerAsync } = vi.hoisted(() => ({
   userService: { getUser: vi.fn() },
-  contactCache: { resolveUserJid: vi.fn() },
+  contactCache: { resolveUserJid: vi.fn(), getPhone: vi.fn() },
+  isOwnerAsync: vi.fn(),
 }));
 
 vi.mock('@/services/system/Servicemanager.js', () => ({
@@ -21,6 +22,10 @@ vi.mock('@/services/system/Servicemanager.js', () => ({
 }));
 
 vi.mock('@/utils/ContactsCache.js', () => ({ contactsCache: contactCache }));
+
+vi.mock('@/services/PermissionService.js', () => ({
+  PermissionService: { isOwnerAsync },
+}));
 
 import { RegistrationMiddleware } from '@/middlewares/RegistrationMiddleware.js';
 
@@ -42,6 +47,21 @@ describe('RegistrationMiddleware', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     contactCache.resolveUserJid.mockReturnValue(PHONE_JID);
+    contactCache.getPhone.mockReturnValue(undefined);
+    isOwnerAsync.mockResolvedValue(false);
+  });
+
+  it('lets an owner through without a registration record', async () => {
+    isOwnerAsync.mockResolvedValue(true);
+    const ctx = createContext();
+    const next = vi.fn().mockResolvedValue(undefined);
+
+    await new RegistrationMiddleware().execute(ctx, next);
+
+    expect(isOwnerAsync).toHaveBeenCalledWith(ctx.sock, LID);
+    expect(userService.getUser).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(ctx.reply).not.toHaveBeenCalled();
   });
 
   it('lets a LID through when its phone record is registered', async () => {

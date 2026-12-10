@@ -8,7 +8,8 @@
  * @author **Carlos G**
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { WASocket } from 'baileys';
 import { contactsCache, normalizeContactKey } from '@/utils/ContactsCache.js';
 
 describe('ContactsCache contact sync', () => {
@@ -70,9 +71,7 @@ describe('ContactsCache contact sync', () => {
 
     expect(contactsCache.getPhone('88776655443322@lid')).toBe('5215500000020');
     expect(contactsCache.getUsername('88776655443322@lid')).toBe('gaby');
-    expect(contactsCache.resolveUserJid('88776655443322@lid')).toBe(
-      '5215500000020@s.whatsapp.net',
-    );
+    expect(contactsCache.resolveUserJid('88776655443322@lid')).toBe('5215500000020@s.whatsapp.net');
   });
 
   it('never exposes a group or channel JID as a phone number', () => {
@@ -96,9 +95,7 @@ describe('ContactsCache message identity', () => {
     expect(contactsCache.getPhone('11223344556677@lid')).toBe('5215500000010');
     expect(contactsCache.getUsername('11223344556677@lid')).toBe('diana');
     expect(contactsCache.getUsername('5215500000010@s.whatsapp.net')).toBe('diana');
-    expect(contactsCache.resolveUserJid('11223344556677@lid')).toBe(
-      '5215500000010@s.whatsapp.net',
-    );
+    expect(contactsCache.resolveUserJid('11223344556677@lid')).toBe('5215500000010@s.whatsapp.net');
   });
 
   it('links a phone-number participant to its LID alternate form', () => {
@@ -130,12 +127,56 @@ describe('ContactsCache message identity', () => {
 
     expect(contactsCache.getPhone('33445566778899@lid')).toBe('5215500000012');
     expect(contactsCache.getUsername('33445566778899@lid')).toBe('fran');
-    expect(contactsCache.resolveUserJid('33445566778899@lid')).toBe(
-      '5215500000012@s.whatsapp.net',
-    );
+    expect(contactsCache.resolveUserJid('33445566778899@lid')).toBe('5215500000012@s.whatsapp.net');
   });
 
   it('keeps an unmapped LID as the user JID', () => {
     expect(contactsCache.resolveUserJid('55667788990011@lid')).toBe('55667788990011@lid');
+  });
+});
+
+describe('ContactsCache LID hydration', () => {
+  const makeSocket = (getPNForLID: (lid: string) => Promise<string | null>) =>
+    ({ signalRepository: { lidMapping: { getPNForLID } } }) as unknown as WASocket;
+
+  it('linkPhone maps a LID discovered outside contact sync', () => {
+    contactsCache.linkPhone('44556677889901@lid', '5215500000030@s.whatsapp.net');
+
+    expect(contactsCache.getPhone('44556677889901@lid')).toBe('5215500000030');
+    expect(contactsCache.resolveUserJid('44556677889901@lid')).toBe('5215500000030@s.whatsapp.net');
+  });
+
+  it('fills a missing mapping from the Baileys LID store', async () => {
+    const getPNForLID = vi.fn().mockResolvedValue('5215500000031@s.whatsapp.net');
+
+    await contactsCache.hydrateLid(makeSocket(getPNForLID), '44556677889902@lid');
+
+    expect(getPNForLID).toHaveBeenCalledWith('44556677889902@lid');
+    expect(contactsCache.getPhone('44556677889902@lid')).toBe('5215500000031');
+  });
+
+  it('leaves the LID unmapped when the store has nothing', async () => {
+    const getPNForLID = vi.fn().mockResolvedValue(null);
+
+    await contactsCache.hydrateLid(makeSocket(getPNForLID), '44556677889903@lid');
+
+    expect(contactsCache.getPhone('44556677889903@lid')).toBeUndefined();
+  });
+
+  it('does not hammer the store for a LID that keeps failing', async () => {
+    const getPNForLID = vi.fn().mockResolvedValue(null);
+    const sock = makeSocket(getPNForLID);
+
+    await contactsCache.hydrateLid(sock, '44556677889904@lid');
+    await contactsCache.hydrateLid(sock, '44556677889904@lid');
+
+    expect(getPNForLID).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips the store when the LID is not a LID or is already mapped', async () => {
+    const getPNForLID = vi.fn();
+
+    await contactsCache.hydrateLid(makeSocket(getPNForLID), '5215500000032@s.whatsapp.net');
+    expect(getPNForLID).not.toHaveBeenCalled();
   });
 });

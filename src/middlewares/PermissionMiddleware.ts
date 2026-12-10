@@ -50,15 +50,16 @@ export class PermissionMiddleware extends Middleware {
       return;
     }
 
+    // LID senders have no phone in their JID, so ownership needs the async
+    // resolver (contact cache / Baileys LID store). This applies to DMs too,
+    // not only groups.
+    if (!ctx.sender.isOwner) {
+      const isOwner = await PermissionService.isOwnerAsync(ctx.sock, ctx.sender.jid);
+      if (isOwner) ctx.setOwnerOverride(true);
+    }
+
     if (ctx.chat.isGroup) {
       await ctx.loadBotPermissions();
-
-      if (ctx.sender.jid.endsWith('@lid')) {
-        const isOwner = await PermissionService.isOwnerAsync(ctx.sock, ctx.sender.jid);
-        if (isOwner) {
-          ctx.setOwnerOverride(true);
-        }
-      }
 
       const onlyAdmin = await this.getOnlyAdmin(ctx.chat.jid);
 
