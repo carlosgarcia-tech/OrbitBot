@@ -7,6 +7,15 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.17.3] - 2026-12-10
+
+### Fixed
+
+- `!profile` / `!me` no longer drops a valid avatar after two seconds: the picture lookup waits for WhatsApp's real answer (bounded), and `!profile` renders the card once instead of querying the picture in the background. When the sender is addressed by LID, the paired phone form is queried in parallel, so a picture that only resolves for one identifier still appears.
+- Picture lookups are cached (ten minutes for a hit, three for a miss) and never hang: each attempt is bounded at four seconds, so a user without a privacy token falls back to the packaged avatar quickly instead of stalling the command.
+- The avatar download is bounded at six seconds and falls back to the packaged image, so a slow or expired WhatsApp CDN link no longer blocks the render.
+- `ImageHelper` treats WhatsApp's `not-authorized` / `item-not-found` replies as an expected privacy outcome and logs them at debug level instead of reporting them as errors.
+
 ## [10.17.2] - 2026-12-10
 
 ### Fixed
