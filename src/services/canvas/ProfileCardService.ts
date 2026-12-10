@@ -1,33 +1,29 @@
 /**
  * ProfileCardService.ts
  *
- * Renders `!profile` as a phone screen: a framed device with a status bar, the
- * user's avatar, identity (name, WhatsApp username and phone), a role pill and
- * the economy/progression tiles. Everything is drawn with `@napi-rs/canvas`, so
- * no external asset is required beyond the avatar.
+ * Renders `!profile` as a Hawaii driver's license built on the bundled
+ * `plantillaProfile.jpeg` template. The user's real avatar and economy data are
+ * painted in, while the licence filler (UUID, dates, physical attributes and
+ * address) comes from {@link buildLicenseData}, so every render of the same user
+ * stays consistent.
  *
  * @author **Carlos G**
  */
 
-import { PALETTE } from '../../utils/cli.js';
-import type { Canvas, SKRSContext2D } from '@napi-rs/canvas';
-import { createCanvas, GlobalFonts, loadImage } from '@napi-rs/canvas';
+import type { SKRSContext2D } from '@napi-rs/canvas';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { findAssetFile } from '../../utils/assetHelper.js';
+import { buildLicenseData, type LicenseData } from './LicenseData.js';
+import './canvasFonts.js';
 
-/**
- * `@napi-rs/canvas` resolves the generic `sans-serif` to a decorative face on
- * some Linux font setups. Point it at a real UI family when one is installed;
- * the Docker image ships Noto Sans.
- */
-for (const family of ['Noto Sans', 'DejaVu Sans', 'Roboto', 'Liberation Sans']) {
-  if (GlobalFonts.has(family)) {
-    GlobalFonts.setAlias(family, 'sans-serif');
-    break;
-  }
-}
+const TEMPLATE_ASSET = 'plantillaProfile.jpeg';
+const CARD_WIDTH = 1248;
+const CARD_HEIGHT = 830;
+const VALUE_COLOR = '#e6eef6';
+const MUTED_COLOR = '#bfd3e2';
 
 export interface ProfileCardOptions {
   avatarUrl: string;
-  backgroundUrl?: string;
   username: string;
   /** WhatsApp username, without the leading `@`. */
   handle?: string;
@@ -41,21 +37,66 @@ export interface ProfileCardOptions {
   levelProgress?: number;
   role?: string;
   accentColor?: string;
+  /** Stable identity used to seed the license filler, usually the JID. */
+  userId?: string;
+  /** Override the issue date, mostly for tests. Defaults to now. */
+  issuedAt?: number;
 }
 
-/** Formats money for the compact wallet tile. */
-function formatK(n: number): string {
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `$${(n / 1_000).toFixed(1)}K`;
-  return `$${n}`;
+interface Segment {
+  x0: number;
+  x1: number;
 }
 
-/** Formats large counters for the XP/level tiles. */
-function formatNum(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-  return `${n}`;
+interface Line {
+  x: number;
+  y: number;
+  w: number;
 }
+
+const PHOTO = { x: 62, y: 73, w: 338, h: 418, radius: 14 };
+const NUMBER_LINE: Line = { x: 638, y: 227, w: 361 };
+const DOB_SEGMENTS: Segment[] = [
+  { x0: 558, x1: 602 },
+  { x0: 636, x1: 679 },
+  { x0: 712, x1: 799 },
+];
+const EXP_SEGMENTS: Segment[] = [
+  { x0: 924, x1: 968 },
+  { x0: 1001, x1: 1045 },
+  { x0: 1079, x1: 1166 },
+];
+const PHYSICAL_FIELDS: Array<{ key: keyof LicenseData; segment: Segment }> = [
+  { key: 'ht', segment: { x0: 460, x1: 518 } },
+  { key: 'wt', segment: { x0: 587, x1: 644 } },
+  { key: 'hair', segment: { x0: 715, x1: 773 } },
+  { key: 'eyes', segment: { x0: 842, x1: 900 } },
+  { key: 'sex', segment: { x0: 965, x1: 1023 } },
+  { key: 'cty', segment: { x0: 1076, x1: 1135 } },
+];
+const ISSUE_SEGMENTS: Segment[] = [
+  { x0: 462, x1: 494 },
+  { x0: 521, x1: 554 },
+  { x0: 580, x1: 646 },
+];
+const CLASS_SEGMENT: Segment = { x0: 703, x1: 761 };
+const RESTR_SEGMENT: Segment = { x0: 841, x1: 900 };
+const ENDORSE_SEGMENT: Segment = { x0: 1005, x1: 1069 };
+const SIGNATURE_LINE: Line = { x: 654, y: 624, w: 307 };
+const NAME_LINE: Line = { x: 147, y: 680, w: 279 };
+const ADDRESS_LINE: Line = { x: 206, y: 734, w: 220 };
+const CITY_LINE: Line = { x: 246, y: 787, w: 180 };
+const LVL_SEGMENT: Segment = { x0: 551, x1: 588 };
+const XP_SEGMENTS: Segment[] = [
+  { x0: 651, x1: 699 },
+  { x0: 715, x1: 769 },
+];
+const PROGRESS_BAR = { x: 512, y: 740, w: 259, h: 6, radius: 3 };
+const MONEY_LINE: Line = { x: 604, y: 776, w: 89 };
+const ROLE_LINE: Line = { x: 802, y: 774, w: 194 };
+const HANDLE_BOX = { x: 1084, baseline: 771, maxWidth: 120 };
+/** Base colour of the handle box, used to mask the template placeholder. */
+const HANDLE_BACKGROUND = '#121b26';
 
 function roundRect(
   ctx: SKRSContext2D,
@@ -78,7 +119,7 @@ function roundRect(
   ctx.closePath();
 }
 
-/** Shortens a text with an ellipsis so it never spills out of its box. */
+/** Shortens text with an ellipsis so it never spills out of its box. */
 function fitText(ctx: SKRSContext2D, text: string, maxWidth: number): string {
   if (ctx.measureText(text).width <= maxWidth) return text;
 
@@ -93,8 +134,7 @@ async function safeLoadImage(src: string) {
   try {
     if (!src) return null;
     if (src.startsWith('data:')) {
-      const base64Data = src.split(',')[1];
-      const buffer = Buffer.from(base64Data, 'base64');
+      const buffer = Buffer.from(src.split(',')[1], 'base64');
       return await loadImage(buffer);
     }
     return await loadImage(src);
@@ -103,355 +143,232 @@ async function safeLoadImage(src: string) {
   }
 }
 
-/** Rounded tag used for the role, e.g. VETERAN. */
-function drawPill(
+/** Compact money for the narrow wallet line; the template already prints `$`. */
+function formatMoney(value: number): string {
+  return Math.round(value).toLocaleString('en-US');
+}
+
+/** Compact XP so both segments fit on the profile panel. */
+function formatCompact(value: number): string {
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
+  return `${value}`;
+}
+
+function drawLeft(
   ctx: SKRSContext2D,
   text: string,
-  centerX: number,
-  centerY: number,
-  accent: string,
-): void {
-  ctx.font = 'bold 17px sans-serif';
-  const width = Math.min(ctx.measureText(text).width + 40, 260);
-  const height = 38;
-  const x = centerX - width / 2;
-  const y = centerY - height / 2;
-
-  roundRect(ctx, x, y, width, height, height / 2);
-  ctx.fillStyle = `${accent}22`;
-  ctx.fill();
-  ctx.strokeStyle = `${accent}77`;
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  ctx.fillStyle = accent;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(fitText(ctx, text, width - 28), centerX, centerY + 1);
-  ctx.textBaseline = 'alphabetic';
-}
-
-/** One of the three rounded stat tiles under the identity block. */
-function drawStatTile(
-  ctx: SKRSContext2D,
   x: number,
-  y: number,
-  w: number,
-  h: number,
-  label: string,
-  value: string,
-  accent: string,
-): void {
-  roundRect(ctx, x, y, w, h, 22);
-  ctx.fillStyle = 'rgba(255,255,255,0.05)';
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
-  ctx.textAlign = 'center';
-  ctx.font = '13px sans-serif';
-  ctx.fillStyle = 'rgba(255,255,255,0.42)';
-  ctx.fillText(label, x + w / 2, y + 34);
-
-  ctx.font = 'bold 28px sans-serif';
-  ctx.fillStyle = accent;
-  ctx.fillText(fitText(ctx, value, w - 22), x + w / 2, y + 74);
-}
-
-/** A label/value row in the account section. */
-function drawRow(
-  ctx: SKRSContext2D,
-  x: number,
-  y: number,
-  w: number,
-  label: string,
-  value: string,
+  baseline: number,
+  font: string,
+  maxWidth: number,
+  color: string = VALUE_COLOR,
 ): void {
   ctx.textAlign = 'left';
-  ctx.font = '17px sans-serif';
-  ctx.fillStyle = 'rgba(255,255,255,0.42)';
-  ctx.fillText(label, x, y);
+  ctx.font = font;
+  ctx.fillStyle = color;
+  ctx.fillText(fitText(ctx, text, maxWidth), x, baseline);
+}
 
-  ctx.textAlign = 'right';
-  ctx.font = 'bold 18px sans-serif';
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.fillText(fitText(ctx, value, w * 0.6), x + w, y);
+function drawCentered(
+  ctx: SKRSContext2D,
+  text: string,
+  segment: Segment,
+  baseline: number,
+  font: string,
+  color: string = VALUE_COLOR,
+): void {
+  const center = (segment.x0 + segment.x1) / 2;
+  ctx.textAlign = 'center';
+  ctx.font = font;
+  ctx.fillStyle = color;
+  ctx.fillText(fitText(ctx, text, segment.x1 - segment.x0), center, baseline);
+}
+
+/** Splits DD/MM/YYYY across the three printed segments of the template. */
+function drawDate(ctx: SKRSContext2D, value: string, segments: Segment[], baseline: number): void {
+  const parts = value.split('/');
+  parts.forEach((part, index) => {
+    const segment = segments[index];
+    if (segment) drawCentered(ctx, part, segment, baseline, 'bold 19px sans-serif');
+  });
+}
+
+async function drawPhoto(ctx: SKRSContext2D, avatarUrl: string, username: string): Promise<void> {
+  const { x, y, w, h, radius } = PHOTO;
+  ctx.save();
+  roundRect(ctx, x, y, w, h, radius);
+  ctx.clip();
+
+  ctx.fillStyle = '#1b2942';
+  ctx.fillRect(x, y, w, h);
+
+  const avatar = await safeLoadImage(avatarUrl);
+  if (avatar) {
+    const scale = Math.max(w / avatar.width, h / avatar.height);
+    const drawWidth = avatar.width * scale;
+    const drawHeight = avatar.height * scale;
+    ctx.drawImage(avatar, x + (w - drawWidth) / 2, y + (h - drawHeight) / 2, drawWidth, drawHeight);
+  } else {
+    ctx.fillStyle = 'rgba(203,225,245,0.72)';
+    ctx.font = 'bold 150px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(username.charAt(0).toUpperCase() || '?', x + w / 2, y + h / 2);
+    ctx.textBaseline = 'alphabetic';
+  }
+  ctx.restore();
+
+  roundRect(ctx, x, y, w, h, radius);
+  ctx.strokeStyle = 'rgba(148,197,230,0.35)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function drawLicenseFields(ctx: SKRSContext2D, license: LicenseData): void {
+  drawLeft(ctx, license.number, NUMBER_LINE.x + 4, NUMBER_LINE.y - 7, 'bold 17px sans-serif', 356);
+
+  drawDate(ctx, license.dob, DOB_SEGMENTS, 321);
+  drawDate(ctx, license.exp, EXP_SEGMENTS, 321);
+
+  for (const field of PHYSICAL_FIELDS) {
+    drawCentered(ctx, license[field.key], field.segment, 418, 'bold 19px sans-serif');
+  }
+
+  drawDate(ctx, license.issue, ISSUE_SEGMENTS, 520);
+  drawCentered(ctx, license.class, CLASS_SEGMENT, 520, 'bold 19px sans-serif');
+  drawCentered(ctx, license.restr, RESTR_SEGMENT, 520, 'bold 19px sans-serif');
+  drawCentered(ctx, license.endorse, ENDORSE_SEGMENT, 520, 'bold 19px sans-serif');
+}
+
+function drawIdentity(
+  ctx: SKRSContext2D,
+  license: LicenseData,
+  username: string,
+  handle?: string,
+): void {
+  drawLeft(
+    ctx,
+    username.toUpperCase(),
+    NAME_LINE.x + 4,
+    NAME_LINE.y - 7,
+    'bold 20px sans-serif',
+    270,
+  );
+  drawLeft(
+    ctx,
+    license.address,
+    ADDRESS_LINE.x + 4,
+    ADDRESS_LINE.y - 7,
+    '15px sans-serif',
+    212,
+    MUTED_COLOR,
+  );
+  drawLeft(
+    ctx,
+    license.cityState,
+    CITY_LINE.x + 4,
+    CITY_LINE.y - 7,
+    '15px sans-serif',
+    172,
+    MUTED_COLOR,
+  );
+  drawLeft(
+    ctx,
+    username,
+    SIGNATURE_LINE.x + 6,
+    SIGNATURE_LINE.y - 7,
+    'italic 24px sans-serif',
+    296,
+    '#cfe0ee',
+  );
+
+  // Cover the template's "@USERNAME" placeholder before printing the real one.
+  ctx.save();
+  roundRect(ctx, HANDLE_BOX.x - 14, 747, HANDLE_BOX.maxWidth + 22, 34, 6);
+  ctx.fillStyle = HANDLE_BACKGROUND;
+  ctx.fill();
+  ctx.restore();
+
+  drawLeft(
+    ctx,
+    `@${handle ?? username}`,
+    HANDLE_BOX.x,
+    HANDLE_BOX.baseline,
+    'bold 15px sans-serif',
+    HANDLE_BOX.maxWidth,
+    MUTED_COLOR,
+  );
+}
+
+function drawProfilePanel(ctx: SKRSContext2D, opts: ProfileCardOptions, accent: string): void {
+  drawCentered(ctx, String(opts.level), LVL_SEGMENT, 725, 'bold 17px sans-serif');
+  drawCentered(ctx, formatCompact(opts.xp), XP_SEGMENTS[0], 725, 'bold 15px sans-serif');
+  drawCentered(
+    ctx,
+    formatCompact(opts.requiredXp ?? 0),
+    XP_SEGMENTS[1],
+    725,
+    'bold 15px sans-serif',
+  );
+
+  const progress = Math.min(Math.max(opts.levelProgress ?? 0, 0), 100) / 100;
+  if (progress > 0) {
+    roundRect(
+      ctx,
+      PROGRESS_BAR.x,
+      PROGRESS_BAR.y,
+      Math.max(PROGRESS_BAR.w * progress, PROGRESS_BAR.h),
+      PROGRESS_BAR.h,
+      PROGRESS_BAR.radius,
+    );
+    ctx.fillStyle = accent;
+    ctx.fill();
+  }
+
+  drawLeft(
+    ctx,
+    formatMoney(opts.money),
+    MONEY_LINE.x + 2,
+    MONEY_LINE.y - 7,
+    'bold 14px sans-serif',
+    MONEY_LINE.w - 2,
+    '#f4d58d',
+  );
+  drawLeft(
+    ctx,
+    (opts.role ?? 'novice').toUpperCase(),
+    ROLE_LINE.x + 4,
+    ROLE_LINE.y - 7,
+    '14px sans-serif',
+    ROLE_LINE.w - 6,
+    MUTED_COLOR,
+  );
 }
 
 export class ProfileCardService {
   static async generate(opts: ProfileCardOptions): Promise<Buffer> {
-    const W = 720;
-    const H = 1280;
-    const accent = opts.accentColor ?? PALETTE.star;
-    const progress = Math.min(Math.max(opts.levelProgress ?? 0, 0), 100) / 100;
+    const templateBuffer = findAssetFile(TEMPLATE_ASSET);
+    if (!templateBuffer) {
+      throw new Error(`Profile template not found: ${TEMPLATE_ASSET}`);
+    }
 
-    const canvas: Canvas = createCanvas(W, H);
+    const template = await loadImage(templateBuffer);
+    const canvas = createCanvas(CARD_WIDTH, CARD_HEIGHT);
     const ctx = canvas.getContext('2d');
+    ctx.drawImage(template, 0, 0, CARD_WIDTH, CARD_HEIGHT);
 
-    // Deep-space backdrop with two soft accent glows.
-    const backdrop = ctx.createLinearGradient(0, 0, W, H);
-    backdrop.addColorStop(0, '#05050b');
-    backdrop.addColorStop(1, '#141225');
-    ctx.fillStyle = backdrop;
-    ctx.fillRect(0, 0, W, H);
+    const accent = opts.accentColor ?? '#38BDF8';
+    const license = buildLicenseData({
+      seed: opts.userId ?? `user:${opts.discriminator}`,
+      phone: opts.phone,
+      issuedAt: opts.issuedAt,
+    });
 
-    for (const glow of [
-      { x: 90, y: 110, r: 260, color: '#818CF8' },
-      { x: 650, y: 1180, r: 300, color: '#22D3EE' },
-    ]) {
-      const radial = ctx.createRadialGradient(glow.x, glow.y, 0, glow.x, glow.y, glow.r);
-      radial.addColorStop(0, `${glow.color}22`);
-      radial.addColorStop(1, `${glow.color}00`);
-      ctx.fillStyle = radial;
-      ctx.fillRect(0, 0, W, H);
-    }
-
-    // Phone shell.
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.55)';
-    ctx.shadowBlur = 46;
-    ctx.shadowOffsetY = 18;
-    roundRect(ctx, 32, 28, W - 64, H - 56, 64);
-    ctx.fillStyle = '#0a0a12';
-    ctx.fill();
-    ctx.restore();
-
-    roundRect(ctx, 32, 28, W - 64, H - 56, 64);
-    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    // Screen.
-    const sx = 52;
-    const sy = 48;
-    const sw = W - 104;
-    const sh = H - 96;
-    const screenBottom = sy + sh;
-    const innerWidth = sw - 56;
-
-    ctx.save();
-    roundRect(ctx, sx, sy, sw, sh, 52);
-    ctx.clip();
-
-    const screenGradient = ctx.createLinearGradient(sx, sy, sx, screenBottom);
-    screenGradient.addColorStop(0, '#141222');
-    screenGradient.addColorStop(1, '#0a0a13');
-    ctx.fillStyle = screenGradient;
-    ctx.fillRect(sx, sy, sw, sh);
-
-    // Cover banner behind the avatar.
-    const cover = ctx.createLinearGradient(sx, sy, sx + sw, sy + 340);
-    cover.addColorStop(0, `${accent}55`);
-    cover.addColorStop(0.55, '#818CF833');
-    cover.addColorStop(1, '#22D3EE11');
-    ctx.fillStyle = cover;
-    ctx.fillRect(sx, sy, sw, 340);
-
-    for (const ring of [
-      { x: sx + sw - 90, y: sy + 70, r: 110 },
-      { x: sx + 80, y: sy + 230, r: 70 },
-    ]) {
-      ctx.beginPath();
-      ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
-
-    // Status bar.
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 17px sans-serif';
-    ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    ctx.fillText('orbitOS', sx + 32, sy + 42);
-
-    ctx.textAlign = 'right';
-    ctx.font = '15px sans-serif';
-    ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    ctx.fillText('5G   100%', sx + sw - 32, sy + 42);
-
-    // Signal bars, drawn as shapes so they never depend on font coverage.
-    for (let i = 0; i < 4; i++) {
-      const barHeight = 4 + i * 3;
-      roundRect(ctx, sx + sw - 150 + i * 7, sy + 38 - barHeight, 4, barHeight, 1.5);
-      ctx.fillStyle = 'rgba(255,255,255,0.7)';
-      ctx.fill();
-    }
-
-    // Avatar.
-    const avatarSize = 176;
-    const centerX = W / 2;
-    const avatarY = sy + 300;
-    const avatarRadius = avatarSize / 2;
-
-    ctx.beginPath();
-    ctx.arc(centerX, avatarY, avatarRadius + 7, 0, Math.PI * 2);
-    ctx.fillStyle = accent;
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.arc(centerX, avatarY, avatarRadius + 2, 0, Math.PI * 2);
-    ctx.fillStyle = '#0a0a13';
-    ctx.fill();
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(centerX, avatarY, avatarRadius, 0, Math.PI * 2);
-    ctx.clip();
-
-    const avatarImg = await safeLoadImage(opts.avatarUrl);
-    if (avatarImg) {
-      ctx.drawImage(
-        avatarImg,
-        centerX - avatarRadius,
-        avatarY - avatarRadius,
-        avatarSize,
-        avatarSize,
-      );
-    } else {
-      ctx.fillStyle = '#232338';
-      ctx.fillRect(centerX - avatarRadius, avatarY - avatarRadius, avatarSize, avatarSize);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 62px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(opts.username.charAt(0).toUpperCase() || '?', centerX, avatarY);
-      ctx.textBaseline = 'alphabetic';
-    }
-    ctx.restore();
-
-    // Online dot.
-    ctx.beginPath();
-    ctx.arc(centerX + avatarRadius - 14, avatarY + avatarRadius - 20, 15, 0, Math.PI * 2);
-    ctx.fillStyle = '#22C55E';
-    ctx.fill();
-    ctx.strokeStyle = '#0a0a13';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-
-    // Identity.
-    const nameY = avatarY + avatarRadius + 58;
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 42px sans-serif';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(fitText(ctx, opts.username, innerWidth), centerX, nameY);
-
-    ctx.font = 'bold 21px sans-serif';
-    ctx.fillStyle = accent;
-    ctx.fillText(
-      fitText(ctx, opts.handle ? `@${opts.handle}` : `#${opts.discriminator}`, innerWidth),
-      centerX,
-      nameY + 38,
-    );
-
-    if (opts.phone) {
-      ctx.font = '18px sans-serif';
-      ctx.fillStyle = 'rgba(255,255,255,0.45)';
-      ctx.fillText(`+${opts.phone}`, centerX, nameY + 70);
-    }
-
-    const pillY = nameY + (opts.phone ? 108 : 86);
-    drawPill(ctx, (opts.role ?? 'novice').toUpperCase(), centerX, pillY, accent);
-
-    // Stat tiles.
-    const tileTop = pillY + 54;
-    const tileWidth = 170;
-    const tileGap = 17;
-    const tilesX = (W - (tileWidth * 3 + tileGap * 2)) / 2;
-    drawStatTile(ctx, tilesX, tileTop, tileWidth, 112, 'DINERO', formatK(opts.money), accent);
-    drawStatTile(
-      ctx,
-      tilesX + tileWidth + tileGap,
-      tileTop,
-      tileWidth,
-      112,
-      'NIVEL',
-      formatNum(opts.level),
-      accent,
-    );
-    drawStatTile(
-      ctx,
-      tilesX + (tileWidth + tileGap) * 2,
-      tileTop,
-      tileWidth,
-      112,
-      'XP',
-      formatNum(opts.xp),
-      accent,
-    );
-
-    // Level progress.
-    const barTop = tileTop + 164;
-    const barX = (W - (tileWidth * 3 + tileGap * 2)) / 2;
-    const barWidth = tileWidth * 3 + tileGap * 2;
-
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 13px sans-serif';
-    ctx.fillStyle = 'rgba(255,255,255,0.42)';
-    ctx.fillText('PROGRESO DE NIVEL', barX, barTop);
-
-    ctx.textAlign = 'right';
-    ctx.fillStyle = accent;
-    ctx.fillText(`${Math.round(progress * 100)}%`, barX + barWidth, barTop);
-
-    roundRect(ctx, barX, barTop + 14, barWidth, 14, 7);
-    ctx.fillStyle = 'rgba(255,255,255,0.09)';
-    ctx.fill();
-
-    if (progress > 0) {
-      const barGradient = ctx.createLinearGradient(barX, 0, barX + barWidth * progress, 0);
-      barGradient.addColorStop(0, `${accent}aa`);
-      barGradient.addColorStop(1, accent);
-      roundRect(ctx, barX, barTop + 14, Math.max(barWidth * progress, 14), 14, 7);
-      ctx.fillStyle = barGradient;
-      ctx.fill();
-    }
-
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 23px sans-serif';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(`Nivel ${opts.level}`, barX, barTop + 74);
-
-    if (opts.requiredXp !== undefined) {
-      ctx.textAlign = 'right';
-      ctx.font = '17px sans-serif';
-      ctx.fillStyle = 'rgba(255,255,255,0.45)';
-      ctx.fillText(
-        `${formatNum(opts.xp)} / ${formatNum(opts.requiredXp)} XP`,
-        barX + barWidth,
-        barTop + 74,
-      );
-    }
-
-    // Account section.
-    const dividerY = barTop + 110;
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(barX, dividerY);
-    ctx.lineTo(barX + barWidth, dividerY);
-    ctx.stroke();
-
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 13px sans-serif';
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    ctx.fillText('CUENTA', barX, dividerY + 42);
-
-    drawRow(ctx, barX, dividerY + 84, barWidth, 'Rol', opts.role ?? 'novice');
-    drawRow(ctx, barX, dividerY + 132, barWidth, 'ID', `#${opts.discriminator}`);
-    drawRow(ctx, barX, dividerY + 180, barWidth, 'Estado', 'activo');
-
-    // Footer and home indicator.
-    ctx.textAlign = 'center';
-    ctx.font = '14px sans-serif';
-    ctx.fillStyle = 'rgba(255,255,255,0.3)';
-    ctx.fillText('OrbitBot · Perfil', centerX, screenBottom - 58);
-
-    roundRect(ctx, centerX - 70, screenBottom - 30, 140, 6, 3);
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    ctx.fill();
-
-    ctx.restore();
+    await drawPhoto(ctx, opts.avatarUrl, opts.username);
+    drawLicenseFields(ctx, license);
+    drawIdentity(ctx, license, opts.username, opts.handle);
+    drawProfilePanel(ctx, opts, accent);
 
     return canvas.toBuffer('image/png');
   }

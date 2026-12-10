@@ -16,7 +16,7 @@ import {
   PermissionLevel,
   type MessageContext,
 } from '@/types/index.js';
-import { ProfileCardService } from '@services/canvas/ProfileCardService.js';
+import { BalanceCardService } from '@services/canvas/BalanceCardService.js';
 
 /** Command handler for `!balcard`: Generates a balance card. */
 export class BalcardCommand extends Command {
@@ -49,7 +49,7 @@ export class BalcardCommand extends Command {
     const discriminator = targetJid.split('@')[0].slice(-4);
 
     try {
-      const cardBuffer = await ProfileCardService.generate({
+      const cardBuffer = await BalanceCardService.generate({
         avatarUrl,
         username,
         discriminator,

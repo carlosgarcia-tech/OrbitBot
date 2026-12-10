@@ -139,6 +139,7 @@ describe('ProfileCommand', () => {
 
     expect(generate).toHaveBeenCalledWith(
       expect.objectContaining({
+        userId: '5215512345678@s.whatsapp.net',
         username: 'Ana',
         handle: 'ana.orbit',
         phone: '5215512345678',

@@ -178,6 +178,7 @@ export class ProfileCommand extends Command {
 
       const cardBuffer = await ProfileCardService.generate({
         avatarUrl: resolvedAvatarUrl,
+        userId: targetJid,
         username: displayData.name,
         handle: identity.handle,
         phone: identity.phone,
