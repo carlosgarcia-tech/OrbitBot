@@ -39,7 +39,7 @@ export class PlayStoreCommand extends Command {
 
     await ctx.react('📱');
     try {
-      // google-play-scraper (gratuito, verificado en vivo).
+      // Búsqueda directa en la web de Google Play (sin dependencias externas).
       const apps = await playStoreService.search(query);
       if (apps.length === 0) {
         await ctx.reply('❌ No se encontraron resultados.');

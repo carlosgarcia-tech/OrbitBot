@@ -6,7 +6,7 @@
  * @author **Carlos G**
  */
 
-import * as mumaker from 'mumaker';
+import { ephotoService } from '@/services/external/EphotoService.js';
 import { logError } from '@/utils/logger.js';
 import type { MessageContext } from '@/types/index.js';
 
@@ -15,8 +15,8 @@ const BOT_CAPTION = 'OrbitBot';
 export class TextMakerBase {
   async generateImage(pageUrl: string, text: string): Promise<string> {
     try {
-      const result = await mumaker.ephoto(pageUrl, text);
-      if (!result || !result.image) {
+      const result = await ephotoService.generate(pageUrl, text);
+      if (!result.image) {
         throw new Error('No image URL received from the API');
       }
       return result.image;

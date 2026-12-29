@@ -257,7 +257,7 @@ One command from a fresh Termux install (F-Droid or GitHub build):
 pkg install -y git && git clone https://github.com/carlosgarcia-tech/OrbitBot.git && cd OrbitBot && bash install-termux.sh
 ```
 
-The script installs system dependencies (Node.js 24+, Python 3, FFmpeg, yt-dlp), the npm dependencies, applies the `whatsapp-rust-bridge` patch, creates a starter `.env` (pairing-code auth ready) and verifies the whole installation. Flags: `--minimal` for low-resource devices, `--skip-npm`, `--help`.
+The script installs system dependencies (Node.js 24+, Python 3, FFmpeg, yt-dlp), the npm dependencies, applies the `whatsapp-rust-bridge` patch, asks for your owner/bot numbers and optional API keys, writes `.env` with permissions `600`, generates the panel token and session encryption key, and verifies the whole installation. Flags: `--minimal` for low-resource devices, `--skip-npm`, `--configure-only` (or `--reconfigure`) to update `.env` without reinstalling, `--no-input` for a template, `--help`. Re-run `bash install-termux.sh --configure-only --reconfigure` to change your answers later.
 
 On Termux the installer runs `npm ci --omit=peer` and keeps `package-lock.json`. That stops npm from building Baileys' `sharp` peer (no Android build) while still installing the optional `canvas`/`resvg` binaries that `!dev` and the media pipeline need.
 
@@ -547,7 +547,7 @@ DB_URI=mongodb://localhost:27017/orbit
 
 1. Run `termux-wake-lock` before starting the bot (the installer prints this step).
 2. Disable battery optimization for Termux: Android **Settings → Apps → Termux → Battery → Unrestricted**.
-3. Keep the bot supervised with PM2: `npm install -g pm2 && pm2 start orbit.ts --interpreter tsx --name orbit && pm2 save`.
+3. Keep the bot supervised with PM2: `npm install -g pm2 && pm2 start npm --name orbit -- start && pm2 save`.
 
 </details>
 
