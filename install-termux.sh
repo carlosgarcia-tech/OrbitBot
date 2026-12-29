@@ -4,7 +4,7 @@
 #          OrbitBot - Termux Installation Script
 #                Optimized for Android/Termux
 #
-# Author: Carlos G (@carlosgarcia-tech)
+# Owner & Developer: Carlos G (@carlosgarcia-tech)
 # Version: read dynamically from package.json
 # Compatibility: Termux (Android 7.0+), Node.js 24+
 #
@@ -22,19 +22,33 @@
 #   bash install-termux.sh --configure-only
 #   bash install-termux.sh --reconfigure  # Recreate .env (backup kept)
 #   bash install-termux.sh --no-input     # Write .env template without prompts
+#   bash install-termux.sh --no-anim      # Disable animations (NO_COLOR=1 disables colors)
 #   bash install-termux.sh --help         # Show help
 #
 
 set -euo pipefail
 
-# Colors for output
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-CYAN='\033[0;36m'
-NC='\033[0m' # No Color
-BOLD='\033[1m'
+# Soft "deep space" palette (256 colors): nebula blue, lavender, muted teal,
+# sage, sand and dusty rose. NO_COLOR=1 turns colors off.
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+    RED=$'\033[38;5;138m'      # dusty rose (errors)
+    GREEN=$'\033[38;5;108m'    # sage (success)
+    YELLOW=$'\033[38;5;180m'   # sand (warnings)
+    BLUE=$'\033[38;5;67m'      # nebula blue
+    CYAN=$'\033[38;5;73m'      # muted teal
+    VIOLET=$'\033[38;5;103m'   # lavender
+    DIM=$'\033[38;5;242m'
+    NC=$'\033[0m'
+    BOLD=$'\033[1m'
+else
+    RED="" GREEN="" YELLOW="" BLUE="" CYAN="" VIOLET="" DIM="" NC="" BOLD=""
+fi
+
+DEVELOPER="Carlos G (@carlosgarcia-tech)"
+ANIMATE=true
+STEP_PID=""
+STEP_NUMBER=0
+STEP_TOTAL=4
 
 # Installation options and runtime state
 INSTALL_MODE="full"
@@ -81,31 +95,188 @@ _log_line() {
 }
 
 log() {
-    echo -e "${BLUE}[INFO]${NC} $1"
+    echo -e "  ${BLUE}·${NC} $1"
     _log_line "INFO" "$1"
 }
 
 success() {
-    echo -e "${GREEN}[✓]${NC} $1"
+    echo -e "  ${GREEN}✓${NC} $1"
     _log_line "SUCCESS" "$1"
 }
 
 warn() {
-    echo -e "${YELLOW}[!]${NC} $1"
+    echo -e "  ${YELLOW}!${NC} $1"
     _log_line "WARN" "$1"
 }
 
 error() {
-    echo -e "${RED}[✗]${NC} $1"
+    echo -e "  ${RED}✗${NC} $1"
     _log_line "ERROR" "$1"
+}
+
+# Terminal width, capped so rules look right on phones and wide screens.
+rule_width() {
+    local cols
+    cols="$(tput cols 2>/dev/null || echo 40)"
+    [[ "$cols" =~ ^[0-9]+$ ]] || cols=40
+    [ "$cols" -le 56 ] || cols=56
+    printf '%s' "$cols"
+}
+
+rule() {
+    local line
+    printf -v line '%*s' "$(rule_width)" ''
+    echo -e "${DIM}${line// /─}${NC}"
 }
 
 header() {
     echo ""
-    echo -e "${CYAN}═══════════════════════════════════════════════════════════════${NC}"
-    echo -e "${BOLD}${CYAN}  $1${NC}"
-    echo -e "${CYAN}═══════════════════════════════════════════════════════════════${NC}"
+    echo -e "${VIOLET}◉${NC} ${BOLD}${CYAN}$1${NC}"
+    rule
+}
+
+# Header for the main install stages, with a progress counter.
+stage() {
+    STEP_NUMBER=$((STEP_NUMBER + 1))
+    header "[$STEP_NUMBER/$STEP_TOTAL] $1"
+}
+
+# ---------------------------------------------------------------------------
+# Animations
+# ---------------------------------------------------------------------------
+
+# Animations need a real terminal that is wide enough for the orbit drawing.
+can_animate() {
+    [ "$ANIMATE" = "true" ] && [ -t 1 ] && [ "${TERM:-dumb}" != "dumb" ] &&
+        [ "$(rule_width)" -ge 32 ]
+}
+
+# Writes glyphs into the frame grid from a position, one argument per cell
+# (no string slicing, so it also works when the locale is not UTF-8).
+# Uses the caller's `cells` array (dynamic scope).
+put_cells() {
+    local position="$1" color="$2" glyph
+    shift 2
+    for glyph in "$@"; do
+        cells[position]="${color}${glyph}${NC}"
+        position=$((position + 1))
+    done
+}
+
+# Draws one 7x31 frame: the OrbitBot face with a satellite circling it.
+draw_orbit_frame() {
+    local tick="$1" eye="◉" width=31 row col index
+    local -a cells
+    local -a orbit=(121 181 208 201 194 159 95 35 8 15 22 57)
+    for ((index = 0; index < 7 * width; index++)); do cells[index]=" "; done
+    for index in "${orbit[@]}"; do put_cells "$index" "$DIM" "·"; done
+    [ $((tick % 9)) -ne 7 ] || eye="─"
+    put_cells $((1 * width + 15)) "$VIOLET" "╷"
+    put_cells $((2 * width + 12)) "$BLUE" ╭ ─ ─ ┴ ─ ─ ╮
+    put_cells $((3 * width + 12)) "$BLUE" │ " " " " " " " " " " │
+    put_cells $((3 * width + 14)) "$CYAN" "$eye" " " "$eye"
+    put_cells $((4 * width + 12)) "$BLUE" ╰ ─ ─ ─ ─ ─ ╯
+    put_cells "${orbit[(tick + 11) % 12]}" "$VIOLET" "•"
+    put_cells "${orbit[tick % 12]}" "$CYAN" "●"
+    for ((row = 0; row < 7; row++)); do
+        printf '  '
+        for ((col = 0; col < width; col++)); do
+            printf '%s' "${cells[row * width + col]}"
+        done
+        printf '\n'
+    done
+}
+
+# Animates the orbit for the given number of frames (static when disabled).
+play_orbit() {
+    local frames="$1" tick
+    if ! can_animate; then
+        draw_orbit_frame 0
+        return 0
+    fi
+    printf '\033[?25l'
+    for ((tick = 0; tick < frames; tick++)); do
+        [ "$tick" -eq 0 ] || printf '\033[7A'
+        draw_orbit_frame "$tick"
+        sleep 0.08
+    done
+    printf '\033[?25h'
+}
+
+# Prints a line letter by letter.
+type_line() {
+    local color="$1" text="$2" index
+    if ! can_animate; then
+        echo -e "  ${color}${text}${NC}"
+        return 0
+    fi
+    printf '  %s' "$color"
+    for ((index = 0; index < ${#text}; index++)); do
+        printf '%s' "${text:index:1}"
+        sleep 0.015
+    done
+    printf '%s\n' "$NC"
+}
+
+show_banner() {
     echo ""
+    play_orbit 30
+    type_line "${BOLD}${CYAN}" "O R B I T B O T   v$BOT_VERSION"
+    type_line "$VIOLET" "Owner & Developer: Carlos G"
+    type_line "$DIM" "@carlosgarcia-tech"
+}
+
+# Spinner shown while process $1 is alive, with the elapsed time.
+spin_while() {
+    local pid="$1" label="$2" tick=0 start=$SECONDS
+    local -a frames=("●∙∙∙" "∙●∙∙" "∙∙●∙" "∙∙∙●" "∙∙●∙" "∙●∙∙")
+    printf '\033[?25l'
+    while kill -0 "$pid" 2>/dev/null; do
+        printf '\r\033[K  %s%s%s %s %s%ss%s' "$VIOLET" "${frames[tick % 6]}" "$NC" \
+            "$label" "$DIM" "$((SECONDS - start))" "$NC"
+        tick=$((tick + 1))
+        sleep 0.12
+    done
+    printf '\r\033[K\033[?25h'
+}
+
+# Runs a command quietly: its output goes to the log while a spinner is shown.
+# Returns the command's exit status.
+run_step() {
+    local label="$1" status=0
+    shift
+    _log_line "RUN" "$label: $*"
+    if ! can_animate; then
+        echo -e "  ${DIM}… ${label}${NC}"
+        "$@" >> "$LOG_FILE" 2>&1 < /dev/null || status=$?
+        return "$status"
+    fi
+    # Job control gives the command its own process group, so that Ctrl+C can
+    # stop it together with all of its children.
+    set -m
+    "$@" >> "$LOG_FILE" 2>&1 < /dev/null &
+    STEP_PID=$!
+    set +m
+    spin_while "$STEP_PID" "$label"
+    wait "$STEP_PID" || status=$?
+    STEP_PID=""
+    return "$status"
+}
+
+# Shows the end of the log, so a quiet step still explains why it failed.
+show_log_tail() {
+    echo -e "${DIM}"
+    tail -n 12 "$LOG_FILE" 2>/dev/null || true
+    echo -e "${NC}"
+}
+
+# Stops any running step and restores the cursor.
+cleanup() {
+    if [ -n "$STEP_PID" ]; then
+        kill -TERM -- "-$STEP_PID" 2>/dev/null || true
+        STEP_PID=""
+    fi
+    [ ! -t 1 ] || printf '\033[?25h'
 }
 
 # Creates the log file, falling back to the temp directory when the checkout
@@ -124,6 +295,7 @@ init_log() {
 show_help() {
     cat << EOF
 ${BOLD}OrbitBot - Termux Installation Script${NC}
+Owner & Developer: $DEVELOPER
 
 ${BOLD}Usage:${NC}
     bash install-termux.sh [OPTIONS]
@@ -135,6 +307,7 @@ ${BOLD}Options:${NC}
     --configure-only   Only create/update .env and directories (no packages)
     --reconfigure      Recreate .env; the previous file is backed up first
     --no-input         Non-interactive: write a .env template without prompts
+    --no-anim          Disable animations
     --help             Show this help
 
 ${BOLD}Description:${NC}
@@ -532,6 +705,7 @@ write_env_file() {
     umask 077
     cat > "$tmp_file" << EOF
 # OrbitBot configuration - generated by install-termux.sh
+# Owner & Developer of OrbitBot: $DEVELOPER
 # REQUIRED values are marked; the bot will not work without them.
 # OPTIONAL values can stay empty or commented out.
 # Full reference: .env.example
@@ -736,7 +910,7 @@ configure_env() {
 
 # Verifies we run inside Termux, the checkout is writable and there is space.
 check_environment() {
-    header "Checking Environment"
+    stage "Checking environment"
 
     if [ -d "/data/data/com.termux" ] || [ -n "${TERMUX_VERSION:-}" ] || command -v pkg >/dev/null 2>&1; then
         success "Termux environment detected"
@@ -779,12 +953,12 @@ check_environment() {
 # Extra arguments (for example --upgrade) are forwarded to pip.
 install_pip_package() {
     if command -v pip >/dev/null 2>&1; then
-        if pip install --disable-pip-version-check "$@" >> "$LOG_FILE" 2>&1; then
+        if pip install --disable-pip-version-check "$@"; then
             return 0
         fi
     fi
     if command -v python >/dev/null 2>&1; then
-        if python -m pip install --disable-pip-version-check "$@" >> "$LOG_FILE" 2>&1; then
+        if python -m pip install --disable-pip-version-check "$@"; then
             return 0
         fi
     fi
@@ -793,7 +967,7 @@ install_pip_package() {
 
 # Installs Termux packages, System tools, Python extras and verifies binaries.
 install_system_deps() {
-    header "Installing System Dependencies"
+    stage "System dependencies"
 
     local -a base_packages=(
         git
@@ -813,14 +987,13 @@ install_system_deps() {
         unzip
     )
 
-    log "Updating package lists..."
-    if ! pkg update -y >> "$LOG_FILE" 2>&1; then
+    if ! run_step "Updating package lists" pkg update -y; then
         warn "pkg update failed; trying to continue with the existing package lists"
     fi
 
-    log "Installing base dependencies (this may take a few minutes)..."
-    if ! pkg install -y "${base_packages[@]}" 2>&1 | tee -a "$LOG_FILE"; then
+    if ! run_step "Installing base packages" pkg install -y "${base_packages[@]}"; then
         error "Could not install base dependencies"
+        show_log_tail
         error "Try changing the Termux mirror with: termux-change-repo"
         error "Then run this script again."
         exit 1
@@ -846,8 +1019,7 @@ ensure_python3_binary() {
 
 # Installs optional Python tools and, in full mode, build/doc dependencies.
 install_extra_tools() {
-    log "Installing yt-dlp..."
-    if install_pip_package --upgrade yt-dlp; then
+    if run_step "Installing yt-dlp" install_pip_package --upgrade yt-dlp; then
         success "yt-dlp installed"
     else
         warn "yt-dlp not available - video download disabled"
@@ -873,8 +1045,7 @@ install_build_tools() {
         libpng
         zlib
     )
-    log "Installing build tools for native modules..."
-    if pkg install -y "${build_packages[@]}" 2>&1 | tee -a "$LOG_FILE"; then
+    if run_step "Installing build tools" pkg install -y "${build_packages[@]}"; then
         success "Build tools installed"
     else
         warn "Build tools could not be installed; prebuilt native binaries will be used when available"
@@ -883,21 +1054,19 @@ install_build_tools() {
 
 # Installs the Python helpers used by the document conversion commands.
 install_document_tools() {
-    log "Installing PyMuPDF (may compile from source and take a while)..."
-    if install_pip_package pymupdf; then
+    if run_step "Installing PyMuPDF (can be slow)" install_pip_package pymupdf; then
         success "PyMuPDF installed (PDF conversion enabled)"
     else
         warn "PyMuPDF could not be installed - PDF conversion disabled"
         warn "The rest of the bot works fine without this feature"
     fi
 
-    log "Installing pdf2docx and python-pptx..."
-    if install_pip_package pdf2docx; then
+    if run_step "Installing pdf2docx" install_pip_package pdf2docx; then
         success "pdf2docx installed (pdf -> docx)"
     else
         warn "pdf2docx could not be installed - pdf->docx disabled"
     fi
-    if install_pip_package python-pptx; then
+    if run_step "Installing python-pptx" install_pip_package python-pptx; then
         success "python-pptx installed (pdf -> pptx)"
     else
         warn "python-pptx could not be installed - pdf->pptx disabled"
@@ -961,7 +1130,7 @@ verify_system_binaries() {
 # - --omit=peer so npm never tries to build sharp (no Android build)
 # - keep optional dependencies (canvas/resvg ship their binaries there)
 install_nodejs_deps() {
-    header "Installing Node.js Dependencies"
+    stage "Node.js dependencies"
 
     cd "$CURRENT_DIR"
 
@@ -991,44 +1160,23 @@ install_nodejs_deps() {
     # vite is a peer of vitest and stays in devDependencies so tests work on
     # Termux; do not add --no-optional (canvas/resvg ship as optional deps).
     local -a npm_flags=(--omit=peer --prefer-offline)
-    local install_failed="false"
-
-    log "Installing npm dependencies (this may take several minutes)..."
-    if [ -f "package-lock.json" ]; then
-        echo "Command: npm ci ${npm_flags[*]}"
-        if [ "$INSTALL_MODE" = "minimal" ]; then
-            log "Minimal mode: skipping install scripts..."
-            if ! npm ci "${npm_flags[@]}" --ignore-scripts 2>&1 | tee -a "$LOG_FILE"; then
-                install_failed="true"
-            fi
-        else
-            if ! npm ci "${npm_flags[@]}" 2>&1 | tee -a "$LOG_FILE"; then
-                install_failed="true"
-            fi
-        fi
-    else
-        echo "Command: npm install ${npm_flags[*]}"
-        if [ "$INSTALL_MODE" = "minimal" ]; then
-            log "Minimal mode: skipping install scripts..."
-            if ! npm install "${npm_flags[@]}" --ignore-scripts 2>&1 | tee -a "$LOG_FILE"; then
-                install_failed="true"
-            fi
-        else
-            if ! npm install "${npm_flags[@]}" 2>&1 | tee -a "$LOG_FILE"; then
-                install_failed="true"
-            fi
-        fi
+    local -a npm_command=(npm ci "${npm_flags[@]}")
+    [ -f "package-lock.json" ] || npm_command=(npm install "${npm_flags[@]}")
+    if [ "$INSTALL_MODE" = "minimal" ]; then
+        log "Minimal mode: skipping install scripts"
+        npm_command+=(--ignore-scripts)
     fi
 
-    if [ "$install_failed" = "true" ]; then
-        error "Error installing npm dependencies"
-        warn "Retrying with lifecycle scripts disabled..."
-        if ! npm install --omit=peer --ignore-scripts --prefer-offline 2>&1 | tee -a "$LOG_FILE"; then
+    if ! run_step "Installing npm packages (several minutes)" "${npm_command[@]}"; then
+        warn "npm failed; retrying with lifecycle scripts disabled"
+        if ! run_step "Retrying npm install" npm install --omit=peer --ignore-scripts --prefer-offline; then
             error "npm install failed even with --ignore-scripts"
-            warn "Check the log: $LOG_FILE"
+            show_log_tail
+            warn "Full log: $LOG_FILE"
             exit 1
         fi
     fi
+    success "npm packages installed"
 
     rebuild_native_modules
 }
@@ -1043,8 +1191,7 @@ rebuild_native_modules() {
         warn "Native build toolchain not found; skipping npm rebuild"
         return 0
     fi
-    log "Checking/rebuilding native modules..."
-    if npm rebuild >> "$LOG_FILE" 2>&1; then
+    if run_step "Checking native modules" npm rebuild; then
         success "Native modules checked"
     else
         warn "npm rebuild failed - prebuilt modules are still used when available"
@@ -1059,8 +1206,7 @@ apply_bridge_patch() {
         warn "whatsapp-rust-bridge is not installed; skipping its patch"
         return 0
     fi
-    log "Applying whatsapp-rust-bridge patch..."
-    if ! npm run postinstall >> "$LOG_FILE" 2>&1; then
+    if ! run_step "Applying whatsapp-rust-bridge patch" npm run postinstall; then
         warn "whatsapp-rust-bridge patch command failed"
     fi
     if node -e "const p=require('./node_modules/whatsapp-rust-bridge/package.json'); process.exit(p.main ? 0 : 1)" >> "$LOG_FILE" 2>&1; then
@@ -1076,7 +1222,7 @@ apply_bridge_patch() {
 
 # Creates runtime directories and runs the .env configuration.
 setup_config() {
-    header "Setting Up OrbitBot"
+    stage "Configuring OrbitBot"
     cd "$CURRENT_DIR"
 
     log "Creating directories..."
@@ -1094,7 +1240,7 @@ setup_config() {
 # checks (0 means success). Missing mandatory .env values are warnings so an
 # installation with --no-input can finish and ask the user to fill them later.
 verify_installation() {
-    header "Verifying Installation"
+    header "Verifying installation"
     cd "$CURRENT_DIR"
 
     local errors=0
@@ -1155,90 +1301,45 @@ verify_installation() {
 }
 
 show_instructions() {
-    header "Installation Completed"
+    echo ""
+    play_orbit 24
+    type_line "${BOLD}${GREEN}" "OrbitBot is ready for liftoff!"
+    type_line "$VIOLET" "Developed by $DEVELOPER"
 
+    header "Next steps"
     cat << EOF
-${GREEN}╔════════════════════════════════════════════════════════════════════════╗
-║                   OrbitBot installed successfully!                       ║
-╚════════════════════════════════════════════════════════════════════════╝${NC}
+  ${CYAN}1.${NC} Review your settings
+     nano .env
+  ${CYAN}2.${NC} Start the bot
+     npm run code   ${DIM}# pairing code (recommended)${NC}
+     npm run qr     ${DIM}# QR code${NC}
+     npm start      ${DIM}# interactive menu${NC}
+  ${CYAN}3.${NC} In WhatsApp: Linked devices >
+     Link a device > Link with phone number
+  ${CYAN}4.${NC} In your group, send ${BOLD}.orbit-on${NC}
+     The bot must be a group admin.
+EOF
 
-${BOLD}📋 Next steps:${NC}
+    header "Keep it running 24/7"
+    cat << EOF
+  termux-wake-lock   ${DIM}# after each boot${NC}
+  npm install -g pm2
+  pm2 start npm --name orbit -- start
+  pm2 save
+  ${DIM}Also disable battery optimization for Termux.${NC}
+EOF
 
-1. ${YELLOW}Review the .env file${NC} (already created with your answers)
-   nano $ENV_FILE
-
-   ${BOLD}REQUIRED${NC} (the bot will not work without these):
-   • OWNERS       - Your WhatsApp number(s) with country code (e.g. 5215512345678)
-   • PHONE_NUMBER - Bot number with country code (needed when USE_PAIRING_CODE=true)
-
-   ${BOLD}RECOMMENDED${NC}:
-   • OWNER_JID    - Destination of !report; prefilled from your owner number
-
-   ${BOLD}OPTIONAL${NC} (leave empty to disable the related feature):
-   • GROQ_API_KEY - AI commands. Free key: https://console.groq.com/keys
-   • DEEPAI_API_KEY / GIPHY_API_KEY / IMGUR_CLIENT_ID / TMDB_API_KEY /
-     NEWSDATA_API_KEY / PIXABAY_API_KEY / PEXELS_API_KEY / ANIME_API_KEY /
-     FLIRT_API_KEY - links are in .env
-   Note: SESSION_ENCRYPTION_KEY and PANEL_WEBHOOK_TOKEN were generated for you
-   and are stored only in .env (never printed).
-
-   To change the configuration later without reinstalling:
-   bash install-termux.sh --configure-only
-
-2. ${YELLOW}Start the bot${NC}
-
-   # Pairing code (recommended on Termux):
-   npm run code
-
-   # QR mode (first-time alternative):
-   npm run qr
-
-   # Interactive authentication menu:
-   npm start
-
-   # Development mode:
-   npm run dev
-
-3. ${YELLOW}Link the bot to WhatsApp${NC}
-   With USE_PAIRING_CODE=true, run npm run code and enter the 8-character code in
-   WhatsApp > Linked devices > Link a device > Link with phone number.
-
-   The bot stays silent until its owner sends .orbit-on in a group.
-
-${BOLD}📌 Useful commands:${NC}
-   • View logs: pm2 logs orbit
-   • Restart: pm2 restart orbit
-   • Status: pm2 status
-   • Health panel: http://localhost:3000/api/health (with the bot running)
-   • Installer log: $LOG_FILE
-
-${BOLD}🔧 Keeping the bot running 24/7:${NC}
-
-   # Prevent Termux from sleeping (run after each boot):
-   termux-wake-lock
-
-   # Disable Android battery optimization for Termux (Settings > Apps > Termux > Battery)
-
-   # Run under PM2:
-   npm install -g pm2
-   pm2 start npm --name orbit -- start
-   pm2 save
-   pm2 startup
-
-${BOLD}⚠️ Important notes:${NC}
-   • The bot needs to be a group admin to work correctly
-   • Make sure FFmpeg is installed for video features
-   • Save your session periodically with a backup of orbitsession/
-   • docx->pdf and ppt->pdf do not work on Termux (LibreOffice does not
-     exist on Android); pdf->img, pdf->docx and pdf->pptx do (if PyMuPDF installed)
-   • The configured prefix works, and '.' and '!' always work too
-
-${BOLD}🐛 Troubleshooting:${NC}
-   • Permission errors: termux-setup-storage
-   • View logs: cat $LOG_FILE
-   • Reinstall deps: rm -rf node_modules && npm ci --omit=peer && npm run postinstall
-   • Old Node: pkg upgrade nodejs  (Node 24+ required)
-   • Dependency errors: termux-change-repo and run the installer again
+    header "Help"
+    cat << EOF
+  Logs:        pm2 logs orbit
+  Reconfigure: bash install-termux.sh
+               --configure-only --reconfigure
+  Reinstall:   rm -rf node_modules &&
+               npm ci --omit=peer && npm run postinstall
+  Old Node:    pkg upgrade nodejs
+  Installer log:
+  $LOG_FILE
+  ${DIM}docx/ppt -> pdf is not available on Termux.${NC}
 
 EOF
 }
@@ -1251,7 +1352,8 @@ run_configure_only() {
     if [ "$NO_INPUT" = "true" ]; then
         INTERACTIVE=false
     fi
-    header "OrbitBot v$BOT_VERSION - Configuration Only"
+    STEP_TOTAL=1
+    show_banner
     setup_config
     success "Configuration step completed"
 }
@@ -1284,6 +1386,10 @@ main() {
                 NO_INPUT=true
                 shift
                 ;;
+            --no-anim)
+                ANIMATE=false
+                shift
+                ;;
             --help|-h)
                 show_help
                 exit 0
@@ -1298,6 +1404,8 @@ main() {
 
     cd "$CURRENT_DIR"
     init_log
+    trap cleanup EXIT
+    trap 'exit 130' INT TERM
 
     if [ "$CONFIGURE_ONLY" = "true" ]; then
         run_configure_only
@@ -1308,7 +1416,8 @@ main() {
         INTERACTIVE=false
     fi
 
-    header "OrbitBot v$BOT_VERSION - Termux Installation"
+    show_banner
+    header "Termux installation"
     echo -e "${BOLD}Install mode:${NC} ${CYAN}$INSTALL_MODE${NC}"
     if [ "$INTERACTIVE" = "true" ]; then
         echo -e "${BOLD}Configuration:${NC} ${CYAN}interactive (.env will be created)${NC}"

@@ -270,7 +270,17 @@ describe('install-termux.sh interactive .env setup', () => {
     expect(result.stdout).toContain('--configure-only');
     expect(result.stdout).toContain('--reconfigure');
     expect(result.stdout).toContain('--no-input');
+    expect(result.stdout).toContain('--no-anim');
     expect(result.stdout).toContain('OWNERS');
     expect(result.stdout).toContain('https://console.groq.com/keys');
+  });
+
+  it('prints the banner and accepts --no-anim for non-animated terminals', () => {
+    const dir = createSandbox();
+    const result = runInstaller(dir, ['--configure-only', '--no-input', '--no-anim']);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('O R B I T B O T');
+    expect(result.stdout).toContain('Owner & Developer: Carlos G');
   });
 });
