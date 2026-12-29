@@ -7,6 +7,17 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.17.4] - 2026-12-29
+
+### Added
+
+- `install-termux.sh` now configures `.env` interactively: asks for the owner number/JID (required), extra owners, pairing-code or QR auth, bot phone number, `OWNER_JID`, bot name, prefix and optional Groq API key, marking each value as required or optional and explaining where to get the optional API keys. It writes the file with permissions `600`, generates `PANEL_WEBHOOK_TOKEN` and `SESSION_ENCRYPTION_KEY`, and never echoes or logs the secrets.
+- New installer flags: `--configure-only`, `--reconfigure` (backs up the previous `.env`), and `--no-input` (writes a documented template for CI or unattended installs).
+
+### Fixed
+
+- `install-termux.sh` hardening: `set -euo pipefail`, safe `pkg`/npm failure handling with `--ignore-scripts` fallback, bridge patch applied after native rebuild and verified via `package.json`, disk/Node version checks, correct `src/orbit.ts` verification, and normalized/validated phone numbers and JIDs.
+
 ## [10.17.3] - 2026-12-10
 
 ### Fixed
