@@ -222,7 +222,7 @@ Archivos: `src/commands/utility/ai/`, `src/commands/creative/`, `src/commands/fu
 | `acortar` | `short`, `tinyurl` | TinyURL |
 | `speedtest` | `test-speed` | Cloudflare/Hetzner/OVH/Cachefly |
 | `wikipedia` | — | Wikipedia REST + dictionaryapi |
-| ephoto360 (`1917`, `blackpink`, `neon`, `matrix`, `fire`, …) | — | `en.ephoto360.com` vía librería `mumaker` |
+| ephoto360 (`1917`, `blackpink`, `neon`, `matrix`, `fire`, …) | — | `en.ephoto360.com` vía cliente HTTP propio |
 | Canvas (~35 comandos: `affect`, `bed`, `hitler`, `tweet`, `welcard`, `petgif`, `gay`…) | — | Delirius `/canvas` vía `CanvasService` |
 
 ### 3.8 Servicios externos del backend (no son comandos)

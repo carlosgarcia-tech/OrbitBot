@@ -28,7 +28,7 @@ const probes: Probe[] = [
   // --- APIs específicas de stickers/creative ---
   { group: 'Stickers/Creative', service: 'quote generator (.qc)', url: 'https://bot.lyo.su/quote/generate', method: 'POST', body: { type: 'quote', format: 'png', backgroundColor: '#1b1425', width: 512, height: 512, scale: 2, messages: [{ entities: [], avatar: true, name: 'Test', text: 'Hola', media: [] }] }, expect: 'image' },
   { group: 'Stickers/Creative', service: 'imgflip (.stickerrandom)', url: 'https://api.imgflip.com/get_memes', expect: 'json' },
-  { group: 'Stickers/Creative', service: 'ephoto360 (mumaker, 17 comandos de texto)', url: 'https://en.ephoto360.com/ice-text-effect-online-101.html', expect: 'html' },
+  { group: 'Stickers/Creative', service: 'ephoto360 (cliente propio, 17 comandos de texto)', url: 'https://en.ephoto360.com/ice-text-effect-online-101.html', expect: 'html' },
   { group: 'Stickers/Creative', service: 'qu.ax (GIFs interacción)', url: 'https://qu.ax/', expect: 'any' },
   { group: 'Stickers/Creative', service: 'telegra.ph (GIFs interacción)', url: 'https://telegra.ph/', expect: 'any' },
   { group: 'Stickers/Creative', service: 'catbox.moe (GIFs interacción)', url: 'https://files.catbox.moe/6to3zj.mp4', method: 'HEAD', expect: 'any' },
