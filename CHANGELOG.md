@@ -7,6 +7,13 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.17.5] - 2026-12-29
+
+### Changed
+
+- `install-termux.sh` now animates a "Milky Way" night sky: multi-galaxy wide and narrow frames with shooting stars, a script-style `𝓞𝓡𝓑𝓘𝓣 𝓑𝓞𝓣` title, and a developer name rendered with a blue-to-green fade (boxed logo, compact lettering or plain text depending on terminal width). The spinner, headers and farewell use the same blue/green/red palette, and `--no-anim` still renders the static first frame without escape codes.
+- Terminal width detection uses `stty` before `tput`, so Termux no longer needs `ncurses-utils` for rules and responsive layouts.
+
 ## [10.17.4] - 2026-12-29
 
 ### Added

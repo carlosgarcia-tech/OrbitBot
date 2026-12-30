@@ -46,10 +46,16 @@ function createSandbox(): string {
   return dir;
 }
 
-function runInstaller(dir: string, args: string[], input = ''): RunResult {
+function runInstaller(
+  dir: string,
+  args: string[],
+  input = '',
+  env: NodeJS.ProcessEnv = {},
+): RunResult {
   const result = spawnSync('bash', [join(dir, 'install-termux.sh'), ...args], {
     cwd: dir,
     encoding: 'utf-8',
+    env: { ...process.env, ...env },
     input,
     timeout: 30_000,
   });
@@ -275,12 +281,41 @@ describe('install-termux.sh interactive .env setup', () => {
     expect(result.stdout).toContain('https://console.groq.com/keys');
   });
 
-  it('prints the banner and accepts --no-anim for non-animated terminals', () => {
+  it('prints the static Milky Way banner and accepts --no-anim', () => {
     const dir = createSandbox();
     const result = runInstaller(dir, ['--configure-only', '--no-input', '--no-anim']);
 
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain('O R B I T B O T');
-    expect(result.stdout).toContain('Owner & Developer: Carlos G');
+    expect(result.stdout).toContain('𝓞𝓡𝓑𝓘𝓣 𝓑𝓞𝓣   v0.0.0-test');
+    expect(result.stdout).toContain('Owner & Developer');
+    expect(result.stdout).toContain('@carlosgarcia-tech');
+    expect(result.stdout).toContain('✹');
+    expect(result.stdout).toContain('✶');
+    expect(result.stdout).not.toContain('\u001b[');
+  });
+
+  it('adapts the developer name art to the terminal width', () => {
+    const wideDir = createSandbox();
+    const wide = runInstaller(
+      wideDir,
+      ['--configure-only', '--no-input', '--no-anim'],
+      '',
+      { COLUMNS: '56', TERM: 'xterm' },
+    );
+    expect(wide.status).toBe(0);
+    expect(wide.stdout).toContain('┌─────────────────────────────────────────────────┐');
+    expect(wide.stdout).toContain(
+      '██╔════╝██╔══██╗██╔══██╗██║     ██╔═══██╗██╔════╝│',
+    );
+
+    const narrowDir = createSandbox();
+    const narrow = runInstaller(
+      narrowDir,
+      ['--configure-only', '--no-input', '--no-anim'],
+      '',
+      { COLUMNS: '30', TERM: 'xterm' },
+    );
+    expect(narrow.status).toBe(0);
+    expect(narrow.stdout).toContain('CARLOS GARCIA');
   });
 });
