@@ -28,20 +28,18 @@
 
 set -euo pipefail
 
-# Soft "deep space" palette (256 colors): nebula blue, lavender, muted teal,
-# sage, sand and dusty rose. NO_COLOR=1 turns colors off.
+# "Milky Way" palette (256 colors): only calm blues, greens and reds.
+# NO_COLOR=1 turns colors off.
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
-    RED=$'\033[38;5;138m'      # dusty rose (errors)
-    GREEN=$'\033[38;5;108m'    # sage (success)
-    YELLOW=$'\033[38;5;180m'   # sand (warnings)
-    BLUE=$'\033[38;5;67m'      # nebula blue
-    CYAN=$'\033[38;5;73m'      # muted teal
-    VIOLET=$'\033[38;5;103m'   # lavender
-    DIM=$'\033[38;5;242m'
+    BLUE=$'\033[38;5;32m'      # deep sky blue (titles, info)
+    TEAL=$'\033[38;5;37m'      # blue-green (name fade)
+    GREEN=$'\033[38;5;35m'     # emerald (success)
+    RED=$'\033[38;5;131m'      # brick red (warnings, galaxy core)
+    DIM=$'\033[38;5;60m'       # night blue (dust, rules)
     NC=$'\033[0m'
     BOLD=$'\033[1m'
 else
-    RED="" GREEN="" YELLOW="" BLUE="" CYAN="" VIOLET="" DIM="" NC="" BOLD=""
+    BLUE="" TEAL="" GREEN="" RED="" DIM="" NC="" BOLD=""
 fi
 
 DEVELOPER="Carlos G (@carlosgarcia-tech)"
@@ -105,19 +103,21 @@ success() {
 }
 
 warn() {
-    echo -e "  ${YELLOW}!${NC} $1"
+    echo -e "  ${RED}!${NC} $1"
     _log_line "WARN" "$1"
 }
 
 error() {
-    echo -e "  ${RED}✗${NC} $1"
+    echo -e "  ${BOLD}${RED}✗${NC} $1"
     _log_line "ERROR" "$1"
 }
 
 # Terminal width, capped so rules look right on phones and wide screens.
 rule_width() {
     local cols
-    cols="$(tput cols 2>/dev/null || echo 40)"
+    # stty ships with Termux; tput needs ncurses-utils, so it is only a fallback.
+    cols="$({ stty size < /dev/tty | cut -d' ' -f2; } 2>/dev/null || true)"
+    [[ "$cols" =~ ^[1-9][0-9]*$ ]] || cols="$(tput cols 2>/dev/null || echo 40)"
     [[ "$cols" =~ ^[0-9]+$ ]] || cols=40
     [ "$cols" -le 56 ] || cols=56
     printf '%s' "$cols"
@@ -131,7 +131,7 @@ rule() {
 
 header() {
     echo ""
-    echo -e "${VIOLET}◉${NC} ${BOLD}${CYAN}$1${NC}"
+    echo -e "${GREEN}✦${NC} ${BOLD}${BLUE}$1${NC}"
     rule
 }
 
@@ -145,62 +145,496 @@ stage() {
 # Animations
 # ---------------------------------------------------------------------------
 
-# Animations need a real terminal that is wide enough for the orbit drawing.
+# Animations need a real terminal that is wide enough for the galaxy.
 can_animate() {
     [ "$ANIMATE" = "true" ] && [ -t 1 ] && [ "${TERM:-dumb}" != "dumb" ] &&
-        [ "$(rule_width)" -ge 32 ]
+        [ "$(rule_width)" -ge 36 ]
 }
 
-# Writes glyphs into the frame grid from a position, one argument per cell
-# (no string slicing, so it also works when the locale is not UTF-8).
-# Uses the caller's `cells` array (dynamic scope).
-put_cells() {
-    local position="$1" color="$2" glyph
-    shift 2
-    for glyph in "$@"; do
-        cells[position]="${color}${glyph}${NC}"
-        position=$((position + 1))
+# Night sky animation frames. Each letter is a kind of star, painted by
+# paint_stars: R/M galaxy core, G inner arm, B outer arm, T bright star,
+# D dust, S far star, C/K shooting star. The wide sky holds three galaxies,
+# the slim one (narrow screens) holds two.
+SKY_WIDE=(
+'                                                C
+                                    DBBBTB
+S     S S                     S S TT        G
+                  BTBBBB         BD   GMRRRMG    B
+             GTGT  D  D BBBBBB D  D   G       DTB
+ SD        GT              D BTTBS       BBBBBD  S
+ BD       GG  MMMMMMMGGD      DBBT  T       T
+ BBD      TT MMRRRRRMM GG       BB
+ BBB       DTGMMMMMMM  GT       DB
+  BBBBD              DGTD       D     BGGGBBBBTD
+T   DTTTBBBDDD   DGGTG         DB   DG MMMGD   BB
+       DD DBBBTBBD              BB    GMMM GD   B
+    S                       S    DBTBTBGGGT'
+'                                            C K
+                                       D       B
+S     S SD                    S S  TT      GD   B
+     BD                          BBD  GMRRRMG   BB
+   BBD       D GTGGGGGGTBBBD      B   DG      BT
+ SBTD      DTG           D BBBT  S T             S
+ BBB       GD MMMMMMMG       TBBB   T       T
+ BBBB      T MMRRRRRMMDG     DTBBB
+  BBBBD      GMMMMMMM  G       BBB
+   DBBBB D           GG       DBBT      GGBBBD
+T       BBBBGGTGTGGG D       DBBBB   G MMMG   BBD
+                            DB  DBT   GMMM G   BB
+    S                    D  S       BTBGGD    DT'
+'                                            K K
+                                        C K   TB
+     S S BBDD                S S    TG     G   BB
+     BBB                          BB   MRRRM   BB
+   BBBDD         GGGGGGTDD        BB   G     GB
+S BTBB       GGD        DGBBBD     TB           S
+ DBBBD      G MMMMMMM      DBTBD   T       T
+  DBBBD     TMMRRRRRMMGD     BTBD
+    BBB       MMMMMMM T       BBBD    D
+     DBBBGD         TGD      BBBBTBD      DD
+         D BGGTGTG D        DBBBDBD  D MMM   DBD
+                           BBB   DTD   MMM D   B
+   S                  D BB S          D       BT'
+'                                         BT
+                                        K K  BTD
+     T S BBBBBDD             T S    CGK   GD   B
+     DBBTB                         BB  MRRRM  TB
+    DBBBD          D  D           DB    G   GGD
+S   BBTD      GG D   DDGGGBD        BB          S
+   DBBBD    GGMMMMMMM    DGBB      S    BB S
+   DBBBD    TMMRRRRRMMG     BBT
+     DBBG     MMMMMMMGT     BBBD      BBD
+        BGGGD    DDTTD      BBBD  BB
+            DD            DTBBDD BB   GMMM   G
+                        DBTBBD     G   MMMG   TB
+   S               D TBTBB S                 BB'
+'                                        BBT
+                                            BB
+    T S  D BBBBBBT DD D DD  T S     KDKTD G   BD
+       DTBBT D                  C KDB  MRRRM  T
+     DBBBBD                        DB   GDDGG
+     DTBD      GGGGDGGGGGD           BB
+     BBBD    GMMMMMMM   DGGB      S     BBB
+      BG     MMRRRRRMM    DGBD
+      DBGGD   MMMMMMMG     BBB        BBBTB
+         DGGGGGDGGGT      DTBD     BB
+                        DBBTBD    BG  GMMM  GG
+                     D BBBT        GG  MMMG  GT
+  S       D  DDDDBTBBTBT DS                 BBD'
+'                                        BB
+                                   DD      BB
+    T S    DD BBBTTBBBBBBB  T S       DTGGD  GB
+          BTBBBD             B  K K  G MRRRM G
+       DBBB                 C KD    BG  DGGGD
+       BBT     DGGGGGGG               BB      D
+      DBG    DMMMMMMM  DGG        S      BB
+      DGG    MMRRRRRMM   DGG
+        DGGD  MMMMMMM     TBD         DDBTB
+           DGGGGGGG      GBT       DBB         D
+                       DBBB        GD DMMM DG
+     BDDD          DBBBBBD          G  MMMD DG
+  S      BBBTBBBBBTBB D   S      D         TB'
+'
+                                   BB     TB
+   T S         D  TBBBBBBB T S         TGG  DG
+            BBBBTBD    DTTBBKBK      G MRRRM G
+         DBTGD          C K  DTB     GD  GGG
+        BTGD     DDGDD                DBB    DBT
+       DGG    MMMMMMM  GGD                       S
+        GG   MMRRRRRMM  DGG
+          GG  MMMMMMM    TT             D D
+  D           DG D      GGB         DBB      D B
+   BB                DTBBD          G  MMM G
+     BBBBBBD D   BTBBBB             DG MMM  G
+ S       BBBTBBBB  D             BD       TT     S'
+'
+                                   BBBBBTBTD
+   S S                D    S S    T     D   GD
+             D BTBBTBBBBTTBBBD   B    DMRRRMDD   B
+          DTGGT         KDKBBBTB      G   D     B
+          GG        C K      D TB      DBBBBBBBT
+ D      DGG   MMMMMMM GGD      D T               T
+         GT  MMRRRRRMM DGG
+ BD       DGT MMMMMMM   TT       D
+  BBDD                DTGD           DBG    DBTB
+   BBTTTDD         DTGTBD           G  MMMDG    B
+     DBBBBBBBBTBBBTBDD          B    G MMM  G
+ S           D                   BBTD    GT      S'
+'
+                                    DBBBTB
+  S S                     S S     TT        G
+                  BTBBBB         BD   GMRRRMG    B
+  S          GTGT  D  D BBBBBB D  D   G       DTB
+  D        GT       K K    D BTTB        BBBBBD
+TBD       GG  MMCMKMMGGD      DBBT              T
+ BBD      TT MMRRRRRMM GG       BB
+ BBB       DTGMMMMMMM  GT       DB
+  BBBBD              DGTD       D     BGGGBBBBTD
+    DTTTBBBDDD   DGGTG         DB   DG MMMGD   BB
+       DD DBBBTBBD              BB    GMMM GD   B
+S       S                       SDBTBTBGGGT     S'
+'
+                                       D       B
+  S S    D                S S      TT      GD   B
+     BD                          BBD  GMRRRMG   BB
+  SBBD       D GTGGGGGGTBBBD      B   DG      BT
+  BTD      DTG           D BBBT    T
+TBBB       GD MMKMKMMG       TBBB               T
+ BBBB      TCMKRRRRRMMDG     DTBBB
+  BBBBD      GMMMMMMM  G       BBB
+   DBBBB D           GG       DBBT      GGBBBD
+        BBBBGGTGTGGG D       DBBBB   G MMMG   BBD
+                            DB  DBT   GMMM G   BB
+S       S                D      S   BTBGGD    DTS'
+'
+                                              TB
+ S S     BBDD              S     S  TG     G   BBS
+     BBB                          BB   MRRRM   BB
+ S BBBDD         GGGGGGTDD       SBB   G     GB  S
+  BTBB       GGD        DGBBBD     TB
+ DBBBD      G MMMMMMM      DBTBD       T       T
+  DBBBD     KMKRRRRRMMGD     BTBD
+    BBB C K   MMMMMMM T       BBBD    D
+     DBBBGD         TGD      BBBBTBD      DD
+         D BGGTGTG D        DBBBDBD  D MMM   DBD
+                           BBB   DTD   MMM D   B
+       S              D BB     S      D       BT'
+'                                         BT
+                                             BTD
+ T S     BBBBBDD           S     T   GG   GD   B T
+     DBBTB                         BB  MRRRM  TB
+ S  DBBBD          D  D          SDB    G   GGD  S
+    BBTD      GG D   DDGGGBD        BB
+   DBBBD    GGMMMMMMM    DGBB          SBB     S
+   DBBBDK K TMMRRRRRMMG     BBT
+    CDKBG     MMMMMMMGT     BBBD      BBD
+        BGGGD    DDTTD      BBBD  BB
+            DD            DTBBDD BB   GMMM   G
+                        DBTBBD     G   MMMG   TB
+       S           D TBTBB     S             BB'
+'                                        BBT
+                                            BB
+T S     TD BBBBBBT DD D DDS     T    DGTD G   BD
+       DTBBT D                     DB  MRRRM  T
+S    DBBBBD                     S  DB   GDDGG
+     DTBD      GGGGDGGGGGD           BB
+     BBBD    GMMMMMMM   DGGB          S BBB   S
+      BG     MMRRRRRMM    DGBD
+    K KBGGD   MMMMMMMG     BBB        BBBTB
+C K      DGGGGGDGGGT      DTBD     BB
+  S                     DBBTBD    BG  GMMM  GG
+                     D BBBT        GG  MMMG  GT
+      S   D  DDDDBTBBTBT D    S             BBD'
+'                                        BB
+                                   DD      BB
+T S     T  DD BBBTTBBBBBBBS     T     DTGGD  GB
+          BTBBBD             B       G MRRRM G
+S      DBBB                    DS   BG  DGGGD
+       BBT     DGGGGGGG               BB      D
+      DBG    DMMMMMMM  DGG            S  BB   S
+      DGG    MMRRRRRMM   DGG
+        DGGD  MMMMMMM     TBD         DDBTB
+K K        DGGGGGGG      GBT       DBB         D
+  S                    DBBB        GD DMMM DG
+     BDDD          DBBBBBD          G  MMMD DG
+      S  BBBTBBBBBTBB D       S  D         TB'
+'
+                                   BB     TB
+ S     T       D  TBBBBBBB     T S     TGG  DG   S
+            BBBBTBD    DTTBBBB       G MRRRM G
+         DBTGD               DTB     GD  GGG
+        BTGD     DDGDD            S   DBB    DBT
+       DGG    MMMMMMM  GGD           S       S
+        GG   MMRRRRRMM  DGG
+          GG  MMMMMMM    TT             D D
+  D           DG D      GGB         DBB      D B
+ S BB                DTBBD          G  MMM G     S
+     BBBBBBD D   BTBBBB             DG MMM  G
+     S   BBBTBBBB  D         S   BD       TT'
+'
+                                   BBBBBTBTD
+ S     S              D        S ST     D   GD   S
+             D BTBBTBBBBTTBBBD   B    DMRRRMDD   B
+          DTGGT          DDBBBTB      G   D     B
+          GG                 D TB S    DBBBBBBBT
+ D      DGG   MMMMMMM GGD      D T   T       T
+         GT  MMRRRRRMM DGG
+ BD       DGT MMMMMMM   TT       D
+  BBDD                DTGD           DBG    DBTB
+ T BBTTTDD         DTGTBD           G  MMMDG    BT
+     DBBBBBBBBTBBBTBDD          B    G MMM  G
+     S       D               S   BBTD    GT'
+)
+
+SKY_SLIM=(
+'                                  C
+                          TBTGTD
+S                     S BD  TMM G
+           BBBBBBBBBBBDDD  G MMG   B
+ BD     DGG          TTBB   DGGBBB
+ D      G  MMMMMG      DBB       S
+BT      G MMRRRMM G      BB T
+ BBD     DTMMMMM  G      D
+ DBBBBD         TGD      B
+   D TBBBTBBBBBB
+T                       T       T'
+'                               C K
+                           BTGT   D
+S                     S BB  TMM D  T
+   B        D BBBBBDD   B    MMG  BB
+ BB       GG      DDBTTDD    GGBBD
+ BT     GG MMMMM      BBBD       S
+BTB     GGMMRRRMMGG    DBBB T
+ DBBB      MMMMM GG    DBB
+  DDBBB        GTD      BB
+       DBTBBBD         T
+T                       T       T'
+'                               DK K
+                            CDK  DB
+     ST D            S S BD  MMD  BT
+   BTD                  BB   MM  DB
+ DBTD     DGTD  D GBB    BD   DD
+SBTT     G MMMMM     BBBD       S
+  BB     GMMRRRMMG     BB  T       T
+  DBBBD    MMMMM G    DBBB
+    D BTGD    GG       BBD
+                      TT
+                  DDB  T       T'
+'                             D B
+                             K K BB
+     TTTB            T S CGK MMG  B
+    TBBD                 B  GMM  G
+  DTBT     DTGGGGGGB     BB
+S  TTD    GMMMMM   DGBD     B   S
+   BBD    MMRRRMMD    BB   S       S
+    DBG    MMMMMG    DBB
+      DTGGTTGTGD     BTB
+                   DBTT
+                  BBB  S       S'
+'                            TBBB
+                          K K   DB
+    T  TBTTB D      D C K GD MMG G
+     BBBD                DG GMM  G
+    BTT      GGGGGD       B
+    TBD   GMMMMM   GGD      BTBB
+    BG    MMRRRMM   DTB           S
+     DGT   MMMMMG   DBBD
+         GTTGTD     BBT
+                   BBT
+      D      D BBTBB  S       S'
+'                            TBBD
+                                BD
+    T   DTTBBBBBBBTBB SK K G MMD G
+       BBB         C K D  G  MM T
+     TTB     D DD         DB
+     BG   DMMMMM  GG         TBB
+     GT   MMRRRMM   GT            S
+      DTG  MMMMM    GBD
+            D      TBB
+   D             BBBD
+      BBBBBBBBBBBTD   S       S'
+'                             D
+                         B     BB
+   T S     DBBBBBBTBBS     G MM DD
+       DBBBDD       KDKB  D  MM T
+       BG       C K     D  BB    DBS
+     DGT   MMMMM TGD           D
+      TT  MMRRRMM  GG            S
+        GG MMMMM   TGD
+ BD               GT
+   BT           BBBD
+     SBBBBBBBBBD     S       S'
+'
+                         BT    B
+   S S       DDD D DDS     D MM G
+         DBBBBD DKBKBBBB   G MM
+       DGG   C K       BB   BD   BBS
+      DTD  MMMMMGTD     DB
+B      T  MMRRRMM  G      B      T
+ BD      GTMMMMM  DTD
+ BBBD            GG
+   BTTBBB   DBBBB
+     TDD   DDD       T       T'
+'
+                          TBTGTD
+  S S                   BD  TMM G
+           BBBBBBBBBBBDDD  G MMG   B
+ BD     DGG   K K    TTBB   DGGBBB
+ D      G CMKMMMG      DBB
+BT      G MMRRRMM G      BB     T
+ BBD     DTMMMMM  G      D
+ DBBBBD         TGD      B
+   D TBBBTBBBBBB
+    T                       T'
+'
+                           BTGT   D
+  S S                   BB  TMM D  T
+   B        D BBBBBDD   B    MMG  BB
+ BB       GG      DDBTTDD    GGBBD
+ BT     GG KMKMM      BBBD
+BTB    CGKMMRRRMMGG    DBBB     T
+ DBBB      MMMMM GG    DBB
+  DDBBB        GTD      BB
+       DBTBBBD         T
+    T                       T'
+'                               D
+                             D   DB
+ S S  T D                BD  MMD  BT
+   BTD                  BB   MM  DB
+ DBTD     DGTD  D GBB    BD   DD
+ BTT    KGKMMMMM     BBBD
+  BBC K  GMMRRRMMG     BB      T
+  DBBBD    MMMMM G    DBBB
+    D BTGD    GG       BBD
+                      TT
+   T              DDB      T       T'
+'                             D B
+                                 BB
+ T S  TTB                DG  MMG  B
+    TBBD                 B  GMM  G
+  DTBT     DTGGGGGGB     BB
+   TTD    GMMMMM   DGBD     B
+   BBK K  MMRRRMMD    BB       S
+ C KDBG    MMMMMG    DBB
+      DTGGTTGTGD     BTB
+                   DBTT
+   S              BBB      S       S'
+'                            TBBB
+                                DB
+T S    TBTTB D      D     GD MMG G
+     BBBD                DG GMM  G
+S   BTT      GGGGGD       B
+    TBD   GMMMMM   GGD     SBTBB   S
+    BG    MMRRRMM   DTB       S
+  K KDGT   MMMMMG   DBBD
+K        GTTGTD     BBT
+                   BBT
+  S   D      D BBTBB      S       S'
+'                            TBBD
+                                BD
+T S     DTTBBBBBBBTBB      G MMD G
+       BBB             D  G  MM T
+S    TTB     D DD         DB
+     BG   DMMMMM  GG       S TBB   S
+     GT   MMRRRMM   GT        S
+ K    DTG  MMMMM    GBD
+            D      TBB
+   D             BBBD
+  S   BBBBBBBBBBBTD       S       S'
+'                             D
+                         B     BB
+ S         DBBBBBBTBB  T   G MM DD
+       DBBBDD       DDBB  D  MM T
+       BG               D  BB    DB
+     DGT   MMMMM TGD      S    D  S
+      TT  MMRRRMM  GG        S
+        GG MMMMM   TGD
+ BD               GT
+   BT           BBBD
+ S    BBBBBBBBBD         S       S'
+'
+                         BT    B
+ S           DDD D DD  S   D MM G
+         DBBBBD DDBBBBBB   G MM
+       DGG             BB   BD   BB
+      DTD  MMMMMGTD     DBS       S
+B      T  MMRRRMM  G      B  T
+ BD      GTMMMMM  DTD
+ BBBD            GG
+   BTTBBB   DBBBB
+ T    DD   DDD           T       T'
+)
+
+# Developer name: boxed logo for wide screens, small letters for narrow ones.
+NAME_WIDTH=51
+NAME_LOGO=(
+    "┌─────────────────────────────────────────────────┐"
+    "│ ██████╗ █████╗ ██████╗ ██╗      ██████╗ ███████╗│"
+    "│██╔════╝██╔══██╗██╔══██╗██║     ██╔═══██╗██╔════╝│"
+    "│██║     ███████║██████╔╝██║     ██║   ██║███████╗│"
+    "│██║     ██╔══██║██╔══██╗██║     ██║   ██║╚════██║│"
+    "│╚██████╗██║  ██║██║  ██║███████╗╚██████╔╝███████║│"
+    "│ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝ ╚═════╝ ╚══════╝│"
+    "│                                                 │"
+    "│ ██████╗  █████╗ ██████╗  ██████╗██╗ █████╗      │"
+    "│██╔════╝ ██╔══██╗██╔══██╗██╔════╝██║██╔══██╗     │"
+    "│██║  ███╗███████║██████╔╝██║     ██║███████║     │"
+    "│██║   ██║██╔══██║██╔══██╗██║     ██║██╔══██║     │"
+    "│╚██████╔╝██║  ██║██║  ██║╚██████╗██║██║  ██║     │"
+    "│ ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝╚═╝╚═╝  ╚═╝     │"
+    "└─────────────────────────────────────────────────┘"
+)
+NAME_SMALL=(
+    " ███  ██  ███  █     ██   ███    ███"
+    "█    █  █ █  █ █    █  █ █      █"
+    "█    ████ ███  █    █  █  ██    █ ██"
+    "█    █  █ █ █  █    █  █    █   █  █"
+    " ███ █  █ █  █ ████  ██  ███     ███"
+)
+
+
+# Colors the star letters of one frame. The placeholders are uppercase so they
+# never collide with the characters inside an ANSI color code.
+paint_stars() {
+    local frame="$1"
+    frame="${frame//R/${RED}●}"
+    frame="${frame//M/${RED}✶}"
+    frame="${frame//G/${GREEN}✦}"
+    frame="${frame//B/${BLUE}•}"
+    frame="${frame//T/${BOLD}${BLUE}✧${NC}}"
+    frame="${frame//D/${DIM}∙}"
+    frame="${frame//S/${DIM}·}"
+    frame="${frame//C/${BOLD}${RED}✹${NC}}"
+    frame="${frame//K/${RED}∙}"
+    printf '%s%s\n' "$frame" "$NC"
+}
+
+# Animates the night sky for the given number of frames (still when disabled).
+play_galaxy() {
+    local total="$1" tick height
+    local -a sky painted
+    if [ "$(rule_width)" -ge 50 ]; then
+        sky=("${SKY_WIDE[@]}")
+    else
+        sky=("${SKY_SLIM[@]}")
+    fi
+    for tick in "${!sky[@]}"; do
+        painted[tick]="$(paint_stars "${sky[tick]}")"
     done
-}
-
-# Draws one 7x31 frame: the OrbitBot face with a satellite circling it.
-draw_orbit_frame() {
-    local tick="$1" eye="◉" width=31 row col index
-    local -a cells
-    local -a orbit=(121 181 208 201 194 159 95 35 8 15 22 57)
-    for ((index = 0; index < 7 * width; index++)); do cells[index]=" "; done
-    for index in "${orbit[@]}"; do put_cells "$index" "$DIM" "·"; done
-    [ $((tick % 9)) -ne 7 ] || eye="─"
-    put_cells $((1 * width + 15)) "$VIOLET" "╷"
-    put_cells $((2 * width + 12)) "$BLUE" ╭ ─ ─ ┴ ─ ─ ╮
-    put_cells $((3 * width + 12)) "$BLUE" │ " " " " " " " " " " │
-    put_cells $((3 * width + 14)) "$CYAN" "$eye" " " "$eye"
-    put_cells $((4 * width + 12)) "$BLUE" ╰ ─ ─ ─ ─ ─ ╯
-    put_cells "${orbit[(tick + 11) % 12]}" "$VIOLET" "•"
-    put_cells "${orbit[tick % 12]}" "$CYAN" "●"
-    for ((row = 0; row < 7; row++)); do
-        printf '  '
-        for ((col = 0; col < width; col++)); do
-            printf '%s' "${cells[row * width + col]}"
-        done
-        printf '\n'
-    done
-}
-
-# Animates the orbit for the given number of frames (static when disabled).
-play_orbit() {
-    local frames="$1" tick
     if ! can_animate; then
-        draw_orbit_frame 0
+        printf '%s\n' "${painted[0]}"
         return 0
     fi
+    height="${sky[0]//[!$'\n']/}"
+    height=$((${#height} + 1))
     printf '\033[?25l'
-    for ((tick = 0; tick < frames; tick++)); do
-        [ "$tick" -eq 0 ] || printf '\033[7A'
-        draw_orbit_frame "$tick"
-        sleep 0.08
+    for ((tick = 0; tick < total; tick++)); do
+        [ "$tick" -eq 0 ] || printf '\033[%sA\033[J' "$height"
+        printf '%s\n' "${painted[tick % ${#painted[@]}]}"
+        sleep 0.1
     done
     printf '\033[?25h'
+}
+
+# Prints the developer name row by row with a blue to green fade, picking the
+# largest version that fits the terminal.
+show_name() {
+    local row rows cols
+    local -a art
+    cols="$(rule_width)"
+    if [ "$cols" -ge "$NAME_WIDTH" ]; then
+        art=("${NAME_LOGO[@]}")
+    elif [ "$cols" -ge 38 ]; then
+        art=("${NAME_SMALL[@]}")
+    else
+        art=("CARLOS GARCIA")
+    fi
+    rows=${#art[@]}
+    local -a fade=("$BLUE" "$TEAL" "$GREEN")
+    for row in "${!art[@]}"; do
+        printf '%s%s%s\n' "${fade[row * 3 / rows]}" "${art[row]}" "$NC"
+        ! can_animate || sleep 0.06
+    done
 }
 
 # Prints a line letter by letter.
@@ -219,20 +653,24 @@ type_line() {
 }
 
 show_banner() {
+    ! can_animate || printf '\033[2J\033[H'
     echo ""
-    play_orbit 30
-    type_line "${BOLD}${CYAN}" "O R B I T B O T   v$BOT_VERSION"
-    type_line "$VIOLET" "Owner & Developer: Carlos G"
+    play_galaxy 48
+    echo ""
+    type_line "${BOLD}${BLUE}" "𝓞𝓡𝓑𝓘𝓣 𝓑𝓞𝓣   v$BOT_VERSION"
+    echo ""
+    show_name
+    type_line "$GREEN" "Owner & Developer"
     type_line "$DIM" "@carlosgarcia-tech"
 }
 
 # Spinner shown while process $1 is alive, with the elapsed time.
 spin_while() {
     local pid="$1" label="$2" tick=0 start=$SECONDS
-    local -a frames=("●∙∙∙" "∙●∙∙" "∙∙●∙" "∙∙∙●" "∙∙●∙" "∙●∙∙")
+    local -a frames=("✦   " "∙✦  " "·∙✦ " " ·∙✦" "  ·∙" "   ·")
     printf '\033[?25l'
     while kill -0 "$pid" 2>/dev/null; do
-        printf '\r\033[K  %s%s%s %s %s%ss%s' "$VIOLET" "${frames[tick % 6]}" "$NC" \
+        printf '\r\033[K  %s%s%s %s %s%ss%s' "$BLUE" "${frames[tick % 6]}" "$NC" \
             "$label" "$DIM" "$((SECONDS - start))" "$NC"
         tick=$((tick + 1))
         sleep 0.12
@@ -1302,21 +1740,23 @@ verify_installation() {
 
 show_instructions() {
     echo ""
-    play_orbit 24
-    type_line "${BOLD}${GREEN}" "OrbitBot is ready for liftoff!"
-    type_line "$VIOLET" "Developed by $DEVELOPER"
+    play_galaxy 32
+    type_line "${BOLD}${GREEN}" "𝓞𝓡𝓑𝓘𝓣 𝓑𝓞𝓣 is ready for liftoff!"
+    type_line "$BLUE" "Developed by"
+    show_name
+    type_line "$DIM" "@carlosgarcia-tech"
 
     header "Next steps"
     cat << EOF
-  ${CYAN}1.${NC} Review your settings
+  ${BLUE}1.${NC} Review your settings
      nano .env
-  ${CYAN}2.${NC} Start the bot
+  ${BLUE}2.${NC} Start the bot
      npm run code   ${DIM}# pairing code (recommended)${NC}
      npm run qr     ${DIM}# QR code${NC}
      npm start      ${DIM}# interactive menu${NC}
-  ${CYAN}3.${NC} In WhatsApp: Linked devices >
+  ${BLUE}3.${NC} In WhatsApp: Linked devices >
      Link a device > Link with phone number
-  ${CYAN}4.${NC} In your group, send ${BOLD}.orbit-on${NC}
+  ${BLUE}4.${NC} In your group, send ${BOLD}.orbit-on${NC}
      The bot must be a group admin.
 EOF
 
@@ -1418,11 +1858,11 @@ main() {
 
     show_banner
     header "Termux installation"
-    echo -e "${BOLD}Install mode:${NC} ${CYAN}$INSTALL_MODE${NC}"
+    echo -e "${BOLD}Install mode:${NC} ${BLUE}$INSTALL_MODE${NC}"
     if [ "$INTERACTIVE" = "true" ]; then
-        echo -e "${BOLD}Configuration:${NC} ${CYAN}interactive (.env will be created)${NC}"
+        echo -e "${BOLD}Configuration:${NC} ${BLUE}interactive (.env will be created)${NC}"
     else
-        echo -e "${BOLD}Configuration:${NC} ${YELLOW}non-interactive template${NC}"
+        echo -e "${BOLD}Configuration:${NC} ${RED}non-interactive template${NC}"
     fi
     echo ""
 
