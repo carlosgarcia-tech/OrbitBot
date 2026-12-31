@@ -7,6 +7,10 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `install-termux.sh` is now idempotent: it checks installed Termux packages, Python modules and `node_modules`, skips `pkg update`, `pip install` and `npm rebuild` when everything is present, and repairs partial installs in place without deleting existing `node_modules`.
+
 ## [10.17.5] - 2026-12-29
 
 ### Changed

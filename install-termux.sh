@@ -57,6 +57,7 @@ RECONFIGURE=false
 INTERACTIVE=true
 ASK_FAILED=false
 REPLY_VALUE=""
+TERMUX_PACKAGE_LISTS_UPDATED=false
 
 CURRENT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOG_FILE="$CURRENT_DIR/install-termux.log"
@@ -1377,8 +1378,82 @@ check_environment() {
     esac
 }
 
+# Returns success when a Termux package is already installed. Uses dpkg-query
+# when available and falls back to `pkg list-installed`.
+termux_package_installed() {
+    local package_name="$1"
+    local status=""
+    if command -v dpkg-query >/dev/null 2>&1; then
+        status="$(dpkg-query -W -f='${Status}' "$package_name" 2>/dev/null || true)"
+        [ "$status" = "install ok installed" ]
+        return
+    fi
+    if command -v pkg >/dev/null 2>&1; then
+        if pkg list-installed 2>/dev/null | awk -v target="$package_name" '
+            {
+                installed_package=$1
+                sub(/\/.*/, "", installed_package)
+                if (installed_package == target) {
+                    found=1
+                }
+            }
+            END { exit(found ? 0 : 1) }
+        '; then
+            return 0
+        fi
+    fi
+    return 1
+}
+
+# Installs only the Termux packages that are missing. Skips `pkg update` and
+# `pkg install` entirely when everything is already present.
+install_missing_termux_packages() {
+    local label="$1"
+    shift
+    local package_name
+    local -a missing_packages=()
+
+    for package_name in "$@"; do
+        if ! termux_package_installed "$package_name"; then
+            missing_packages+=("$package_name")
+        fi
+    done
+
+    if [ "${#missing_packages[@]}" -eq 0 ]; then
+        success "$label: all packages already installed - skipping"
+        return 0
+    fi
+
+    log "Missing $label: ${missing_packages[*]}"
+    if [ "$TERMUX_PACKAGE_LISTS_UPDATED" != "true" ]; then
+        if run_step "Updating package lists" pkg update -y; then
+            TERMUX_PACKAGE_LISTS_UPDATED=true
+        else
+            warn "pkg update failed; trying to continue with the existing package lists"
+        fi
+    fi
+
+    if ! run_step "Installing missing $label" pkg install -y "${missing_packages[@]}"; then
+        return 1
+    fi
+    success "$label: installed ${missing_packages[*]}"
+}
+
+# Returns success when a Python module is importable.
+python_module_available() {
+    local module="$1"
+    local python_bin
+    for python_bin in python3 python; do
+        if command -v "$python_bin" >/dev/null 2>&1; then
+            if "$python_bin" -c 'import importlib.util, sys; sys.exit(0 if importlib.util.find_spec(sys.argv[1]) else 1)' "$module" >/dev/null 2>&1; then
+                return 0
+            fi
+        fi
+    done
+    return 1
+}
+
 # Installs a Python package with pip, falling back to `python -m pip`.
-# Extra arguments (for example --upgrade) are forwarded to pip.
 install_pip_package() {
     if command -v pip >/dev/null 2>&1; then
         if pip install --disable-pip-version-check "$@"; then
@@ -1415,18 +1490,13 @@ install_system_deps() {
         unzip
     )
 
-    if ! run_step "Updating package lists" pkg update -y; then
-        warn "pkg update failed; trying to continue with the existing package lists"
-    fi
-
-    if ! run_step "Installing base packages" pkg install -y "${base_packages[@]}"; then
+    if ! install_missing_termux_packages "base packages" "${base_packages[@]}"; then
         error "Could not install base dependencies"
         show_log_tail
         error "Try changing the Termux mirror with: termux-change-repo"
         error "Then run this script again."
         exit 1
     fi
-    success "Base dependencies installed"
 
     ensure_python3_binary
     install_extra_tools
@@ -1447,7 +1517,9 @@ ensure_python3_binary() {
 
 # Installs optional Python tools and, in full mode, build/doc dependencies.
 install_extra_tools() {
-    if run_step "Installing yt-dlp" install_pip_package --upgrade yt-dlp; then
+    if python_module_available yt_dlp || command -v yt-dlp >/dev/null 2>&1; then
+        success "yt-dlp already installed - skipping"
+    elif run_step "Installing yt-dlp" install_pip_package yt-dlp; then
         success "yt-dlp installed"
     else
         warn "yt-dlp not available - video download disabled"
@@ -1473,28 +1545,33 @@ install_build_tools() {
         libpng
         zlib
     )
-    if run_step "Installing build tools" pkg install -y "${build_packages[@]}"; then
-        success "Build tools installed"
-    else
+    if ! install_missing_termux_packages "build tools" "${build_packages[@]}"; then
         warn "Build tools could not be installed; prebuilt native binaries will be used when available"
     fi
 }
 
 # Installs the Python helpers used by the document conversion commands.
 install_document_tools() {
-    if run_step "Installing PyMuPDF (can be slow)" install_pip_package pymupdf; then
+    if python_module_available fitz || python_module_available pymupdf; then
+        success "PyMuPDF already installed - skipping"
+    elif run_step "Installing PyMuPDF (can be slow)" install_pip_package pymupdf; then
         success "PyMuPDF installed (PDF conversion enabled)"
     else
         warn "PyMuPDF could not be installed - PDF conversion disabled"
         warn "The rest of the bot works fine without this feature"
     fi
 
-    if run_step "Installing pdf2docx" install_pip_package pdf2docx; then
+    if python_module_available pdf2docx; then
+        success "pdf2docx already installed - skipping"
+    elif run_step "Installing pdf2docx" install_pip_package pdf2docx; then
         success "pdf2docx installed (pdf -> docx)"
     else
         warn "pdf2docx could not be installed - pdf->docx disabled"
     fi
-    if run_step "Installing python-pptx" install_pip_package python-pptx; then
+
+    if python_module_available pptx; then
+        success "python-pptx already installed - skipping"
+    elif run_step "Installing python-pptx" install_pip_package python-pptx; then
         success "python-pptx installed (pdf -> pptx)"
     else
         warn "python-pptx could not be installed - pdf->pptx disabled"
@@ -1553,10 +1630,44 @@ verify_system_binaries() {
     fi
 }
 
+# Returns success when node_modules matches the lockfile and has every required
+# package on disk. Optional platform packages and peers (sharp) are ignored.
+node_modules_complete() {
+    [ -d "node_modules" ] || return 1
+    [ -f "node_modules/.package-lock.json" ] || return 1
+
+    if ! node -e '
+        const fs = require("fs");
+        if (fs.existsSync("package-lock.json")) {
+            const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+            for (const [name, entry] of Object.entries(lock.packages || {})) {
+                if (!name || !name.startsWith("node_modules/")) continue;
+                if (entry.optional || entry.peer || entry.inBundle || entry.link) continue;
+                if (!fs.existsSync(name) || !fs.existsSync(name + "/package.json")) process.exit(1);
+            }
+        } else {
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const deps = Object.assign({}, pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies);
+            for (const name of Object.keys(deps)) {
+                if (!fs.existsSync("node_modules/" + name + "/package.json")) process.exit(1);
+            }
+        }
+    ' >> "$LOG_FILE" 2>&1; then
+        return 1
+    fi
+
+    if ! npm ls --depth=0 --omit=peer >/dev/null 2>&1; then
+        return 1
+    fi
+    return 0
+}
+
 # Installs npm dependencies, honouring the Termux constraints:
 # - keep package-lock.json (npm ci needs it for platform binaries)
 # - --omit=peer so npm never tries to build sharp (no Android build)
 # - keep optional dependencies (canvas/resvg ship their binaries there)
+# Existing complete installs are left untouched; partial ones are repaired in
+# place with `npm install` instead of deleting node_modules.
 install_nodejs_deps() {
     stage "Node.js dependencies"
 
@@ -1580,22 +1691,33 @@ install_nodejs_deps() {
         exit 1
     fi
 
-    if [ -d "node_modules" ]; then
-        warn "Cleaning previous node_modules..."
-        rm -rf node_modules
+    if node_modules_complete; then
+        success "npm dependencies already installed - skipping download"
+        return 0
     fi
 
     # vite is a peer of vitest and stays in devDependencies so tests work on
     # Termux; do not add --no-optional (canvas/resvg ship as optional deps).
     local -a npm_flags=(--omit=peer --prefer-offline)
-    local -a npm_command=(npm ci "${npm_flags[@]}")
-    [ -f "package-lock.json" ] || npm_command=(npm install "${npm_flags[@]}")
+    local -a npm_command
+    local install_label="Installing npm packages (several minutes)"
+
+    if [ -d "node_modules" ]; then
+        warn "node_modules is incomplete; installing only the missing packages..."
+        npm_command=(npm install "${npm_flags[@]}")
+        install_label="Installing missing npm packages"
+    elif [ -f "package-lock.json" ]; then
+        npm_command=(npm ci "${npm_flags[@]}")
+    else
+        npm_command=(npm install "${npm_flags[@]}")
+    fi
+
     if [ "$INSTALL_MODE" = "minimal" ]; then
         log "Minimal mode: skipping install scripts"
         npm_command+=(--ignore-scripts)
     fi
 
-    if ! run_step "Installing npm packages (several minutes)" "${npm_command[@]}"; then
+    if ! run_step "$install_label" "${npm_command[@]}"; then
         warn "npm failed; retrying with lifecycle scripts disabled"
         if ! run_step "Retrying npm install" npm install --omit=peer --ignore-scripts --prefer-offline; then
             error "npm install failed even with --ignore-scripts"
