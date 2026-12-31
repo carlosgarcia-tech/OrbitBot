@@ -7,9 +7,12 @@ and versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [10.17.6] - 2026-12-31
+
 ### Fixed
 
 - `install-termux.sh` is now idempotent: it checks installed Termux packages, Python modules and `node_modules`, skips `pkg update`, `pip install` and `npm rebuild` when everything is present, and repairs partial installs in place without deleting existing `node_modules`.
+- `ws` was updated to 8.23.4 to clear high-severity production audit advisories in the WebSocket dependency tree.
 
 ## [10.17.5] - 2026-12-29
 
