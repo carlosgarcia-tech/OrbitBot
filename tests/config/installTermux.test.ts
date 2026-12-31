@@ -303,9 +303,11 @@ describe('install-termux.sh interactive .env setup', () => {
       { COLUMNS: '56', TERM: 'xterm' },
     );
     expect(wide.status).toBe(0);
-    expect(wide.stdout).toContain('┌─────────────────────────────────────────────────┐');
     expect(wide.stdout).toContain(
-      '██╔════╝██╔══██╗██╔══██╗██║     ██╔═══██╗██╔════╝│',
+      '   _______       ______ __________________      _____ ',
+    );
+    expect(wide.stdout).toContain(
+      '   __  __ \\_________  /____(_)_  /___  __ )_______  /_ ',
     );
 
     const narrowDir = createSandbox();
