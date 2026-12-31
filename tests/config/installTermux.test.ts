@@ -15,12 +15,16 @@
 
 import { spawnSync } from 'child_process';
 import {
+  chmodSync,
   copyFileSync,
+  existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'fs';
 import { tmpdir } from 'os';
@@ -77,6 +81,269 @@ function readEnv(dir: string): string {
   return readFileSync(join(dir, '.env'), 'utf-8');
 }
 
+const FUNCTIONS_SCRIPT = 'install-termux-functions.sh';
+const BASE_TERMUX_PACKAGES = [
+  'git',
+  'nodejs',
+  'python',
+  'python-pip',
+  'binutils',
+  'ffmpeg',
+  'libwebp',
+  'imagemagick',
+  'bc',
+  'jq',
+  'curl',
+  'wget',
+  'tar',
+  'zip',
+  'unzip',
+];
+const BUILD_TERMUX_PACKAGES = [
+  'clang',
+  'make',
+  'pkg-config',
+  'libjpeg-turbo',
+  'libpng',
+  'zlib',
+];
+
+function createFunctionsSandbox(): string {
+  const dir = createSandbox();
+  const withoutMain = script.replace(/\nmain "\$@"\s*$/, '\n');
+  if (withoutMain === script) {
+    throw new Error('Could not strip main() from install-termux.sh');
+  }
+  writeFileSync(join(dir, FUNCTIONS_SCRIPT), withoutMain);
+  return dir;
+}
+
+function writeFakeCommand(bin: string, name: string, body: string): void {
+  const file = join(bin, name);
+  writeFileSync(file, `#!/bin/bash\n${body}\n`);
+  chmodSync(file, 0o755);
+}
+
+function createFakeBin(dir: string): string {
+  const bin = join(dir, 'bin');
+  mkdirSync(bin, { recursive: true });
+  const hostTools = [
+    'awk',
+    'cut',
+    'date',
+    'dirname',
+    'find',
+    'head',
+    'ls',
+    'sed',
+    'stat',
+    'stty',
+    'tail',
+    'tr',
+    'tput',
+  ];
+  for (const tool of hostTools) {
+    const lookup = spawnSync('/bin/bash', ['-c', `command -v ${tool}`], {
+      encoding: 'utf-8',
+    });
+    const target = lookup.stdout.trim();
+    if (target) {
+      symlinkSync(target, join(bin, tool));
+    }
+  }
+  return bin;
+}
+
+interface FakeLogs {
+  pkg: string;
+  pip: string;
+  npm: string;
+}
+
+function setupFakeCommands(dir: string): { bin: string; logs: FakeLogs } {
+  const bin = createFakeBin(dir);
+  const logs: FakeLogs = {
+    pkg: join(dir, 'pkg.log'),
+    pip: join(dir, 'pip.log'),
+    npm: join(dir, 'npm.log'),
+  };
+
+  writeFakeCommand(
+    bin,
+    'dpkg-query',
+    `package_name="\${@: -1}"
+for installed in $INSTALLED_PACKAGES; do
+    if [ "$installed" = "$package_name" ]; then
+        printf 'install ok installed'
+        exit 0
+    fi
+done
+exit 1`,
+  );
+  writeFakeCommand(
+    bin,
+    'pkg',
+    `printf '%s\\n' "$*" >> "$FAKE_PKG_LOG"
+if [ "$1" = "list-installed" ]; then
+    for package_name in $INSTALLED_PACKAGES; do
+        printf '%s/stable\\n' "$package_name"
+    done
+fi
+exit 0`,
+  );
+  writeFakeCommand(
+    bin,
+    'pip',
+    `printf '%s\\n' "$*" >> "$FAKE_PIP_LOG"
+exit 0`,
+  );
+  writeFakeCommand(
+    bin,
+    'npm',
+    `printf '%s\\n' "$*" >> "$FAKE_NPM_LOG"
+if [ "$1" = "--version" ]; then
+    echo "11.0.0"
+    exit 0
+fi
+exit 0`,
+  );
+  writeFakeCommand(
+    bin,
+    'node',
+    `if [ "$1" = "-p" ] && [ "$2" = 'process.versions.node.split(".")[0]' ]; then
+    echo 24
+    exit 0
+fi
+exec ${JSON.stringify(process.execPath)} "$@"`,
+  );
+  writeFakeCommand(
+    bin,
+    'python3',
+    `if [ "$1" = "--version" ]; then
+    echo "Python 3.12.0"
+    exit 0
+fi
+if [ "$1" = "-c" ] && [[ "$2" == *find_spec* ]]; then
+    module="\${@: -1}"
+    for installed in $INSTALLED_MODULES; do
+        if [ "$installed" = "$module" ]; then
+            exit 0
+        fi
+    done
+    exit 1
+fi
+exit 1`,
+  );
+  writeFakeCommand(
+    bin,
+    'git',
+    `if [ "$1" = "--version" ]; then
+    echo "git version 2.45.0"
+    exit 0
+fi
+exit 0`,
+  );
+  writeFakeCommand(
+    bin,
+    'ffmpeg',
+    `if [ "$1" = "-version" ]; then
+    echo "ffmpeg version 7.0"
+    exit 0
+fi
+exit 0`,
+  );
+  writeFakeCommand(
+    bin,
+    'img2webp',
+    `if [ "$1" = "-version" ]; then
+    echo "img2webp version 1.0"
+    exit 0
+fi
+exit 0`,
+  );
+
+  return { bin, logs };
+}
+
+function runFunctions(
+  dir: string,
+  bin: string,
+  command: string,
+  env: NodeJS.ProcessEnv = {},
+): RunResult {
+  const result = spawnSync(
+    '/bin/bash',
+    [
+      '-c',
+      `set -euo pipefail\nsource ${JSON.stringify(join(dir, FUNCTIONS_SCRIPT))}\n${command}`,
+    ],
+    {
+      cwd: dir,
+      encoding: 'utf-8',
+      env: {
+        ...process.env,
+        PATH: bin,
+        FAKE_PKG_LOG: join(dir, 'pkg.log'),
+        FAKE_PIP_LOG: join(dir, 'pip.log'),
+        FAKE_NPM_LOG: join(dir, 'npm.log'),
+        ...env,
+      },
+      timeout: 30_000,
+    },
+  );
+  if (result.error) {
+    throw result.error;
+  }
+  return {
+    status: result.status,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+  };
+}
+
+function readLog(path: string): string[] {
+  if (!existsSync(path)) {
+    return [];
+  }
+  return readFileSync(path, 'utf-8')
+    .split('\n')
+    .filter((line) => line.trim() !== '');
+}
+
+function writeNodeFixture(dir: string, installedPackages: string[]): void {
+  writeFileSync(
+    join(dir, 'package-lock.json'),
+    JSON.stringify(
+      {
+        name: 'orbit',
+        version: '0.0.0-test',
+        lockfileVersion: 3,
+        packages: {
+          '': {
+            name: 'orbit',
+            version: '0.0.0-test',
+            dependencies: { 'left-pad': '1.0.0' },
+          },
+          'node_modules/left-pad': { version: '1.0.0' },
+          'node_modules/right-pad': { version: '1.0.0' },
+        },
+      },
+      null,
+      2,
+    ),
+  );
+  mkdirSync(join(dir, 'node_modules'), { recursive: true });
+  writeFileSync(
+    join(dir, 'node_modules', '.package-lock.json'),
+    '{"lockfileVersion":3,"packages":{}}\n',
+  );
+  for (const packageName of installedPackages) {
+    const packageDir = join(dir, 'node_modules', packageName);
+    mkdirSync(packageDir, { recursive: true });
+    writeFileSync(join(packageDir, 'package.json'), '{"name":"test"}\n');
+  }
+}
+
 afterEach(() => {
   for (const dir of sandboxes.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
@@ -111,6 +378,101 @@ describe('install-termux.sh', () => {
 
   it('applies the whatsapp-rust-bridge patch even with --ignore-scripts', () => {
     expect(script).toContain('npm run postinstall');
+  });
+});
+
+describe('install-termux.sh idempotency', () => {
+  it('skips pkg update and install when all base packages are installed', () => {
+    const dir = createFunctionsSandbox();
+    const { bin, logs } = setupFakeCommands(dir);
+    const result = runFunctions(dir, bin, 'INSTALL_MODE=minimal; install_system_deps', {
+      INSTALLED_PACKAGES: BASE_TERMUX_PACKAGES.join(' '),
+      INSTALLED_MODULES: 'yt_dlp',
+    });
+
+    expect(result.status).toBe(0);
+    expect(readLog(logs.pkg)).toEqual([]);
+    expect(result.stdout).toContain('base packages: all packages already installed');
+    expect(result.stdout).toContain('yt-dlp already installed - skipping');
+  });
+
+  it('installs only the missing Termux packages', () => {
+    const dir = createFunctionsSandbox();
+    const { bin, logs } = setupFakeCommands(dir);
+    const installed = BASE_TERMUX_PACKAGES.filter(
+      (packageName) => packageName !== 'ffmpeg' && packageName !== 'jq',
+    );
+    const result = runFunctions(dir, bin, 'INSTALL_MODE=minimal; install_system_deps', {
+      INSTALLED_PACKAGES: installed.join(' '),
+      INSTALLED_MODULES: 'yt_dlp',
+    });
+
+    expect(result.status).toBe(0);
+    expect(readLog(logs.pkg)).toEqual(['update -y', 'install -y ffmpeg jq']);
+    expect(result.stdout).toContain('Missing base packages: ffmpeg jq');
+  });
+
+  it('installs only missing Python tools and skips installed ones', () => {
+    const dir = createFunctionsSandbox();
+    const { bin, logs } = setupFakeCommands(dir);
+    const result = runFunctions(dir, bin, 'INSTALL_MODE=full; install_extra_tools', {
+      INSTALLED_PACKAGES: BUILD_TERMUX_PACKAGES.join(' '),
+      INSTALLED_MODULES: 'fitz pptx',
+    });
+
+    expect(result.status).toBe(0);
+    expect(readLog(logs.pip)).toEqual([
+      'install --disable-pip-version-check yt-dlp',
+      'install --disable-pip-version-check pdf2docx',
+    ]);
+    expect(readLog(logs.pkg)).toEqual([]);
+    expect(result.stdout).toContain('PyMuPDF already installed - skipping');
+    expect(result.stdout).toContain('python-pptx already installed - skipping');
+    expect(result.stdout).toContain('yt-dlp installed');
+    expect(result.stdout).toContain('pdf2docx installed (pdf -> docx)');
+  });
+
+  it('skips yt-dlp pip install when it is already available', () => {
+    const dir = createFunctionsSandbox();
+    const { bin, logs } = setupFakeCommands(dir);
+    const result = runFunctions(dir, bin, 'INSTALL_MODE=minimal; install_extra_tools', {
+      INSTALLED_PACKAGES: '',
+      INSTALLED_MODULES: 'yt_dlp',
+    });
+
+    expect(result.status).toBe(0);
+    expect(readLog(logs.pip)).toEqual([]);
+    expect(result.stdout).toContain('yt-dlp already installed - skipping');
+  });
+
+  it('skips npm install and rebuild when node_modules is complete', () => {
+    const dir = createFunctionsSandbox();
+    const { bin, logs } = setupFakeCommands(dir);
+    writeNodeFixture(dir, ['left-pad', 'right-pad']);
+    const result = runFunctions(dir, bin, 'INSTALL_MODE=full; install_nodejs_deps', {
+      INSTALLED_PACKAGES: '',
+      INSTALLED_MODULES: '',
+    });
+
+    expect(result.status).toBe(0);
+    expect(readLog(logs.npm)).toEqual(['ls --depth=0 --omit=peer']);
+    expect(result.stdout).toContain('npm dependencies already installed - skipping download');
+  });
+
+  it('repairs an incomplete node_modules in place without deleting it', () => {
+    const dir = createFunctionsSandbox();
+    const { bin, logs } = setupFakeCommands(dir);
+    writeNodeFixture(dir, ['right-pad']);
+    writeFileSync(join(dir, 'node_modules', 'keep-me.txt'), 'existing\n');
+    const result = runFunctions(dir, bin, 'INSTALL_MODE=full; install_nodejs_deps', {
+      INSTALLED_PACKAGES: '',
+      INSTALLED_MODULES: '',
+    });
+
+    expect(result.status).toBe(0);
+    expect(readLog(logs.npm)).toEqual(['install --omit=peer --prefer-offline']);
+    expect(existsSync(join(dir, 'node_modules', 'keep-me.txt'))).toBe(true);
+    expect(result.stdout).toContain('node_modules is incomplete');
   });
 });
 
@@ -303,9 +665,11 @@ describe('install-termux.sh interactive .env setup', () => {
       { COLUMNS: '56', TERM: 'xterm' },
     );
     expect(wide.status).toBe(0);
-    expect(wide.stdout).toContain('┌─────────────────────────────────────────────────┐');
     expect(wide.stdout).toContain(
-      '██╔════╝██╔══██╗██╔══██╗██║     ██╔═══██╗██╔════╝│',
+      '   _______       ______ __________________      _____ ',
+    );
+    expect(wide.stdout).toContain(
+      '   __  __ \\_________  /____(_)_  /___  __ )_______  /_ ',
     );
 
     const narrowDir = createSandbox();
